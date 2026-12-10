@@ -407,6 +407,125 @@ button{cursor:pointer}
   filter:blur(6px);
 }
 
+/* CHALKBOARD */
+.chalkboard{
+  position:absolute;
+  top:25%;
+  left:50%;
+  transform:translateX(-50%);
+  width:min(650px,75%);
+  height:330px;
+  background:
+    radial-gradient(ellipse,rgba(65,75,65,.16),transparent 75%),
+    linear-gradient(135deg,#101713,#080d0a 55%,#121914);
+  border:8px solid #30291e;
+  box-shadow:0 0 25px #000,inset 0 0 25px #000;
+  opacity:.48;
+}
+.chalkboard::after{
+  content:"";
+  position:absolute;
+  inset:0;
+  background:repeating-linear-gradient(
+    0deg,transparent 0 5px,rgba(255,255,255,.012) 6px
+  );
+}
+.chalk-writing{
+  position:absolute;
+  inset:35px 20px;
+  color:#b9c2b5;
+  opacity:.22;
+  filter:blur(.7px);
+  font-family:Georgia,serif;
+  font-size:clamp(13px,2vw,22px);
+  line-height:2.4;
+  text-align:center;
+  transform:rotate(-2deg);
+  transition:2s;
+}
+.chalk-writing.neon{
+  opacity:.75;
+  filter:blur(.3px);
+  color:#c9ffd9;
+  text-shadow:0 0 5px #72ffad,0 0 12px #36ff8b,0 0 22px #36ff8b;
+}
+
+/* FLOOR CANDLE HOLDER */
+.floor-candle{
+  position:absolute;
+  right:7%;
+  bottom:8px;
+  width:65px;
+  height:190px;
+  z-index:2;
+}
+.candle-stand{
+  position:absolute;
+  bottom:0;
+  left:50%;
+  transform:translateX(-50%);
+  width:55px;
+  height:8px;
+  background:linear-gradient(90deg,#171b17,#9a8555,#29251b);
+  border-radius:50%;
+  box-shadow:0 3px 8px #000;
+}
+.candle-pole{
+  position:absolute;
+  bottom:7px;
+  left:50%;
+  transform:translateX(-50%);
+  width:9px;
+  height:135px;
+  background:linear-gradient(90deg,#171b17,#b39a63,#51452e,#171b17);
+}
+.candle-arm{
+  position:absolute;
+  bottom:105px;
+  left:50%;
+  width:45px;
+  height:7px;
+  transform:translateX(-50%);
+  background:linear-gradient(90deg,#171b17,#b39a63,#29251b);
+}
+.candle-cup{
+  position:absolute;
+  bottom:140px;
+  left:50%;
+  transform:translateX(-50%);
+  width:32px;
+  height:9px;
+  border-radius:50%;
+  background:linear-gradient(90deg,#252019,#b39a63,#302719);
+}
+.candle{
+  position:absolute;
+  bottom:148px;
+  left:50%;
+  transform:translateX(-50%);
+  width:13px;
+  height:37px;
+  border-radius:3px 3px 2px 2px;
+  background:linear-gradient(90deg,#a58d63,#f2dfae,#a58d63);
+}
+.candle-flame{
+  position:absolute;
+  bottom:182px;
+  left:50%;
+  width:12px;
+  height:23px;
+  transform:translateX(-50%);
+  border-radius:70% 20% 65% 45%;
+  background:radial-gradient(ellipse at 50% 70%,#fff 0 10%,#ffdc75 35%,#ff9700 75%);
+  box-shadow:0 0 12px #ffae25,0 0 30px rgba(255,170,6,.5);
+  animation:flicker .7s infinite alternate;
+  transition:opacity 1s;
+}
+.candle-flame.off{
+  opacity:0;
+  animation:none;
+}
+
 /* PHYSICS */
 .equations{
   position:absolute;color:var(--green);opacity:.29;
