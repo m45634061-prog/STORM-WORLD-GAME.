@@ -1,0 +1,525 @@
+
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>STORM WORLD</title>
+
+<style>
+:root {
+  --black:#000000;
+  --orange:#ffaa06;
+  --green:#37473f;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  min-height:100vh;background:var(--black);color:var(--orange);
+  font-family:Arial,sans-serif;overflow-x:hidden
+}
+button,input{font:inherit}
+button{cursor:pointer}
+#app{min-height:100vh;position:relative;isolation:isolate;overflow:hidden}
+
+/* BACKGROUND */
+.atmosphere{
+  position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;
+  background:
+    radial-gradient(ellipse at 50% 75%,rgba(55,71,63,.22),transparent 55%),
+    radial-gradient(ellipse at 50% 10%,rgba(255,170,6,.055),transparent 45%),
+    #000;
+}
+.fog{
+  position:absolute;width:140%;height:40%;left:-20%;bottom:0;
+  background:radial-gradient(ellipse,rgba(55,71,63,.24),transparent 70%);
+  filter:blur(30px);animation:fogMove 18s ease-in-out infinite alternate;
+}
+@keyframes fogMove{
+  from{transform:translateX(-3%) scale(1)}
+  to{transform:translateX(3%) scale(1.2)}
+}
+
+/* DETAILED HANGING LANTERNS */
+.lantern{
+  position:absolute;top:0;width:100px;height:280px;
+  transform:scale(.82);transform-origin:top center;
+}
+.lantern.one{left:8%}
+.lantern.two{left:47%;transform:scale(.65);opacity:.7}
+.lantern.three{right:8%;transform:scale(.95)}
+.chain{
+  position:absolute;top:0;left:50%;height:88px;width:2px;
+  transform:translateX(-50%);
+  background:repeating-linear-gradient(to bottom,var(--green) 0 5px,transparent 5px 8px);
+}
+.chain::before{
+  content:"";position:absolute;top:0;left:-3px;width:8px;height:8px;
+  border:1px solid var(--green);border-radius:50%;
+}
+.hook{
+  position:absolute;top:82px;left:50%;width:25px;height:16px;
+  transform:translateX(-50%);border:2px solid var(--green);
+  border-bottom:0;border-radius:15px 15px 0 0;
+}
+.cap{
+  position:absolute;top:94px;left:50%;transform:translateX(-50%);
+  width:65px;height:15px;background:var(--green);
+  clip-path:polygon(10% 0,90% 0,100% 100%,0 100%);
+  border-bottom:2px solid var(--orange);
+}
+.roof{
+  position:absolute;top:104px;left:50%;transform:translateX(-50%);
+  width:58px;height:27px;
+  background:linear-gradient(90deg,#000 0%,var(--green) 35%,#000 100%);
+  border:2px solid var(--green);
+  clip-path:polygon(0 100%,15% 0,85% 0,100% 100%);
+}
+.glass{
+  position:absolute;top:126px;left:50%;transform:translateX(-50%);
+  width:53px;height:78px;
+  border:3px solid var(--green);
+  background:linear-gradient(90deg,rgba(55,71,63,.25),rgba(255,170,6,.08),rgba(55,71,63,.25));
+  clip-path:polygon(12% 0,88% 0,100% 80%,80% 100%,20% 100%,0 80%);
+  box-shadow:inset 0 0 12px rgba(255,170,6,.12);
+}
+.glass::before,.glass::after{
+  content:"";position:absolute;top:0;bottom:0;width:3px;
+  background:var(--green);
+}
+.glass::before{left:12px}
+.glass::after{right:12px}
+.flame{
+  position:absolute;left:50%;top:145px;transform:translateX(-50%);
+  width:15px;height:40px;
+  background:var(--orange);
+  border-radius:70% 15% 65% 45%;
+  transform-origin:bottom center;
+  animation:flicker 1.4s infinite alternate;
+  box-shadow:0 0 9px rgba(255,170,6,.5),0 0 28px rgba(255,170,6,.22);
+}
+@keyframes flicker{
+  0%{transform:translateX(-50%) rotate(-5deg) scale(.9)}
+  100%{transform:translateX(-50%) rotate(6deg) scale(1.08)}
+}
+.base{
+  position:absolute;top:195px;left:50%;transform:translateX(-50%);
+  width:64px;height:15px;background:var(--green);
+  clip-path:polygon(0 0,100% 0,85% 100%,15% 100%);
+}
+.base::after{
+  content:"";position:absolute;top:12px;left:50%;transform:translateX(-50%);
+  width:30px;height:8px;background:var(--green);
+}
+.glow{
+  position:absolute;top:135px;left:50%;transform:translateX(-50%);
+  width:160px;height:160px;border-radius:50%;
+  background:radial-gradient(circle,rgba(255,170,6,.11),transparent 70%);
+  filter:blur(12px);
+}
+
+/* PHYSICS */
+.equations{
+  position:absolute;color:var(--green);opacity:.29;
+  font-family:Georgia,serif;font-size:15px;line-height:3.2;
+  letter-spacing:1px;white-space:nowrap;
+  text-shadow:0 0 8px rgba(55,71,63,.5)
+}
+.equations.left{left:4%;top:33%;transform:rotate(-8deg)}
+.equations.right{right:4%;top:55%;transform:rotate(7deg)}
+.orbit{
+  position:absolute;width:360px;height:140px;
+  border:1px solid rgba(55,71,63,.35);
+  border-radius:50%;top:70%;left:50%;
+  transform:translate(-50%,-50%) rotate(-22deg)
+}
+.orbit:after{
+  content:"";position:absolute;width:8px;height:8px;
+  border-radius:50%;background:var(--orange);
+  top:15px;left:50px;box-shadow:0 0 12px var(--orange)
+}
+
+/* HEADER */
+header{
+  width:100%;padding:20px 6%;display:flex;align-items:center;
+  justify-content:space-between;gap:15px;position:relative;z-index:5;
+  border-bottom:1px solid rgba(55,71,63,.35);
+  background:rgba(0,0,0,.55);backdrop-filter:blur(5px)
+}
+.logo{font-size:24px;font-weight:900;letter-spacing:3px}
+.header-actions{display:flex;align-items:center;gap:9px}
+.small-btn{
+  background:rgba(55,71,63,.25);border:1px solid var(--green);
+  color:var(--orange);padding:9px 14px;border-radius:4px;
+  font-size:12px;transition:.2s
+}
+.small-btn:hover{background:var(--green);border-color:var(--orange)}
+
+/* PAGES */
+.page{
+  display:none;min-height:calc(100vh - 80px);
+  padding:55px 7% 70px;position:relative;z-index:1
+}
+.page.active{display:flex;flex-direction:column;align-items:center;justify-content:center}
+.hero{max-width:850px;text-align:center}
+.hero h2{color:var(--green);font-size:17px;letter-spacing:5px;margin-bottom:22px}
+.hero h1{
+  font-size:clamp(38px,8vw,82px);font-weight:900;
+  letter-spacing:5px;margin-bottom:18px;
+  text-shadow:0 0 30px rgba(255,170,6,.2)
+}
+.hero p{
+  color:var(--green);font-size:15px;line-height:2;
+  max-width:620px;margin:0 auto 30px
+}
+.main-btn{
+  background:var(--orange);color:var(--black);
+  border:1px solid var(--orange);border-radius:4px;
+  padding:12px 24px;min-width:140px;font-size:13px;font-weight:bold;
+  transition:.2s
+}
+.main-btn:hover{background:var(--green);color:var(--orange);transform:translateY(-2px)}
+.secondary-btn{
+  background:transparent;color:var(--orange);
+  border:1px solid var(--green);border-radius:4px;
+  padding:11px 21px;font-size:13px;transition:.2s
+}
+.secondary-btn:hover{background:var(--green)}
+.hero-buttons{display:flex;justify-content:center;flex-wrap:wrap;gap:12px}
+
+/* AUTH */
+.panel{
+  width:min(100%,390px);background:rgba(0,0,0,.92);
+  border:1px solid var(--green);border-radius:7px;
+  padding:30px;box-shadow:0 0 35px rgba(55,71,63,.15)
+}
+.panel h2{text-align:center;margin-bottom:25px;font-size:24px}
+.panel input{
+  display:block;width:100%;padding:13px;margin:12px 0;
+  color:var(--orange);background:var(--black);
+  border:1px solid var(--green);border-radius:4px;outline:none
+}
+.panel input:focus{border-color:var(--orange)}
+.panel input::placeholder{color:var(--green)}
+.panel .main-btn{width:100%;margin-top:10px}
+.switch{text-align:center;margin-top:20px;color:var(--green);font-size:13px}
+.switch span{color:var(--orange);cursor:pointer;text-decoration:underline}
+.message{text-align:center;color:var(--orange);font-size:12px;margin-top:15px;line-height:1.8}
+
+/* MENU */
+.menu-title{text-align:center;font-size:clamp(28px,5vw,46px);margin-bottom:12px}
+.menu-subtitle{text-align:center;color:var(--green);margin-bottom:35px;font-size:13px}
+.menu-grid{
+  width:min(100%,760px);display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));gap:13px
+}
+.menu-card{
+  min-height:95px;border:1px solid var(--green);border-radius:6px;
+  background:rgba(0,0,0,.8);color:var(--orange);
+  padding:20px;text-align:center;transition:.2s
+}
+.menu-card:hover{background:rgba(55,71,63,.4);border-color:var(--orange);transform:translateY(-3px)}
+.menu-card strong{display:block;font-size:15px;margin-bottom:8px}
+.menu-card small{color:var(--green);font-size:11px}
+
+/* CONTENT */
+.content-panel{
+  width:min(100%,700px);padding:30px;
+  border:1px solid var(--green);border-radius:7px;
+  background:rgba(0,0,0,.9)
+}
+.content-panel h2{margin-bottom:20px}
+.content-panel p{color:var(--green);line-height:2.1;margin-bottom:15px}
+.content-panel select{
+  background:var(--black);border:1px solid var(--green);
+  color:var(--orange);padding:10px;border-radius:4px;
+  margin:8px 0 18px;width:100%
+}
+footer{
+  text-align:center;padding:18px;color:var(--green);
+  font-size:10px;letter-spacing:2px;position:relative;z-index:1
+}
+body[dir="ltr"] .equations.left{left:auto;right:4%}
+body[dir="ltr"] .equations.right{right:auto;left:4%}
+
+@media(max-width:600px){
+  header{padding:16px 4%}
+  .logo{font-size:16px;letter-spacing:1px}
+  .small-btn{padding:8px 10px;font-size:11px}
+  .page{padding:35px 5% 55px}
+  .menu-grid{grid-template-columns:1fr}
+  .equations{font-size:11px;opacity:.19}
+  .lantern.one{left:2%;transform:scale(.55)}
+  .lantern.two{left:42%;transform:scale(.48)}
+  .lantern.three{right:2%;transform:scale(.6)}
+}
+</style>
+</head>
+
+<body dir="rtl">
+<div id="app">
+
+<div class="atmosphere">
+  <div class="fog"></div>
+
+  <div class="lantern one">
+    <div class="chain"></div><div class="hook"></div>
+    <div class="glow"></div><div class="cap"></div>
+    <div class="roof"></div><div class="glass"></div>
+    <div class="flame"></div><div class="base"></div>
+  </div>
+
+  <div class="lantern two">
+    <div class="chain"></div><div class="hook"></div>
+    <div class="glow"></div><div class="cap"></div>
+    <div class="roof"></div><div class="glass"></div>
+    <div class="flame"></div><div class="base"></div>
+  </div>
+
+  <div class="lantern three">
+    <div class="chain"></div><div class="hook"></div>
+    <div class="glow"></div><div class="cap"></div>
+    <div class="roof"></div><div class="glass"></div>
+    <div class="flame"></div><div class="base"></div>
+  </div>
+
+  <div class="equations left">
+    F = ma<br>
+    E = mc²<br>
+    F = G(m₁m₂/r²)<br>
+    v = d/t
+  </div>
+
+  <div class="equations right">
+    v = λf<br>
+    ΔE = hf<br>
+    T² ∝ a³<br>
+    P = IV
+  </div>
+
+  <div class="orbit"></div>
+</div>
+
+<header>
+  <div class="logo">STORM WORLD</div>
+  <div class="header-actions">
+    <button class="small-btn" onclick="toggleLanguage()" id="languageButton">EN</button>
+    <button class="small-btn" onclick="showPage('login')" data-ar="تسجيل الدخول" data-en="LOGIN">تسجيل الدخول</button>
+  </div>
+</header>
+
+<!-- HOME: ALWAYS VISIBLE FIRST -->
+<section class="page active" id="home">
+  <div class="hero">
+    <h2 data-ar="عالم العاصفة" data-en="THE WORLD OF THE STORM">عالم العاصفة</h2>
+    <h1>STORM WORLD</h1>
+    <p data-ar="اكتشف عالماً غامضاً، ابنِ مستقبلك، استكشف أسرار الكون، واصنع قصتك الخاصة في عالم لا يتوقف عن التطور."
+       data-en="Discover a mysterious world. Build your future, explore the secrets of the universe, and create your own story in a world that never stops evolving.">
+      اكتشف عالماً غامضاً، ابنِ مستقبلك، استكشف أسرار الكون، واصنع قصتك الخاصة في عالم لا يتوقف عن التطور.
+    </p>
+    <div class="hero-buttons">
+      <button class="main-btn" onclick="showPage('about')" data-ar="اكتشف اللعبة" data-en="DISCOVER THE GAME">اكتشف اللعبة</button>
+      <button class="secondary-btn" onclick="showPage('login')" data-ar="دخول اللاعبين" data-en="PLAYER ACCESS">دخول اللاعبين</button>
+    </div>
+  </div>
+</section>
+
+<section class="page" id="login">
+  <div class="panel">
+    <h2 data-ar="تسجيل الدخول" data-en="LOGIN">تسجيل الدخول</h2>
+    <form onsubmit="loginUser(event)">
+      <input id="loginUsername" type="text" autocomplete="username" placeholder="اسم المستخدم" required>
+      <input id="loginPassword" type="password" autocomplete="current-password" placeholder="كلمة المرور" required>
+      <button class="main-btn" type="submit" data-ar="دخول" data-en="LOGIN">دخول</button>
+    </form>
+    <div class="switch">
+      <span data-ar="إنشاء حساب جديد" data-en="CREATE ACCOUNT" onclick="showPage('register')">إنشاء حساب جديد</span>
+    </div>
+    <div class="switch">
+      <span data-ar="العودة للرئيسية" data-en="BACK HOME" onclick="showPage('home')">العودة للرئيسية</span>
+    </div>
+    <div class="message" id="loginMessage"></div>
+  </div>
+</section>
+
+<section class="page" id="register">
+  <div class="panel">
+    <h2 data-ar="إنشاء حساب" data-en="CREATE ACCOUNT">إنشاء حساب</h2>
+    <form onsubmit="registerUser(event)">
+      <input id="registerUsername" type="text" placeholder="اختر اسم المستخدم" required minlength="3">
+      <input id="registerPassword" type="password" placeholder="اختر كلمة المرور" required minlength="6">
+      <input id="confirmPassword" type="password" placeholder="تأكيد كلمة المرور" required minlength="6">
+      <button class="main-btn" type="submit" data-ar="إنشاء الحساب" data-en="REGISTER">إنشاء الحساب</button>
+    </form>
+    <div class="switch">
+      <span data-ar="لديك حساب؟ تسجيل الدخول" data-en="ALREADY HAVE AN ACCOUNT? LOGIN" onclick="showPage('login')">لديك حساب؟ تسجيل الدخول</span>
+    </div>
+    <div class="message" id="registerMessage"></div>
+  </div>
+</section>
+
+<section class="page" id="gameMenu">
+  <h1 class="menu-title" data-ar="مرحباً بك في STORM WORLD" data-en="WELCOME TO STORM WORLD">مرحباً بك في STORM WORLD</h1>
+  <p class="menu-subtitle" id="welcomeText">استعد لبدء رحلتك</p>
+  <div class="menu-grid">
+    <button class="menu-card" onclick="showPage('play')"><strong data-ar="ابدأ اللعب" data-en="PLAY">ابدأ اللعب</strong><small data-ar="ابدأ مغامرتك الجديدة" data-en="START YOUR ADVENTURE">ابدأ مغامرتك الجديدة</small></button>
+    <button class="menu-card" onclick="showPage('play')"><strong data-ar="متابعة" data-en="CONTINUE">متابعة</strong><small data-ar="واصل رحلتك" data-en="CONTINUE YOUR JOURNEY">واصل رحلتك</small></button>
+    <button class="menu-card" onclick="showPage('characters')"><strong data-ar="الشخصيات" data-en="CHARACTERS">الشخصيات</strong><small data-ar="اختر هويتك في العالم" data-en="CHOOSE YOUR IDENTITY">اختر هويتك في العالم</small></button>
+    <button class="menu-card" onclick="showPage('store')"><strong data-ar="المتجر" data-en="STORE">المتجر</strong><small data-ar="اكتشف العناصر" data-en="DISCOVER ITEMS">اكتشف العناصر</small></button>
+    <button class="menu-card" onclick="showPage('settings')"><strong data-ar="الإعدادات" data-en="SETTINGS">الإعدادات</strong><small data-ar="تخصيص تجربتك" data-en="CUSTOMIZE YOUR EXPERIENCE">تخصيص تجربتك</small></button>
+    <button class="menu-card" onclick="logoutUser()"><strong data-ar="تسجيل الخروج" data-en="LOG OUT">تسجيل الخروج</strong><small data-ar="الخروج من الحساب" data-en="LEAVE ACCOUNT">الخروج من الحساب</small></button>
+  </div>
+</section>
+
+<section class="page" id="play">
+  <div class="content-panel">
+    <h2 data-ar="بوابة العالم" data-en="WORLD GATE">بوابة العالم</h2>
+    <p data-ar="واجهة الدخول إلى العالم جاهزة للتطوير. محرك اللعبة والعالم ثلاثي الأبعاد لم يتم ربطهما بعد."
+       data-en="The world entrance is ready for development. The game engine and 3D world are not connected yet.">
+      واجهة الدخول إلى العالم جاهزة للتطوير. محرك اللعبة والعالم ثلاثي الأبعاد لم يتم ربطهما بعد.
+    </p>
+    <button class="main-btn" onclick="showPage('gameMenu')" data-ar="العودة للقائمة" data-en="BACK TO MENU">العودة للقائمة</button>
+  </div>
+</section>
+
+<section class="page" id="characters">
+  <div class="content-panel">
+    <h2 data-ar="اختر هويتك" data-en="CHOOSE YOUR IDENTITY">اختر هويتك</h2>
+    <p data-ar="ابدأ رحلتك كإنسان أو روبوت أو كائن فضائي."
+       data-en="Begin your journey as a human, robot, or alien.">
+      ابدأ رحلتك كإنسان أو روبوت أو كائن فضائي.
+    </p>
+    <select id="characterType">
+      <option value="human" data-ar="إنسان" data-en="Human">إنسان</option>
+      <option value="robot" data-ar="روبوت" data-en="Robot">روبوت</option>
+      <option value="alien" data-ar="كائن فضائي" data-en="Alien">كائن فضائي</option>
+    </select>
+    <button class="main-btn" onclick="saveCharacter()" data-ar="حفظ الاختيار" data-en="SAVE CHOICE">حفظ الاختيار</button>
+    <p id="characterMessage" class="message"></p>
+    <button class="secondary-btn" onclick="showPage('gameMenu')" data-ar="رجوع" data-en="BACK">رجوع</button>
+  </div>
+</section>
+
+<section class="page" id="store">
+  <div class="content-panel">
+    <h2 data-ar="متجر STORM" data-en="STORM STORE">متجر STORM</h2>
+    <p>STORM COIN (SC)</p>
+    <p data-ar="ستتمكن مستقبلاً من شراء الأزياء والإكسسوارات وتخصيص شخصيتك."
+       data-en="In the future, you will be able to buy outfits, accessories, and customize your character.">
+      ستتمكن مستقبلاً من شراء الأزياء والإكسسوارات وتخصيص شخصيتك.
+    </p>
+    <button class="secondary-btn" onclick="showPage('gameMenu')" data-ar="رجوع" data-en="BACK">رجوع</button>
+  </div>
+</section>
+
+<section class="page" id="settings">
+  <div class="content-panel">
+    <h2 data-ar="الإعدادات" data-en="SETTINGS">الإعدادات</h2>
+    <p data-ar="تغيير اللغة" data-en="Change language">تغيير اللغة</p>
+    <button class="secondary-btn" onclick="toggleLanguage()">AR / EN</button>
+    <p data-ar="يمكنك التبديل بين العربية والإنجليزية من هنا أو من أعلى الصفحة."
+       data-en="You can switch between Arabic and English here or from the top bar.">
+      يمكنك التبديل بين العربية والإنجليزية من هنا أو من أعلى الصفحة.
+    </p>
+    <button class="secondary-btn" onclick="showPage('gameMenu')" data-ar="رجوع" data-en="BACK">رجوع</button>
+  </div>
+</section>
+
+<section class="page" id="about">
+  <div class="content-panel">
+    <h2>STORM WORLD</h2>
+    <p data-ar="عالم يجمع الاستكشاف والعلوم والهندسة والفضاء والبقاء والتعاون."
+       data-en="A world combining exploration, science, engineering, space, survival, and cooperation.">
+      عالم يجمع الاستكشاف والعلوم والهندسة والفضاء والبقاء والتعاون.
+    </p>
+    <p data-ar="اجمع الموارد، ابنِ المساكن، اكتشف الكواكب، تعاون مع اللاعبين، واكشف أسرار العالم."
+       data-en="Gather resources, build homes, discover planets, cooperate with players, and uncover the world's secrets.">
+      اجمع الموارد، ابنِ المساكن، اكتشف الكواكب، تعاون مع اللاعبين، واكشف أسرار العالم.
+    </p>
+    <button class="main-btn" onclick="showPage('login')" data-ar="دخول اللاعبين" data-en="PLAYER ACCESS">دخول اللاعبين</button>
+    <button class="secondary-btn" onclick="showPage('home')" data-ar="رجوع" data-en="BACK">رجوع</button>
+  </div>
+</section>
+
+<footer>STORM WORLD · THE NEXUS PROJECT</footer>
+</div>
+
+<script>
+let currentLanguage="ar";
+
+function showPage(id){
+  document.querySelectorAll(".page").forEach(p=>p.classList.remove("active"));
+  const page=document.getElementById(id);
+  if(page) page.classList.add("active");
+}
+
+function toggleLanguage(){
+  currentLanguage=currentLanguage==="ar"?"en":"ar";
+  document.documentElement.lang=currentLanguage;
+  document.documentElement.dir=currentLanguage==="ar"?"rtl":"ltr";
+  document.body.dir=currentLanguage==="ar"?"rtl":"ltr";
+
+  document.querySelectorAll("[data-ar][data-en]").forEach(el=>{
+    el.textContent=el.getAttribute("data-"+currentLanguage);
+  });
+
+  document.getElementById("languageButton").textContent=
+    currentLanguage==="ar"?"EN":"AR";
+
+  document.getElementById("loginUsername").placeholder=
+    currentLanguage==="ar"?"اسم المستخدم":"Username";
+  document.getElementById("loginPassword").placeholder=
+    currentLanguage==="ar"?"كلمة المرور":"Password";
+  document.getElementById("registerUsername").placeholder=
+    currentLanguage==="ar"?"اختر اسم المستخدم":"Choose username";
+  document.getElementById("registerPassword").placeholder=
+    currentLanguage==="ar"?"اختر كلمة المرور":"Choose password";
+  document.getElementById("confirmPassword").placeholder=
+    currentLanguage==="ar"?"تأكيد كلمة المرور":"Confirm password";
+}
+
+/* DEMO ONLY: REAL AUTHENTICATION NEEDS A SECURE BACKEND */
+function registerUser(event){
+  event.preventDefault();
+  const username=document.getElementById("registerUsername").value.trim();
+  const password=document.getElementById("registerPassword").value;
+  const confirm=document.getElementById("confirmPassword").value;
+  const msg=document.getElementById("registerMessage");
+
+  if(username.length<3||password.length<6){
+    msg.textContent=currentLanguage==="ar"?
+      "اسم المستخدم 3 أحرف على الأقل وكلمة المرور 6 أحرف.":
+      "Username must have 3 characters and password 6 characters.";
+    return;
+  }
+  if(password!==confirm){
+    msg.textContent=currentLanguage==="ar"?"كلمتا المرور غير متطابقتين.":"Passwords do not match.";
+    return;
+  }
+  msg.textContent=currentLanguage==="ar"?
+    "واجهة التسجيل جاهزة، لكن الحسابات الحقيقية تحتاج قاعدة بيانات آمنة.":
+    "Registration interface is ready, but real accounts need a secure database.";
+}
+
+function loginUser(event){
+  event.preventDefault();
+  document.getElementById("loginMessage").textContent=
+    currentLanguage==="ar"?
+    "واجهة الدخول جاهزة، لكن تسجيل الدخول الحقيقي لم يتم ربطه بعد.":
+    "Login interface is ready, but real authentication is not connected yet.";
+}
+
+function saveCharacter(){
+  const value=document.getElementById("characterType").value;
+  const names={
+    human:currentLanguage==="ar"?"إنسان":"Human",
+    robot:currentLanguage==="ar"?"روبوت":"Robot",
+    alien:currentLanguage==="ar"?"كائن فضائي":"Alien"
+  };
+  document.getElementById("characterMessage").textContent=
+    (currentLanguage==="ar"?"اختيارك: ":"Your choice: ")+names[value];
+}
+
+function logoutUser(){showPage("home")}
+</script>
+</body>
+</html>
