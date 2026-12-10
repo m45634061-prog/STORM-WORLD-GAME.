@@ -39,82 +39,178 @@ button{cursor:pointer}
   to{transform:translateX(3%) scale(1.2)}
 }
 
-/* DETAILED HANGING LANTERNS */
+/* REALISTIC SWINGING LANTERNS */
 .lantern{
   position:absolute;top:0;width:100px;height:280px;
-  transform:scale(.82);transform-origin:top center;
+  transform-origin:top center;
+  transform:scale(var(--lantern-scale, .82));
+  animation:lanternSwing var(--swing-speed, 4s) ease-in-out infinite alternate;
+  filter:drop-shadow(0 8px 12px rgba(0,0,0,.65));
+  will-change:transform;
 }
-.lantern.one{left:8%}
-.lantern.two{left:47%;transform:scale(.65);opacity:.7}
-.lantern.three{right:8%;transform:scale(.95)}
+.lantern.one{left:8%;--lantern-scale:.82;--swing-speed:4.2s}
+.lantern.two{left:47%;--lantern-scale:.65;--swing-speed:5.1s;opacity:.7;animation-delay:-2s}
+.lantern.three{right:8%;--lantern-scale:.95;--swing-speed:3.7s;animation-delay:-1s}
+
+@keyframes lanternSwing{
+  0%{transform:scale(var(--lantern-scale)) rotate(-7deg)}
+  25%{transform:scale(var(--lantern-scale)) rotate(-3deg)}
+  50%{transform:scale(var(--lantern-scale)) rotate(2deg)}
+  75%{transform:scale(var(--lantern-scale)) rotate(6deg)}
+  100%{transform:scale(var(--lantern-scale)) rotate(1deg)}
+}
+
 .chain{
-  position:absolute;top:0;left:50%;height:88px;width:2px;
+  position:absolute;top:0;left:50%;height:88px;width:3px;
   transform:translateX(-50%);
-  background:repeating-linear-gradient(to bottom,var(--green) 0 5px,transparent 5px 8px);
+  background:repeating-linear-gradient(
+    to bottom,#59665c 0 4px,#202a24 4px 6px,transparent 6px 8px
+  );
+  filter:drop-shadow(1px 1px 2px #000);
 }
 .chain::before{
   content:"";position:absolute;top:0;left:-3px;width:8px;height:8px;
-  border:1px solid var(--green);border-radius:50%;
+  border:2px solid #718076;border-radius:50%;
+  box-shadow:0 0 5px rgba(255,170,6,.2);
 }
 .hook{
   position:absolute;top:82px;left:50%;width:25px;height:16px;
-  transform:translateX(-50%);border:2px solid var(--green);
-  border-bottom:0;border-radius:15px 15px 0 0;
+  transform:translateX(-50%);
+  border:3px solid #647267;border-bottom:0;
+  border-radius:15px 15px 0 0;
+  filter:drop-shadow(1px 2px 2px #000);
 }
 .cap{
   position:absolute;top:94px;left:50%;transform:translateX(-50%);
-  width:65px;height:15px;background:var(--green);
+  width:68px;height:16px;
+  background:linear-gradient(90deg,#111a14,#637064 35%,#26342b 70%,#080b09);
   clip-path:polygon(10% 0,90% 0,100% 100%,0 100%);
   border-bottom:2px solid var(--orange);
+  box-shadow:0 3px 8px #000;
 }
 .roof{
-  position:absolute;top:104px;left:50%;transform:translateX(-50%);
-  width:58px;height:27px;
-  background:linear-gradient(90deg,#000 0%,var(--green) 35%,#000 100%);
-  border:2px solid var(--green);
+  position:absolute;top:105px;left:50%;transform:translateX(-50%);
+  width:61px;height:28px;
+  background:linear-gradient(90deg,#080b09 0%,#536057 35%,#26342b 65%,#050705 100%);
+  border:2px solid #536057;
   clip-path:polygon(0 100%,15% 0,85% 0,100% 100%);
+  filter:drop-shadow(0 3px 4px #000);
 }
 .glass{
-  position:absolute;top:126px;left:50%;transform:translateX(-50%);
-  width:53px;height:78px;
-  border:3px solid var(--green);
-  background:linear-gradient(90deg,rgba(55,71,63,.25),rgba(255,170,6,.08),rgba(55,71,63,.25));
+  position:absolute;top:128px;left:50%;transform:translateX(-50%);
+  width:55px;height:78px;
+  border:3px solid #59665c;
+  background:
+    linear-gradient(90deg,rgba(55,71,63,.5),rgba(255,170,6,.12),rgba(55,71,63,.35)),
+    linear-gradient(180deg,rgba(255,255,255,.13),transparent 45%,rgba(0,0,0,.3));
   clip-path:polygon(12% 0,88% 0,100% 80%,80% 100%,20% 100%,0 80%);
-  box-shadow:inset 0 0 12px rgba(255,170,6,.12);
+  box-shadow:inset 0 0 15px rgba(255,170,6,.2),0 0 9px rgba(255,170,6,.08);
 }
 .glass::before,.glass::after{
-  content:"";position:absolute;top:0;bottom:0;width:3px;
-  background:var(--green);
+  content:"";position:absolute;top:0;bottom:0;width:4px;
+  background:linear-gradient(90deg,#18221b,#718076,#18221b);
+  box-shadow:0 0 3px #000;
 }
-.glass::before{left:12px}
-.glass::after{right:12px}
+.glass::before{left:11px}
+.glass::after{right:11px}
+
+/* GLASS REFLECTION */
+.glass-reflection{
+  position:absolute;top:137px;left:50%;
+  transform:translateX(-50%);
+  width:39px;height:56px;
+  background:linear-gradient(115deg,transparent 20%,rgba(255,255,255,.16) 40%,transparent 55%);
+  pointer-events:none;
+  z-index:2;
+}
 .flame{
-  position:absolute;left:50%;top:145px;transform:translateX(-50%);
-  width:15px;height:40px;
-  background:var(--orange);
+  position:absolute;left:50%;top:148px;
+  transform:translateX(-50%);
+  width:16px;height:39px;
+  background:radial-gradient(ellipse at 50% 70%,#fff4b0 0 12%,#ffca45 35%,#ffaa06 65%,#d95b00 100%);
   border-radius:70% 15% 65% 45%;
   transform-origin:bottom center;
-  animation:flicker 1.4s infinite alternate;
-  box-shadow:0 0 9px rgba(255,170,6,.5),0 0 28px rgba(255,170,6,.22);
+  animation:flicker .7s ease-in-out infinite alternate;
+  box-shadow:0 0 10px rgba(255,170,6,.8),0 0 28px rgba(255,170,6,.4);
+  z-index:1;
 }
 @keyframes flicker{
-  0%{transform:translateX(-50%) rotate(-5deg) scale(.9)}
-  100%{transform:translateX(-50%) rotate(6deg) scale(1.08)}
+  0%{transform:translateX(-50%) rotate(-7deg) scale(.85,.92)}
+  50%{transform:translateX(-50%) rotate(4deg) scale(1.08,1.04)}
+  100%{transform:translateX(-50%) rotate(7deg) scale(.92,1.1)}
 }
 .base{
-  position:absolute;top:195px;left:50%;transform:translateX(-50%);
-  width:64px;height:15px;background:var(--green);
+  position:absolute;top:198px;left:50%;transform:translateX(-50%);
+  width:66px;height:16px;
+  background:linear-gradient(90deg,#111a14,#657267 40%,#26342b 75%,#080b09);
   clip-path:polygon(0 0,100% 0,85% 100%,15% 100%);
+  filter:drop-shadow(0 4px 5px #000);
 }
 .base::after{
-  content:"";position:absolute;top:12px;left:50%;transform:translateX(-50%);
-  width:30px;height:8px;background:var(--green);
+  content:"";position:absolute;top:12px;left:50%;
+  transform:translateX(-50%);
+  width:30px;height:8px;background:#26342b;
 }
 .glow{
-  position:absolute;top:135px;left:50%;transform:translateX(-50%);
-  width:160px;height:160px;border-radius:50%;
-  background:radial-gradient(circle,rgba(255,170,6,.11),transparent 70%);
-  filter:blur(12px);
+  position:absolute;top:132px;left:50%;transform:translateX(-50%);
+  width:170px;height:170px;border-radius:50%;
+  background:radial-gradient(circle,rgba(255,170,6,.2),rgba(255,170,6,.055) 35%,transparent 72%);
+  filter:blur(13px);
+  animation:glowPulse 2.2s ease-in-out infinite alternate;
+}
+@keyframes glowPulse{
+  from{opacity:.55;transform:translateX(-50%) scale(.85)}
+  to{opacity:1;transform:translateX(-50%) scale(1.12)}
+}
+
+/* FALLING LANTERN */
+.falling-lantern{
+  position:fixed!important;
+  top:0;
+  z-index:20!important;
+  pointer-events:none!important;
+  animation:lanternFall 4.8s cubic-bezier(.45,.05,.8,.5) forwards!important;
+}
+@keyframes lanternFall{
+  0%{
+    transform:scale(var(--lantern-scale,.82)) rotate(0deg) translateY(0);
+    opacity:1;
+  }
+  15%{
+    transform:scale(var(--lantern-scale,.82)) rotate(15deg) translateY(5vh);
+  }
+  35%{
+    transform:scale(var(--lantern-scale,.82)) rotate(-19deg) translateY(25vh);
+  }
+  55%{
+    transform:scale(var(--lantern-scale,.82)) rotate(13deg) translateY(48vh);
+  }
+  75%{
+    transform:scale(var(--lantern-scale,.82)) rotate(-10deg) translateY(75vh);
+  }
+  90%{
+    transform:scale(var(--lantern-scale,.82)) rotate(5deg) translateY(95vh);
+    opacity:1;
+  }
+  100%{
+    transform:scale(var(--lantern-scale,.82)) rotate(0deg) translateY(115vh);
+    opacity:0;
+  }
+}
+.falling-lantern .flame{
+  animation:flameExtinguish 4.8s linear forwards;
+}
+.falling-lantern .glow{
+  animation:glowExtinguish 4.8s linear forwards;
+}
+@keyframes flameExtinguish{
+  0%,65%{opacity:1;filter:brightness(1.4)}
+  82%{opacity:.5;filter:brightness(.7)}
+  100%{opacity:0;filter:brightness(0)}
+}
+@keyframes glowExtinguish{
+  0%,65%{opacity:1}
+  100%{opacity:0}
 }
 
 /* PHYSICS */
@@ -248,9 +344,12 @@ body[dir="ltr"] .equations.right{right:auto;left:4%}
   .page{padding:35px 5% 55px}
   .menu-grid{grid-template-columns:1fr}
   .equations{font-size:11px;opacity:.19}
-  .lantern.one{left:2%;transform:scale(.55)}
-  .lantern.two{left:42%;transform:scale(.48)}
-  .lantern.three{right:2%;transform:scale(.6)}
+  .lantern.one{left:2%;--lantern-scale:.55}
+  .lantern.two{left:42%;--lantern-scale:.48}
+  .lantern.three{right:2%;--lantern-scale:.6}
+}
+@media(prefers-reduced-motion:reduce){
+  .lantern,.fog,.flame,.glow{animation-duration:12s}
 }
 </style>
 </head>
@@ -265,6 +364,7 @@ body[dir="ltr"] .equations.right{right:auto;left:4%}
     <div class="chain"></div><div class="hook"></div>
     <div class="glow"></div><div class="cap"></div>
     <div class="roof"></div><div class="glass"></div>
+    <div class="glass-reflection"></div>
     <div class="flame"></div><div class="base"></div>
   </div>
 
@@ -272,6 +372,7 @@ body[dir="ltr"] .equations.right{right:auto;left:4%}
     <div class="chain"></div><div class="hook"></div>
     <div class="glow"></div><div class="cap"></div>
     <div class="roof"></div><div class="glass"></div>
+    <div class="glass-reflection"></div>
     <div class="flame"></div><div class="base"></div>
   </div>
 
@@ -279,6 +380,7 @@ body[dir="ltr"] .equations.right{right:auto;left:4%}
     <div class="chain"></div><div class="hook"></div>
     <div class="glow"></div><div class="cap"></div>
     <div class="roof"></div><div class="glass"></div>
+    <div class="glass-reflection"></div>
     <div class="flame"></div><div class="base"></div>
   </div>
 
@@ -307,7 +409,6 @@ body[dir="ltr"] .equations.right{right:auto;left:4%}
   </div>
 </header>
 
-<!-- HOME: ALWAYS VISIBLE FIRST -->
 <section class="page active" id="home">
   <div class="hero">
     <h2 data-ar="عالم العاصفة" data-en="THE WORLD OF THE STORM">عالم العاصفة</h2>
@@ -520,6 +621,71 @@ function saveCharacter(){
 }
 
 function logoutUser(){showPage("home")}
+
+/* RANDOM LANTERN FALL SYSTEM */
+(function startLanternFallSystem(){
+  const lanterns=Array.from(document.querySelectorAll(".lantern"));
+  if(!lanterns.length)return;
+
+  let fallingNow=false;
+
+  function dropRandomLantern(){
+    if(fallingNow)return;
+
+    const available=lanterns.filter(l=>l.isConnected && l.style.visibility!=="hidden");
+    if(!available.length)return;
+
+    const original=available[Math.floor(Math.random()*available.length)];
+    const rect=original.getBoundingClientRect();
+
+    const falling=original.cloneNode(true);
+    const scale=getComputedStyle(original).getPropertyValue("--lantern-scale").trim()||".82";
+
+    falling.classList.remove("one","two","three");
+    falling.classList.add("falling-lantern");
+    falling.style.setProperty("--lantern-scale",scale);
+    falling.style.left=rect.left+"px";
+    falling.style.top=rect.top+"px";
+    falling.style.right="auto";
+    falling.style.opacity="1";
+    falling.style.visibility="visible";
+
+    original.style.visibility="hidden";
+    document.body.appendChild(falling);
+    fallingNow=true;
+
+    falling.addEventListener("animationend",()=>{
+      falling.remove();
+
+      /* Restore the lantern after a long pause */
+      setTimeout(()=>{
+        original.style.visibility="visible";
+        fallingNow=false;
+      },18000);
+    },{once:true});
+
+    /* Safety fallback if animationend does not fire */
+    setTimeout(()=>{
+      if(falling.isConnected)falling.remove();
+      if(original.isConnected)original.style.visibility="visible";
+      fallingNow=false;
+    },5500);
+  }
+
+  function scheduleNextFall(){
+    const delay=18000+Math.random()*22000;
+    setTimeout(()=>{
+      dropRandomLantern();
+      scheduleNextFall();
+    },delay);
+  }
+
+  /* First fall occurs after a little while */
+  setTimeout(()=>{
+    dropRandomLantern();
+    scheduleNextFall();
+  },12000);
+})();
 </script>
 </body>
 </html>
