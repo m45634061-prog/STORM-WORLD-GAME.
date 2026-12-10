@@ -7,7 +7,7 @@
 <title>STORM WORLD</title>
 
 <style>
-:root {
+:root{
   --black:#000000;
   --orange:#ffaa06;
   --green:#37473f;
@@ -33,20 +33,90 @@ button{cursor:pointer}
   position:absolute;width:140%;height:40%;left:-20%;bottom:0;
   background:radial-gradient(ellipse,rgba(55,71,63,.24),transparent 70%);
   filter:blur(30px);animation:fogMove 18s ease-in-out infinite alternate;
+  z-index:4;
 }
 @keyframes fogMove{
   from{transform:translateX(-3%) scale(1)}
   to{transform:translateX(3%) scale(1.2)}
 }
 
+/* CHALKBOARD */
+.chalkboard{
+  position:absolute;
+  top:19%;
+  left:50%;
+  transform:translateX(-50%);
+  width:min(900px,88vw);
+  height:390px;
+  padding:28px 35px;
+  overflow:hidden;
+  border:12px solid #30251a;
+  border-radius:5px;
+  background:
+    radial-gradient(ellipse at 25% 30%,rgba(255,255,255,.035),transparent 50%),
+    radial-gradient(ellipse at 80% 80%,rgba(255,255,255,.025),transparent 55%),
+    linear-gradient(135deg,#17221c,#0b120e 55%,#18221c);
+  box-shadow:
+    0 0 0 3px #65513a,
+    0 15px 45px #000,
+    inset 0 0 35px rgba(0,0,0,.8);
+  z-index:0;
+  opacity:.88;
+}
+.chalkboard::before{
+  content:"";
+  position:absolute;
+  inset:7px;
+  border:1px solid rgba(220,220,190,.08);
+  pointer-events:none;
+}
+.chalk-title{
+  color:rgba(255,255,255,.75);
+  font-family:Georgia,serif;
+  font-size:17px;
+  letter-spacing:3px;
+  text-align:center;
+  margin-bottom:20px;
+  text-shadow:0 0 5px rgba(255,255,255,.2);
+}
+.chalk-equation{
+  color:rgba(245,245,225,.83);
+  font-family:Georgia,"Times New Roman",serif;
+  font-style:italic;
+  font-size:clamp(14px,2vw,21px);
+  line-height:2.15;
+  text-align:center;
+  text-shadow:0 0 3px rgba(255,255,255,.35);
+  white-space:normal;
+}
+.chalk-small{
+  color:rgba(235,235,215,.56);
+  font-family:Georgia,serif;
+  font-size:13px;
+  line-height:2;
+  text-align:center;
+  margin-top:14px;
+}
+.chalk-dust{
+  position:absolute;
+  width:5px;height:5px;
+  border-radius:50%;
+  background:rgba(255,255,255,.25);
+  box-shadow:30px 70px rgba(255,255,255,.12),
+             180px 120px rgba(255,255,255,.15),
+             390px 35px rgba(255,255,255,.12),
+             550px 200px rgba(255,255,255,.13);
+}
+
 /* REALISTIC SWINGING LANTERNS */
 .lantern{
   position:absolute;top:0;width:100px;height:280px;
   transform-origin:top center;
-  transform:scale(var(--lantern-scale, .82));
-  animation:lanternSwing var(--swing-speed, 4s) ease-in-out infinite alternate;
+  transform:scale(var(--lantern-scale,.82));
+  animation:lanternSwing var(--swing-speed,4s) ease-in-out infinite alternate;
   filter:drop-shadow(0 8px 12px rgba(0,0,0,.65));
   will-change:transform;
+  z-index:3;
 }
 .lantern.one{left:8%;--lantern-scale:.82;--swing-speed:4.2s}
 .lantern.two{left:47%;--lantern-scale:.65;--swing-speed:5.1s;opacity:.7;animation-delay:-2s}
@@ -60,6 +130,7 @@ button{cursor:pointer}
   100%{transform:scale(var(--lantern-scale)) rotate(1deg)}
 }
 
+/* CHAIN CONNECTED TO CEILING */
 .chain{
   position:absolute;top:0;left:50%;height:88px;width:3px;
   transform:translateX(-50%);
@@ -72,6 +143,12 @@ button{cursor:pointer}
   content:"";position:absolute;top:0;left:-3px;width:8px;height:8px;
   border:2px solid #718076;border-radius:50%;
   box-shadow:0 0 5px rgba(255,170,6,.2);
+}
+.chain::after{
+  content:"";position:absolute;top:-3px;left:-10px;
+  width:23px;height:5px;border-radius:3px;
+  background:linear-gradient(#59665c,#151b17);
+  box-shadow:0 2px 4px #000;
 }
 .hook{
   position:absolute;top:82px;left:50%;width:25px;height:16px;
@@ -113,15 +190,12 @@ button{cursor:pointer}
 }
 .glass::before{left:11px}
 .glass::after{right:11px}
-
-/* GLASS REFLECTION */
 .glass-reflection{
   position:absolute;top:137px;left:50%;
   transform:translateX(-50%);
   width:39px;height:56px;
   background:linear-gradient(115deg,transparent 20%,rgba(255,255,255,.16) 40%,transparent 55%);
-  pointer-events:none;
-  z-index:2;
+  pointer-events:none;z-index:2;
 }
 .flame{
   position:absolute;left:50%;top:148px;
@@ -161,6 +235,36 @@ button{cursor:pointer}
 @keyframes glowPulse{
   from{opacity:.55;transform:translateX(-50%) scale(.85)}
   to{opacity:1;transform:translateX(-50%) scale(1.12)}
+}
+
+/* BROKEN CHAIN LEFT ON THE CEILING */
+.broken-chain{
+  position:fixed;
+  width:3px;
+  height:84px;
+  z-index:19;
+  pointer-events:none;
+  transform:translateX(-50%);
+  background:repeating-linear-gradient(
+    to bottom,#59665c 0 4px,#202a24 4px 6px,transparent 6px 8px
+  );
+  filter:drop-shadow(1px 1px 2px #000);
+}
+.broken-chain::before{
+  content:"";
+  position:absolute;
+  top:0;left:-3px;
+  width:8px;height:8px;
+  border:2px solid #718076;
+  border-radius:50%;
+}
+.broken-chain::after{
+  content:"";
+  position:absolute;
+  bottom:-3px;left:-3px;
+  width:8px;height:5px;
+  background:#8b8061;
+  clip-path:polygon(0 0,100% 0,65% 100%,35% 35%,0 100%);
 }
 
 /* FALLING LANTERN */
@@ -213,12 +317,103 @@ button{cursor:pointer}
   100%{opacity:0}
 }
 
+/* FLOOR CANDLE HOLDER */
+.floor-candle-holder{
+  position:fixed;
+  bottom:13px;
+  left:50%;
+  transform:translateX(-50%);
+  width:100px;
+  height:150px;
+  z-index:0;
+  pointer-events:none;
+  filter:drop-shadow(0 5px 8px #000);
+}
+.candle-light{
+  position:absolute;
+  left:50%;top:4px;
+  transform:translateX(-50%);
+  width:75px;height:90px;
+  border-radius:50%;
+  background:radial-gradient(ellipse,rgba(255,170,6,.22),rgba(255,170,6,.06) 45%,transparent 75%);
+  filter:blur(10px);
+  animation:glowPulse 2s ease-in-out infinite alternate;
+}
+.candle-flame{
+  position:absolute;
+  top:13px;left:50%;
+  transform:translateX(-50%);
+  width:12px;height:25px;
+  border-radius:70% 15% 65% 45%;
+  background:radial-gradient(ellipse at 50% 70%,#fff5bd 0 15%,#ffd15a 40%,#ff8c00 75%);
+  box-shadow:0 0 10px #ffaa06,0 0 25px rgba(255,170,6,.65);
+  transform-origin:bottom center;
+  animation:flicker .65s infinite alternate;
+}
+.candle-wick{
+  position:absolute;
+  top:35px;left:50%;
+  width:3px;height:8px;
+  background:#292018;
+  transform:translateX(-50%);
+}
+.candle{
+  position:absolute;
+  top:40px;left:50%;
+  transform:translateX(-50%);
+  width:19px;height:48px;
+  border-radius:3px 3px 2px 2px;
+  background:linear-gradient(90deg,#756044,#e4d1a7 35%,#9c8054 75%,#453525);
+  box-shadow:inset 2px 0 4px rgba(255,255,255,.3);
+}
+.candle::after{
+  content:"";
+  position:absolute;
+  top:0;left:3px;
+  width:4px;height:100%;
+  background:rgba(255,255,255,.18);
+}
+.candle-holder-stem{
+  position:absolute;
+  top:86px;left:50%;
+  transform:translateX(-50%);
+  width:9px;height:32px;
+  background:linear-gradient(90deg,#292a24,#a08a59,#34342b);
+}
+.candle-holder-plate{
+  position:absolute;
+  top:113px;left:50%;
+  transform:translateX(-50%);
+  width:75px;height:10px;
+  border-radius:50%;
+  background:linear-gradient(180deg,#c0a36b,#4b402a 60%,#181812);
+  box-shadow:0 4px 6px #000;
+}
+.candle-holder-foot{
+  position:absolute;
+  top:121px;left:50%;
+  transform:translateX(-50%);
+  width:43px;height:10px;
+  border-radius:50%;
+  background:linear-gradient(180deg,#9d8354,#29251b);
+}
+.floor-shadow{
+  position:absolute;
+  bottom:0;left:50%;
+  transform:translateX(-50%);
+  width:120px;height:12px;
+  border-radius:50%;
+  background:rgba(0,0,0,.8);
+  filter:blur(6px);
+}
+
 /* PHYSICS */
 .equations{
   position:absolute;color:var(--green);opacity:.29;
   font-family:Georgia,serif;font-size:15px;line-height:3.2;
   letter-spacing:1px;white-space:nowrap;
-  text-shadow:0 0 8px rgba(55,71,63,.5)
+  text-shadow:0 0 8px rgba(55,71,63,.5);
+  z-index:2;
 }
 .equations.left{left:4%;top:33%;transform:rotate(-8deg)}
 .equations.right{right:4%;top:55%;transform:rotate(7deg)}
@@ -226,7 +421,8 @@ button{cursor:pointer}
   position:absolute;width:360px;height:140px;
   border:1px solid rgba(55,71,63,.35);
   border-radius:50%;top:70%;left:50%;
-  transform:translate(-50%,-50%) rotate(-22deg)
+  transform:translate(-50%,-50%);
+  z-index:1;
 }
 .orbit:after{
   content:"";position:absolute;width:8px;height:8px;
@@ -337,6 +533,7 @@ footer{
 body[dir="ltr"] .equations.left{left:auto;right:4%}
 body[dir="ltr"] .equations.right{right:auto;left:4%}
 
+/* MOBILE */
 @media(max-width:600px){
   header{padding:16px 4%}
   .logo{font-size:16px;letter-spacing:1px}
@@ -347,6 +544,14 @@ body[dir="ltr"] .equations.right{right:auto;left:4%}
   .lantern.one{left:2%;--lantern-scale:.55}
   .lantern.two{left:42%;--lantern-scale:.48}
   .lantern.three{right:2%;--lantern-scale:.6}
+  .chalkboard{
+    top:22%;width:94vw;height:310px;
+    padding:20px 12px;border-width:8px;
+  }
+  .chalk-title{font-size:13px;margin-bottom:12px}
+  .chalk-equation{font-size:13px;line-height:2}
+  .chalk-small{font-size:10px;margin-top:8px}
+  .floor-candle-holder{transform:translateX(-50%) scale(.75);transform-origin:bottom center}
 }
 @media(prefers-reduced-motion:reduce){
   .lantern,.fog,.flame,.glow{animation-duration:12s}
@@ -359,6 +564,30 @@ body[dir="ltr"] .equations.right{right:auto;left:4%}
 
 <div class="atmosphere">
   <div class="fog"></div>
+
+  <!-- CHALKBOARD WITH ADVANCED EQUATIONS -->
+  <div class="chalkboard">
+    <div class="chalk-title">THEORETICAL PHYSICS · COSMOLOGY</div>
+    <div class="chalk-equation">
+      G<sub>μν</sub> + Λg<sub>μν</sub> =
+      <span>8πG</span>/<span>c⁴</span> T<sub>μν</sub>
+      <br>
+      R<sub>μν</sub> − ½Rg<sub>μν</sub> + Λg<sub>μν</sub>
+      = κT<sub>μν</sub>
+      <br>
+      ∇<sub>μ</sub>T<sup>μν</sup> = 0
+      <br>
+      □φ − (m²c²/ℏ²)φ − ξRφ = 0
+      <br>
+      S = ∫ d⁴x √−g [R/(16πG) + ℒ<sub>matter</sub>]
+    </div>
+    <div class="chalk-small">
+      Einstein Field Equations · Quantum Fields · Spacetime Curvature
+      <br>
+      ∫<sub>Ω</sub> R dV = lim<sub>ε→0</sub> Σ R(x<sub>i</sub>) ΔV<sub>i</sub>
+    </div>
+    <div class="chalk-dust"></div>
+  </div>
 
   <div class="lantern one">
     <div class="chain"></div><div class="hook"></div>
@@ -382,6 +611,18 @@ body[dir="ltr"] .equations.right{right:auto;left:4%}
     <div class="roof"></div><div class="glass"></div>
     <div class="glass-reflection"></div>
     <div class="flame"></div><div class="base"></div>
+  </div>
+
+  <!-- FLOOR CANDLE HOLDER -->
+  <div class="floor-candle-holder">
+    <div class="candle-light"></div>
+    <div class="candle-flame"></div>
+    <div class="candle-wick"></div>
+    <div class="candle"></div>
+    <div class="candle-holder-stem"></div>
+    <div class="candle-holder-plate"></div>
+    <div class="candle-holder-foot"></div>
+    <div class="floor-shadow"></div>
   </div>
 
   <div class="equations left">
@@ -550,7 +791,7 @@ let currentLanguage="ar";
 function showPage(id){
   document.querySelectorAll(".page").forEach(p=>p.classList.remove("active"));
   const page=document.getElementById(id);
-  if(page) page.classList.add("active");
+  if(page)page.classList.add("active");
 }
 
 function toggleLanguage(){
@@ -622,24 +863,50 @@ function saveCharacter(){
 
 function logoutUser(){showPage("home")}
 
-/* RANDOM LANTERN FALL SYSTEM */
+/* LANTERN FALL SYSTEM - EACH LANTERN FALLS ONLY ONCE */
 (function startLanternFallSystem(){
   const lanterns=Array.from(document.querySelectorAll(".lantern"));
   if(!lanterns.length)return;
 
   let fallingNow=false;
 
+  function scheduleNextFall(){
+    const remaining=lanterns.some(l=>
+      l.isConnected && l.style.visibility!=="hidden"
+    );
+
+    if(!remaining||fallingNow)return;
+
+    const delay=18000+Math.random()*22000;
+    setTimeout(dropRandomLantern,delay);
+  }
+
   function dropRandomLantern(){
     if(fallingNow)return;
 
-    const available=lanterns.filter(l=>l.isConnected && l.style.visibility!=="hidden");
+    const available=lanterns.filter(l=>
+      l.isConnected && l.style.visibility!=="hidden"
+    );
+
     if(!available.length)return;
 
     const original=available[Math.floor(Math.random()*available.length)];
     const rect=original.getBoundingClientRect();
 
+    /* Leave the broken upper chain hanging from the ceiling */
+    const brokenChain=document.createElement("div");
+    brokenChain.className="broken-chain";
+    brokenChain.style.left=(rect.left+rect.width/2)+"px";
+    brokenChain.style.top=rect.top+"px";
+    document.body.appendChild(brokenChain);
+
+    /* Create the falling lantern without its upper chain */
     const falling=original.cloneNode(true);
-    const scale=getComputedStyle(original).getPropertyValue("--lantern-scale").trim()||".82";
+    const scale=getComputedStyle(original)
+      .getPropertyValue("--lantern-scale").trim()||".82";
+
+    const chain=falling.querySelector(".chain");
+    if(chain)chain.remove();
 
     falling.classList.remove("one","two","three");
     falling.classList.add("falling-lantern");
@@ -650,41 +917,39 @@ function logoutUser(){showPage("home")}
     falling.style.opacity="1";
     falling.style.visibility="visible";
 
+    /* Hide the original permanently */
     original.style.visibility="hidden";
+
     document.body.appendChild(falling);
     fallingNow=true;
 
-    falling.addEventListener("animationend",()=>{
+    let finished=false;
+
+    function finishFall(){
+      if(finished)return;
+      finished=true;
+
       falling.remove();
-
-      /* Restore the lantern after a long pause */
-      setTimeout(()=>{
-        original.style.visibility="visible";
-        fallingNow=false;
-      },18000);
-    },{once:true});
-
-    /* Safety fallback if animationend does not fire */
-    setTimeout(()=>{
-      if(falling.isConnected)falling.remove();
-      if(original.isConnected)original.style.visibility="visible";
       fallingNow=false;
+
+      /* Never restore the original lantern */
+      scheduleNextFall();
+    }
+
+    falling.addEventListener("animationend",event=>{
+      if(event.target===falling && event.animationName==="lanternFall"){
+        finishFall();
+      }
+    });
+
+    /* Safety fallback */
+    setTimeout(()=>{
+      if(falling.isConnected)finishFall();
     },5500);
   }
 
-  function scheduleNextFall(){
-    const delay=18000+Math.random()*22000;
-    setTimeout(()=>{
-      dropRandomLantern();
-      scheduleNextFall();
-    },delay);
-  }
-
-  /* First fall occurs after a little while */
-  setTimeout(()=>{
-    dropRandomLantern();
-    scheduleNextFall();
-  },12000);
+  /* First fall after 12 seconds */
+  setTimeout(dropRandomLantern,12000);
 })();
 </script>
 </body>
