@@ -673,6 +673,86 @@ body[dir="ltr"] .equations.right{right:auto;left:4%}
   .lantern.three { right:0 !important; --lantern-scale:.42 !important; }
   .equations { max-width:30vw !important; overflow:hidden !important; font-size:9px !important; opacity:.14 !important; }
 }
+
+/* Force the entire site into landscape when a phone is held upright */
+@media (orientation: portrait) and (max-width: 900px) and (pointer: coarse) {
+  html, body {
+    width:100% !important;height:100% !important;
+    min-height:100% !important;overflow:hidden !important;
+    margin:0 !important;padding:0 !important;
+  }
+  #app {
+    position:fixed !important;
+    left:50% !important;top:50% !important;
+    width:100dvh !important;height:100vw !important;
+    min-height:0 !important;max-width:none !important;
+    margin:0 !important;padding:0 !important;
+    overflow:hidden !important;
+    transform:translate(-50%,-50%) rotate(90deg) !important;
+    transform-origin:center center !important;
+  }
+  #app > header {
+    position:absolute !important;
+    top:8px !important;left:14px !important;right:14px !important;
+    bottom:auto !important;width:auto !important;height:auto !important;
+    transform:none !important;padding:0 !important;margin:0 !important;
+    display:flex !important;justify-content:center !important;
+    z-index:9999 !important;
+  }
+  #app > header .header-actions {
+    display:grid !important;width:100% !important;
+    grid-template-columns:repeat(4,minmax(0,1fr)) !important;
+    gap:8px !important;
+  }
+  #app > header .small-btn {
+    width:100% !important;min-width:0 !important;
+    padding:8px 5px !important;font-size:10px !important;
+    white-space:normal !important;
+  }
+  #app > .page {
+    width:100% !important;height:100% !important;
+    min-height:100% !important;max-width:none !important;
+    margin:0 !important;padding:68px 7% 24px !important;
+    overflow:hidden !important;box-sizing:border-box !important;
+  }
+  #app > .page.active {
+    display:flex !important;flex-direction:column !important;
+    align-items:center !important;justify-content:center !important;
+  }
+  #app > #home .hero {
+    width:100% !important;max-width:760px !important;
+    display:flex !important;flex-direction:column !important;
+    align-items:center !important;text-align:center !important;
+    margin:0 auto !important;
+  }
+  #app > #home .hero h2 {
+    font-size:14px !important;letter-spacing:3px !important;
+    margin:0 0 8px !important;
+  }
+  #app > #home .hero h1 {
+    width:100% !important;font-size:clamp(32px,8vh,54px) !important;
+    line-height:1.1 !important;letter-spacing:1px !important;
+    margin:0 0 10px !important;
+  }
+  #app > #home .hero p {
+    width:100% !important;max-width:680px !important;
+    font-size:13px !important;line-height:1.7 !important;
+    margin:0 auto 14px !important;
+  }
+  #app > #home .hero-buttons {
+    width:auto !important;max-width:100% !important;
+    display:flex !important;flex-direction:row !important;
+    justify-content:center !important;gap:10px !important;
+  }
+  #app > #home .hero-buttons button {
+    width:auto !important;min-width:135px !important;
+    padding:10px 16px !important;font-size:12px !important;
+  }
+  .lantern.one {left:2% !important;--lantern-scale:.42 !important}
+  .lantern.two {display:block !important;left:43% !important;--lantern-scale:.38 !important}
+  .lantern.three {right:2% !important;--lantern-scale:.42 !important}
+  .equations {font-size:9px !important;opacity:.16 !important}
+}
 </style>
 </head>
 
