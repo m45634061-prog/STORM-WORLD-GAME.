@@ -474,7 +474,7 @@ body[dir="ltr"] header{
 .menu-card small{color:var(--green);font-size:11px}
 
 /* CONTENT */
-.content-panel{
+.content-panel.world-panel{width:min(96vw,1500px);max-width:1500px;padding:22px;margin:0 auto}\n.world-frame{display:block;width:100%;height:min(72vh,820px);min-height:460px;border:1px solid var(--green);border-radius:6px;background:#9da9a5}\n@media(max-width:600px){.content-panel.world-panel{width:100%;padding:12px}.world-frame{height:68vh;min-height:380px}}\n.content-panel{
   width:min(100%,700px);padding:30px;
   border:1px solid var(--green);border-radius:7px;
   background:rgba(0,0,0,.9)
@@ -642,13 +642,14 @@ body[dir="ltr"] .equations.right{right:auto;left:4%}
 </section>
 
 <section class="page" id="play">
-  <div class="content-panel">
-    <h2 data-ar="بوابة العالم" data-en="WORLD GATE">بوابة العالم</h2>
-    <p data-ar="واجهة الدخول إلى العالم جاهزة للتطوير. محرك اللعبة والعالم ثلاثي الأبعاد لم يتم ربطهما بعد."
-       data-en="The world entrance is ready for development. The game engine and 3D world are not connected yet.">
-      واجهة الدخول إلى العالم جاهزة للتطوير. محرك اللعبة والعالم ثلاثي الأبعاد لم يتم ربطهما بعد.
+  <div class="content-panel world-panel">
+    <h2 data-ar="بوابة العالم — السهول الرمادية" data-en="WORLD GATE — THE GRAYLANDS">بوابة العالم — السهول الرمادية</h2>
+    <p data-ar="هذه أول منطقة قابلة للاستكشاف بصرياً في STORM WORLD. اسحب بالفأرة لتدور حول البيئة واستخدم عجلة الفأرة للتقريب."
+       data-en="This is the first visual environment prototype in STORM WORLD. Drag to orbit and use the mouse wheel to zoom.">
+      هذه أول منطقة قابلة للاستكشاف بصرياً في STORM WORLD. اسحب بالفأرة لتدور حول البيئة واستخدم عجلة الفأرة للتقريب.
     </p>
-    <button class="main-btn" onclick="showPage('gameMenu')" data-ar="العودة للقائمة" data-en="BACK TO MENU">العودة للقائمة</button>
+    <iframe class="world-frame" src="world.html" title="STORM WORLD Graylands 3D environment" allow="fullscreen"></iframe>
+    <button class="main-btn" style="margin-top:16px" onclick="showPage('gameMenu')" data-ar="العودة للقائمة" data-en="BACK TO MENU">العودة للقائمة</button>
   </div>
 </section>
 
