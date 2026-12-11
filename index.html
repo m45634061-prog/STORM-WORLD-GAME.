@@ -980,11 +980,17 @@ function saveCharacter() {
   document.getElementById("characterMessage").textContent=msg("اختيارك: ","Your choice: ")+names[v];
 }
 window.showPage=showPage; window.toggleLanguage=toggleLanguage; window.registerUser=registerUser; window.loginUser=loginUser; window.logoutUser=logoutUser; window.saveCharacter=saveCharacter; window.startPlaying=startPlaying; window.openSettings=openSettings; window.saveAudioSettings=saveAudioSettings; window.saveProfileSettings=saveProfileSettings;
-supabase.auth.onAuthStateChange(async (_event,session) => {
+supabase.auth.onAuthStateChange((_event,session) => {
   currentUser=session?.user||null;
-  if(currentUser) { const {data}=await supabase.from("player_profiles").select("username,display_name,avatar_url").eq("id",currentUser.id).maybeSingle(); currentProfile=data||null; }
-  else currentProfile=null;
+  currentProfile=null;
   updateHeader();
+  if(currentUser) {
+    const userId=currentUser.id;
+    setTimeout(async () => {
+      const {data}=await supabase.from("player_profiles").select("username,display_name,avatar_url").eq("id",userId).maybeSingle();
+      if(currentUser?.id===userId) { currentProfile=data||null; updateHeader(); }
+    },0);
+  }
 });
 </script>
 </body>
