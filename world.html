@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>STORM WORLD — Graylands Prototype</title>
+<style>
+:root{color-scheme:dark;--gold:#e4a72b;--muted:#b9c1bd}
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#aeb8b5;font-family:Arial,sans-serif}
+#world{position:fixed;inset:0}
+canvas{display:block;width:100%;height:100%}
+.hud{position:fixed;inset:0;pointer-events:none;color:#f4f1e8}
+.top{position:absolute;top:22px;right:24px;text-align:right;text-shadow:0 2px 12px #18211f}
+.brand{font-size:clamp(18px,3vw,27px);font-weight:900;letter-spacing:3px;color:#f0b849}
+.subtitle{font-size:12px;color:#e3e8e4;margin-top:6px;letter-spacing:1px}
+.panel{position:absolute;left:22px;bottom:22px;max-width:290px;padding:13px 16px;border:1px solid #ffffff55;border-radius:12px;background:#101a19a8;backdrop-filter:blur(10px);font-size:12px;line-height:1.9}
+.panel strong{color:#f0b849}
+.hint{position:absolute;right:24px;bottom:22px;padding:10px 14px;border-radius:10px;background:#101a19a8;border:1px solid #ffffff44;font-size:12px;color:#edf0ec}
+#loading{position:fixed;inset:0;display:grid;place-items:center;background:#9da9a5;color:#17211e;font-weight:bold;z-index:3;transition:opacity .5s}
+#loading.hide{opacity:0;pointer-events:none}
+@media(max-width:600px){.top{top:14px;right:14px}.panel{left:12px;bottom:12px;max-width:220px;font-size:10px}.hint{right:12px;bottom:125px;font-size:10px}}
+</style>
+</head>
+<body>
+<div id="world"></div>
+<div id="loading">يتم تجهيز سهول STORM WORLD...</div>
+<div class="hud">
+  <div class="top"><div class="brand">STORM WORLD</div><div class="subtitle">THE GRAYLANDS · WORLD PROTOTYPE</div></div>
+  <div class="panel"><strong>السهول الرمادية</strong><br>أول منطقة على الكوكب — عشب فضي، صخور بركانية، وأشجار السيليكون.<br><span style="color:#c7d0ca">نموذج بصري أولي قابل للتطوير.</span></div>
+  <div class="hint">اسحب بالفأرة لتدور حول العالم · عجلة الفأرة للتقريب</div>
+</div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import { OrbitControls } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js';
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xb7c2bf);
+scene.fog = new THREE.FogExp2(0xb7c2bf, 0.0038);
+
+const camera = new THREE.PerspectiveCamera(58, innerWidth/innerHeight, 0.1, 650);
+camera.position.set(48, 34, 58);
+
+const renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.8));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+document.getElementById('world').appendChild(renderer.domElement);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 4, 0);
+controls.enableDamping = true;
+controls.dampingFactor = 0.055;
+controls.maxPolarAngle = Math.PI * 0.49;
+controls.minDistance = 18;
+controls.maxDistance = 145;
+controls.update();
+
+scene.add(new THREE.HemisphereLight(0xe9f0ee, 0x555d58, 2.0));
+const sun = new THREE.DirectionalLight(0xffedcf, 3.0);
+sun.position.set(-55, 85, 35);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048,2048);
+sun.shadow.camera.left = -100; sun.shadow.camera.right = 100;
+sun.shadow.camera.top = 100; sun.shadow.camera.bottom = -100;
+sun.shadow.bias = -0.00025;
+scene.add(sun);
+
+// Deterministic pseudo-random values keep the landscape stable on every load.
+let seed = 91731;
+function rand(){ seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }
+function terrainHeight(x,z){
+  const rolling = Math.sin(x*0.035)*2.5 + Math.cos(z*0.041)*2.1 + Math.sin((x+z)*0.022)*3.2;
+  const ridge = Math.pow(Math.max(0, Math.sin(x*0.012 + z*0.009)), 2)*7;
+  const hollow = Math.exp(-((x-17)**2+(z+13)**2)/480)*-3.2;
+  return rolling + ridge + hollow;
+}
+
+// Broad rolling low-poly terrain with layered gray mineral colors.
+const size = 230, segments = 105;
+const groundGeo = new THREE.PlaneGeometry(size,size,segments,segments);
+groundGeo.rotateX(-Math.PI/2);
+const pos = groundGeo.attributes.position;
+const colors = [];
+const c1 = new THREE.Color(0x858f8b), c2 = new THREE.Color(0x66716d), c3 = new THREE.Color(0xaeb8b2);
+for(let i=0;i<pos.count;i++){
+  const x=pos.getX(i), z=pos.getZ(i);
+  const y=terrainHeight(x,z);
+  pos.setY(i,y);
+  const n=rand();
+  const col = c1.clone().lerp(c2, THREE.MathUtils.clamp((y+2)/17,0,0.65));
+  col.lerp(c3, n*0.13);
+  colors.push(col.r,col.g,col.b);
+}
+groundGeo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+groundGeo.computeVertexNormals();
+const ground = new THREE.Mesh(groundGeo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,flatShading:true}));
+ground.receiveShadow = true;
+scene.add(ground);
+
+// Small silver-gray grass tufts, instanced for performance.
+const bladeGeo = new THREE.ConeGeometry(0.13,1.15,3,1);
+bladeGeo.translate(0,0.55,0);
+const grassMat = new THREE.MeshStandardMaterial({color:0xc3cbc5,roughness:0.95,flatShading:true});
+const grassCount = 14500;
+const grass = new THREE.InstancedMesh(bladeGeo,grassMat,grassCount);
+grass.receiveShadow = true;
+const dummy = new THREE.Object3D();
+const grassPalette=[0xaeb9b3,0xc7cec8,0x929e98,0xd0d4cd];
+const grassMaterials=grassPalette.map(c=>new THREE.MeshStandardMaterial({color:c,roughness:1,flatShading:true}));
+const grassMeshes=grassMaterials.map(m=>new THREE.InstancedMesh(bladeGeo,m,Math.floor(grassCount/grassMaterials.length)+1));
+const counts=grassMeshes.map(()=>0);
+for(let i=0;i<grassCount;i++){
+  const x=(rand()-0.5)*size*0.94, z=(rand()-0.5)*size*0.94;
+  if((x-17)**2+(z+13)**2<220) continue;
+  dummy.position.set(x,terrainHeight(x,z),z);
+  dummy.rotation.set((rand()-.5)*0.15,rand()*Math.PI,(rand()-.5)*0.18);
+  const h=0.45+rand()*1.05;
+  dummy.scale.set(0.55+rand()*0.65,h,0.55+rand()*0.65);
+  dummy.updateMatrix();
+  const bucket=i%grassMeshes.length;
+  grassMeshes[bucket].setMatrixAt(counts[bucket]++,dummy.matrix);
+}
+grassMeshes.forEach((m,i)=>{m.count=counts[i];m.instanceMatrix.needsUpdate=true;scene.add(m);});
+
+// Dark silicon trees with angular, glassy-looking crowns.
+function makeTree(x,z,scale=1){
+  const group=new THREE.Group();
+  const y=terrainHeight(x,z);
+  group.position.set(x,y,z); group.scale.setScalar(scale);
+  const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.35,.65,6,5),new THREE.MeshStandardMaterial({color:0x343f3c,roughness:.8,flatShading:true}));
+  trunk.position.y=3; trunk.castShadow=true; group.add(trunk);
+  for(let j=0;j<5;j++){
+    const crown=new THREE.Mesh(new THREE.IcosahedronGeometry(2.0-j*.16,0),new THREE.MeshStandardMaterial({color:[0x566762,0x73817b,0x465751][j%3],roughness:.55,metalness:.12,flatShading:true}));
+    crown.position.set(Math.sin(j*2.1)*.65,5.2+j*1.25,Math.cos(j*1.7)*.55);
+    crown.scale.set(1.0-j*.08,1.0+j*.09,.82);
+    crown.rotation.set(rand()*.4,rand()*2,rand()*.3);
+    crown.castShadow=true; group.add(crown);
+  }
+  scene.add(group);
+}
+for(let i=0;i<48;i++){
+  const angle=rand()*Math.PI*2, radius=24+rand()*72;
+  const x=Math.cos(angle)*radius,z=Math.sin(angle)*radius;
+  if(x*x+z*z<580) continue;
+  makeTree(x,z,0.65+rand()*0.9);
+}
+
+// Scattered volcanic boulders.
+const rockGeo=new THREE.DodecahedronGeometry(1,0);
+const rockMat=new THREE.MeshStandardMaterial({color:0x343c3a,roughness:1,flatShading:true});
+const rocks=new THREE.InstancedMesh(rockGeo,rockMat,260);
+for(let i=0;i<260;i++){
+  const x=(rand()-.5)*size*.9,z=(rand()-.5)*size*.9;
+  dummy.position.set(x,terrainHeight(x,z)+.35,z);
+  dummy.rotation.set(rand()*1.2,rand()*Math.PI,rand()*1.2);
+  const s=.35+rand()*2.3; dummy.scale.set(s,s*(.45+rand()*.55),s*.8);
+  dummy.updateMatrix(); rocks.setMatrixAt(i,dummy.matrix);
+}
+rocks.castShadow=true; rocks.receiveShadow=true; scene.add(rocks);
+
+// Distant jagged volcanic ridges frame the playable valley.
+const mountainMat=new THREE.MeshStandardMaterial({color:0x59635f,roughness:1,flatShading:true});
+for(let i=0;i<22;i++){
+  const a=(i/22)*Math.PI*2, r=112+rand()*10;
+  const h=18+rand()*30, radius=10+rand()*13;
+  const mountain=new THREE.Mesh(new THREE.ConeGeometry(radius,h,5+Math.floor(rand()*3),1),mountainMat);
+  mountain.position.set(Math.cos(a)*r,h/2-2,Math.sin(a)*r);
+  mountain.rotation.y=rand()*Math.PI;
+  mountain.castShadow=true; scene.add(mountain);
+}
+
+// A small mineral pond in the low ground.
+const pond=new THREE.Mesh(new THREE.CircleGeometry(10,40),new THREE.MeshStandardMaterial({color:0x536f70,roughness:.28,metalness:.15,transparent:true,opacity:.9}));
+pond.rotation.x=-Math.PI/2; pond.position.set(17,terrainHeight(17,-13)+.08,-13); pond.scale.set(1.35,.72,1); scene.add(pond);
+const shore=new THREE.Mesh(new THREE.RingGeometry(10,11.4,40),new THREE.MeshStandardMaterial({color:0x7e8982,roughness:1,side:THREE.DoubleSide}));
+shore.rotation.x=-Math.PI/2; shore.position.copy(pond.position); shore.position.y+=.02; shore.scale.copy(pond.scale); scene.add(shore);
+
+// Soft cloud forms on the horizon.
+const cloudMat=new THREE.MeshStandardMaterial({color:0xe0e5df,transparent:true,opacity:.42,roughness:1,depthWrite:false});
+for(let i=0;i<18;i++){
+  const cloud=new THREE.Mesh(new THREE.SphereGeometry(1,9,7),cloudMat);
+  const a=rand()*Math.PI*2,r=125+rand()*45;
+  cloud.position.set(Math.cos(a)*r,32+rand()*19,Math.sin(a)*r);
+  cloud.scale.set(12+rand()*15,3+rand()*5,7+rand()*10);
+  scene.add(cloud);
+}
+
+const clock=new THREE.Clock();
+function animate(){
+  requestAnimationFrame(animate);
+  const t=clock.getElapsedTime();
+  grassMeshes.forEach((m,i)=>{m.rotation.y=Math.sin(t*.45+i)*.0015;});
+  controls.update();
+  renderer.render(scene,camera);
+}
+animate();
+addEventListener('resize',()=>{
+  camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth,innerHeight);
+  renderer.setPixelRatio(Math.min(devicePixelRatio,1.8));
+});
+document.getElementById('loading').classList.add('hide');
+setTimeout(()=>document.getElementById('loading')?.remove(),700);
+</script>
+</body>
+</html>
