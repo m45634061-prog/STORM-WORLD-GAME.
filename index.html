@@ -40,74 +40,6 @@ button{cursor:pointer}
   to{transform:translateX(3%) scale(1.2)}
 }
 
-/* CHALKBOARD */
-.chalkboard{
-  position:absolute;
-  top:19%;
-  left:50%;
-  transform:translateX(-50%);
-  width:min(900px,88vw);
-  height:390px;
-  padding:28px 35px;
-  overflow:hidden;
-  border:12px solid #30251a;
-  border-radius:5px;
-  background:
-    radial-gradient(ellipse at 25% 30%,rgba(255,255,255,.035),transparent 50%),
-    radial-gradient(ellipse at 80% 80%,rgba(255,255,255,.025),transparent 55%),
-    linear-gradient(135deg,#17221c,#0b120e 55%,#18221c);
-  box-shadow:
-    0 0 0 3px #65513a,
-    0 15px 45px #000,
-    inset 0 0 35px rgba(0,0,0,.8);
-  z-index:0;
-  opacity:.88;
-}
-.chalkboard::before{
-  content:"";
-  position:absolute;
-  inset:7px;
-  border:1px solid rgba(220,220,190,.08);
-  pointer-events:none;
-}
-.chalk-title{
-  color:rgba(255,255,255,.75);
-  font-family:Georgia,serif;
-  font-size:17px;
-  letter-spacing:3px;
-  text-align:center;
-  margin-bottom:20px;
-  text-shadow:0 0 5px rgba(255,255,255,.2);
-}
-.chalk-equation{
-  color:rgba(245,245,225,.83);
-  font-family:Georgia,"Times New Roman",serif;
-  font-style:italic;
-  font-size:clamp(14px,2vw,21px);
-  line-height:2.15;
-  text-align:center;
-  text-shadow:0 0 3px rgba(255,255,255,.35);
-  white-space:normal;
-}
-.chalk-small{
-  color:rgba(235,235,215,.56);
-  font-family:Georgia,serif;
-  font-size:13px;
-  line-height:2;
-  text-align:center;
-  margin-top:14px;
-}
-.chalk-dust{
-  position:absolute;
-  width:5px;height:5px;
-  border-radius:50%;
-  background:rgba(255,255,255,.25);
-  box-shadow:30px 70px rgba(255,255,255,.12),
-             180px 120px rgba(255,255,255,.15),
-             390px 35px rgba(255,255,255,.12),
-             550px 200px rgba(255,255,255,.13);
-}
-
 /* REALISTIC SWINGING LANTERNS */
 .lantern{
   position:absolute;top:0;width:100px;height:280px;
@@ -329,49 +261,6 @@ button{cursor:pointer}
   filter:blur(6px);
 }
 
-/* CHALKBOARD */
-.chalkboard{
-  position:absolute;
-  top:25%;
-  left:50%;
-  transform:translateX(-50%);
-  width:min(650px,75%);
-  height:330px;
-  background:
-    radial-gradient(ellipse,rgba(65,75,65,.16),transparent 75%),
-    linear-gradient(135deg,#101713,#080d0a 55%,#121914);
-  border:8px solid #30291e;
-  box-shadow:0 0 25px #000,inset 0 0 25px #000;
-  opacity:.48;
-}
-.chalkboard::after{
-  content:"";
-  position:absolute;
-  inset:0;
-  background:repeating-linear-gradient(
-    0deg,transparent 0 5px,rgba(255,255,255,.012) 6px
-  );
-}
-.chalk-writing{
-  position:absolute;
-  inset:35px 20px;
-  color:#b9c2b5;
-  opacity:.22;
-  filter:blur(.7px);
-  font-family:Georgia,serif;
-  font-size:clamp(13px,2vw,22px);
-  line-height:2.4;
-  text-align:center;
-  transform:rotate(-2deg);
-  transition:2s;
-}
-.chalk-writing.neon{
-  opacity:.75;
-  filter:blur(.3px);
-  color:#c9ffd9;
-  text-shadow:0 0 5px #72ffad,0 0 12px #36ff8b,0 0 22px #36ff8b;
-}
-
 /* FLOOR CANDLE HOLDER */
 .floor-candle{
   position:absolute;
@@ -460,38 +349,42 @@ button{cursor:pointer}
 .equations.right{right:4%;top:55%;transform:rotate(7deg)}
 }
 
-/* HEADER */
+/* SIDE NAVIGATION */
 header{
-  width:100%;padding:20px 6%;display:flex;align-items:center;
-  justify-content:space-between;gap:15px;position:relative;z-index:5;
-  border-bottom:1px solid rgba(55,71,63,.35);
-  background:rgba(0,0,0,.55);backdrop-filter:blur(5px)
+  position:fixed;top:50%;right:24px;left:auto;transform:translateY(-50%);
+  width:auto;padding:0;display:flex;flex-direction:column;align-items:flex-end;
+  justify-content:center;gap:0;z-index:20;border:0;background:transparent;
+  backdrop-filter:none;
 }
-.logo{font-size:24px;font-weight:900;letter-spacing:3px}
-.header-actions{display:flex;align-items:center;gap:9px}
+.logo{display:none}
+.header-actions{display:flex;flex-direction:column;align-items:stretch;gap:10px}
 .small-btn{
-  background:rgba(55,71,63,.25);border:1px solid var(--green);
-  color:var(--orange);padding:9px 14px;border-radius:4px;
+  min-width:145px;text-align:center;
+  background:rgba(0,0,0,.88);border:1px solid var(--green);
+  color:var(--orange);padding:11px 15px;border-radius:5px;
   font-size:12px;transition:.2s
 }
-.small-btn:hover{background:var(--green);border-color:var(--orange)}
-
-/* STORM WORLD HEADER + SETTINGS */
-:root{--green:#00bf62}
-.header-actions{flex-wrap:wrap}
-.header-actions .small-btn{border-color:rgba(0,191,98,.7);color:#eafff3}
-.header-actions .small-btn.primary{background:#00bf62;color:#00180b;border-color:#00bf62;font-weight:800}
+.small-btn:hover{background:var(--green);border-color:var(--orange);color:var(--orange)}
+.small-btn.primary{background:var(--orange);color:#000;border-color:var(--orange);font-weight:800}
+.small-btn.primary:hover{background:var(--green);color:var(--orange)}
+@media(max-width:650px){
+  header{right:10px}
+  .small-btn{min-width:112px;padding:9px 10px;font-size:10px}
+  .header-actions{gap:7px}
+}
+/* SETTINGS */
 .settings-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:18px 0}
-.settings-card{padding:18px;border:1px solid rgba(0,191,98,.4);border-radius:8px;background:rgba(0,191,98,.055)}
-.settings-card h3{color:#00bf62;margin-bottom:12px;font-size:15px}
-.settings-card label{display:block;color:#d7e9de;font-size:13px;margin:12px 0 6px}
-.settings-card input[type=text],.settings-card input[type=file]{width:100%;padding:10px;border:1px solid #246b48;border-radius:5px;background:#050a07;color:#eafff3}
-.settings-card input[type=range]{width:100%;accent-color:#00bf62}
-.settings-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:12px 0;color:#d7e9de;font-size:13px}
-.settings-row input[type=checkbox]{accent-color:#00bf62;width:18px;height:18px}
-.profile-preview{width:76px;height:76px;border-radius:50%;border:2px solid #00bf62;object-fit:cover;background:#10251a;display:block;margin:8px 0}
-@media(max-width:650px){.settings-grid{grid-template-columns:1fr}.header-actions{gap:6px}.header-actions .small-btn{padding:8px 9px;font-size:10px}}
+.settings-card{padding:18px;border:1px solid rgba(55,71,63,.8);border-radius:8px;background:rgba(55,71,63,.12)}
+.settings-card h3{color:var(--orange);margin-bottom:12px;font-size:15px}
+.settings-card label{display:block;color:#d7d7d7;font-size:13px;margin:12px 0 6px}
+.settings-card input[type=text],.settings-card input[type=file]{width:100%;padding:10px;border:1px solid var(--green);border-radius:5px;background:#050505;color:var(--orange)}
+.settings-card input[type=range]{width:100%;accent-color:var(--orange)}
+.settings-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:12px 0;color:#ddd;font-size:13px}
+.settings-row input[type=checkbox]{accent-color:var(--orange);width:18px;height:18px}
+.profile-preview{width:76px;height:76px;border-radius:50%;border:2px solid var(--orange);object-fit:cover;background:var(--green);display:block;margin:8px 0}
+@media(max-width:650px){.settings-grid{grid-template-columns:1fr}}
 
+/* PAGES */
 /* PAGES */
 .page{
   display:none;min-height:calc(100vh - 80px);
@@ -590,13 +483,6 @@ body[dir="ltr"] .equations.right{right:auto;left:4%}
   .lantern.one{left:2%;--lantern-scale:.55}
   .lantern.two{left:42%;--lantern-scale:.48}
   .lantern.three{right:2%;--lantern-scale:.6}
-  .chalkboard{
-    top:22%;width:94vw;height:310px;
-    padding:20px 12px;border-width:8px;
-  }
-  .chalk-title{font-size:13px;margin-bottom:12px}
-  .chalk-equation{font-size:13px;line-height:2}
-  .chalk-small{font-size:10px;margin-top:8px}
   .floor-candle-holder{transform:translateX(-50%) scale(.75);transform-origin:bottom center}
 }
 @media(prefers-reduced-motion:reduce){
@@ -782,7 +668,7 @@ body[dir="ltr"] .equations.right{right:auto;left:4%}
     <div class="settings-grid">
       <div class="settings-card">
         <h3 data-ar="الملف الشخصي" data-en="PROFILE">الملف الشخصي</h3>
-        <img id="avatarPreview" class="profile-preview" alt="Profile picture" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 80'%3E%3Ccircle cx='40' cy='40' r='38' fill='%2310251a'/%3E%3Ccircle cx='40' cy='30' r='14' fill='%2300bf62'/%3E%3Cpath d='M13 72c3-17 14-25 27-25s24 8 27 25' fill='%2300bf62'/%3E%3C/svg%3E">
+        <img id="avatarPreview" class="profile-preview" alt="Profile picture" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 80'%3E%3Ccircle cx='40' cy='40' r='38' fill='%2310251a'/%3E%3Ccircle cx='40' cy='30' r='14' fill='%2337473f'/%3E%3Cpath d='M13 72c3-17 14-25 27-25s24 8 27 25' fill='%2337473f'/%3E%3C/svg%3E">
         <label for="avatarUpload" data-ar="صورة الحساب" data-en="Profile picture">صورة الحساب</label>
         <input id="avatarUpload" type="file" accept="image/png,image/jpeg,image/webp">
         <label for="displayNameInput" data-ar="اسم العرض" data-en="Display name">اسم العرض</label>
