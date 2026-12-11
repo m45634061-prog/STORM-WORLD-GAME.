@@ -917,3 +917,31 @@ supabase.auth.onAuthStateChange((_event,session) => {
 </script>
 </body>
 </html>
+
+
+/* True immersive play mode: remove the site chrome and fill the browser viewport */
+body:has(#play.active) header,
+body:has(#play.active) .atmosphere,
+body:has(#play.active) footer{display:none!important}
+body:has(#play.active){margin:0!important;padding:0!important;overflow:hidden!important}
+body:has(#play.active) #app{width:100vw!important;height:100dvh!important;min-height:100dvh!important;overflow:hidden!important}
+body:has(#play.active) .page#play.active{
+  position:fixed!important;inset:0!important;display:block!important;
+  width:100vw!important;height:100dvh!important;min-height:100dvh!important;
+  margin:0!important;padding:0!important;overflow:hidden!important;z-index:99999!important;
+}
+body:has(#play.active) .page#play .world-panel{
+  position:absolute!important;inset:0!important;width:100%!important;height:100%!important;
+  max-width:none!important;min-width:0!important;margin:0!important;padding:0!important;
+  border:0!important;border-radius:0!important;background:transparent!important;overflow:hidden!important;
+}
+body:has(#play.active) .page#play .world-panel h2,
+body:has(#play.active) .page#play .world-panel p{display:none!important}
+body:has(#play.active) .page#play .world-frame{
+  position:absolute!important;inset:0!important;display:block!important;
+  width:100%!important;height:100%!important;min-height:0!important;
+  border:0!important;border-radius:0!important;margin:0!important;
+}
+body:has(#play.active) .page#play .world-panel button{
+  position:absolute!important;top:16px!important;left:16px!important;z-index:100000!important;margin:0!important;
+}
