@@ -131,7 +131,7 @@ scene.add(sun);
 // Deterministic pseudo-random values keep the landscape stable on every load.
 let seed = 91731;
 function rand(){ seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }
-const rainforestCenter={x:-145,z:-135};
+const rainforestCenter={x:-125,z:-120};
 // Organic biome outlines: two irregular land regions that touch and overlap naturally.
 const steppesCenter={x:15,z:15};
 function organicRegion(x,z,cx,cz,rx,rz,phase=0){
@@ -142,7 +142,7 @@ function organicRegion(x,z,cx,cz,rx,rz,phase=0){
   return radius/edge;
 }
 function inRainforest(x,z){
-  return organicRegion(x,z,rainforestCenter.x,rainforestCenter.z,78,76,1.4)<1;
+  return organicRegion(x,z,rainforestCenter.x,rainforestCenter.z,112,105,1.4)<1;
 }
 function inSteppes(x,z){
   return organicRegion(x,z,steppesCenter.x,steppesCenter.z,205,185,0.65)<1;
@@ -171,7 +171,7 @@ for(let i=0;i<pos.count;i++){
   col.lerp(c3, n*0.13);
   // Irregular steppe and rainforest regions, joined along a natural winding border.
   const steppeEdge=organicRegion(x,z,steppesCenter.x,steppesCenter.z,205,185,0.65);
-  const forestEdge=organicRegion(x,z,rainforestCenter.x,rainforestCenter.z,78,76,1.4);
+  const forestEdge=organicRegion(x,z,rainforestCenter.x,rainforestCenter.z,112,105,1.4);
   const steppeBlend=1-THREE.MathUtils.smoothstep(steppeEdge,0.96,1.06);
   const forestBlend=1-THREE.MathUtils.smoothstep(forestEdge,0.94,1.08);
   const outsideColor=new THREE.Color(0x8c8975);
@@ -184,6 +184,35 @@ groundGeo.computeVertexNormals();
 const ground = new THREE.Mesh(groundGeo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,flatShading:true}));
 ground.receiveShadow = true;
 scene.add(ground);
+
+// Winding beige-brown trail crossing the rainforest from one edge to the other.
+function rainforestRoadZ(x){
+  return rainforestCenter.z + 8*Math.sin((x-rainforestCenter.x)*0.018) + 3.5*Math.sin((x-rainforestCenter.x)*0.043);
+}
+function nearRainforestRoad(x,z,margin=0){
+  return Math.abs(z-rainforestRoadZ(x)) < 5.2+margin;
+}
+{
+  const roadVertices=[], roadIndices=[];
+  const startX=-220, endX=-18, steps=180, halfWidth=3.8;
+  for(let i=0;i<=steps;i++){
+    const x=startX+(endX-startX)*i/steps;
+    const z=rainforestRoadZ(x);
+    const dz=rainforestRoadZ(x+0.5)-rainforestRoadZ(x-0.5);
+    const inv=Math.hypot(1,dz);
+    const nx=-dz/inv, nz=1/inv;
+    for(const side of [-1,1]){
+      const px=x+nx*halfWidth*side, pz=z+nz*halfWidth*side;
+      roadVertices.push(px,terrainHeight(px,pz)+0.16,pz);
+    }
+    if(i<steps){const k=i*2;roadIndices.push(k,k+1,k+2,k+1,k+3,k+2);}
+  }
+  const roadGeo=new THREE.BufferGeometry();
+  roadGeo.setAttribute('position',new THREE.Float32BufferAttribute(roadVertices,3));
+  roadGeo.setIndex(roadIndices);roadGeo.computeVertexNormals();
+  const road=new THREE.Mesh(roadGeo,new THREE.MeshStandardMaterial({color:0xb89a70,roughness:1,side:THREE.DoubleSide}));
+  road.receiveShadow=true;scene.add(road);
+}
 
 // Small silver-gray grass tufts, instanced for performance.
 // Slim, gently curved grass blades with continuous wind animation.
@@ -484,14 +513,15 @@ for(const p of forestPositions) makeTree(p.x,p.z,0.88+rand()*.20);
 // Region 2: unmistakably dense rainforest, close to the initial view.
 const rainforestPositions=[];
 let rainforestAttempts=0;
-while(rainforestPositions.length<112 && rainforestAttempts<18000){
+while(rainforestPositions.length<245 && rainforestAttempts<36000){
   rainforestAttempts++;
   const angle=rand()*Math.PI*2;
   const radius=Math.sqrt(rand())*(1+0.12*Math.sin(angle*3+1.4)+0.075*Math.cos(angle*5-.98)+0.045*Math.sin(angle*7+1.4));
-  const x=rainforestCenter.x+Math.cos(angle)*radius*72;
-  const z=rainforestCenter.z+Math.sin(angle)*radius*70;
-  if(Math.abs(x)>size*.43 || Math.abs(z)>size*.43) continue;
-  if(rainforestPositions.some(p=>(p.x-x)**2+(p.z-z)**2<9.5*9.5)) continue;
+  const x=rainforestCenter.x+Math.cos(angle)*radius*106;
+  const z=rainforestCenter.z+Math.sin(angle)*radius*99;
+  if(Math.abs(x)>size*.49 || Math.abs(z)>size*.49) continue;
+  if(nearRainforestRoad(x,z,5.5)) continue;
+  if(rainforestPositions.some(p=>(p.x-x)**2+(p.z-z)**2<11.5*11.5)) continue;
   rainforestPositions.push({x,z});
 }
 for(const p of rainforestPositions) makeTree(p.x,p.z,1.12+rand()*.22);
@@ -501,14 +531,14 @@ const shrubGeometry=new THREE.SphereGeometry(1,12,9);
 const shrubMaterials=[0x174b31,0x23643c,0x397b43,0x4d8747].map(color=>
   new THREE.MeshStandardMaterial({color,roughness:1})
 );
-const shrubMeshes=shrubMaterials.map(m=>new THREE.InstancedMesh(shrubGeometry,m,300));
+const shrubMeshes=shrubMaterials.map(m=>new THREE.InstancedMesh(shrubGeometry,m,500));
 const shrubCounts=shrubMeshes.map(()=>0);
-for(let i=0;i<900;i++){
+for(let i=0;i<1800;i++){
   const a=rand()*Math.PI*2;
   const r=Math.sqrt(rand())*(1+0.12*Math.sin(a*3+1.4)+0.075*Math.cos(a*5-.98)+0.045*Math.sin(a*7+1.4));
-  const x=rainforestCenter.x+Math.cos(a)*r*74;
-  const z=rainforestCenter.z+Math.sin(a)*r*72;
-  if(Math.abs(x)>size*.43 || Math.abs(z)>size*.43) continue;
+  const x=rainforestCenter.x+Math.cos(a)*r*108;
+  const z=rainforestCenter.z+Math.sin(a)*r*101;
+  if(Math.abs(x)>size*.49 || Math.abs(z)>size*.49 || nearRainforestRoad(x,z,2.5)) continue;
   treeDummy.position.set(x,terrainHeight(x,z)+0.65+rand()*.55,z);
   treeDummy.rotation.set(rand()*.25,rand()*Math.PI*2,rand()*.25);
   const width=1.1+rand()*1.45;
