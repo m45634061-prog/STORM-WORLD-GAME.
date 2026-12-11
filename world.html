@@ -128,25 +128,51 @@ for(let i=0;i<grassCount;i++){
 }
 grassMeshes.forEach((m,i)=>{m.count=counts[i];m.instanceMatrix.needsUpdate=true;scene.add(m);});
 
-// Silicon trees redesigned with clear trunks, balanced branches and tidy clustered crowns.
-const barkMat=new THREE.MeshStandardMaterial({color:0x665044,roughness:.92,flatShading:true});
-const leafMats=[0x276b55,0x398568,0x5a9b70,0x79ad78].map(color=>new THREE.MeshStandardMaterial({color,roughness:.88,flatShading:true}));
+// Silicon trees: each tree is one continuous, unified mesh silhouette.
+const treeMaterial=new THREE.MeshStandardMaterial({
+  vertexColors:true,roughness:.9,flatShading:true
+});
 function makeTree(x,z,scale=1){
-  const group=new THREE.Group(); const y=terrainHeight(x,z);
-  group.position.set(x,y,z); group.scale.setScalar(scale);
-  const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.38,.72,7.5,7),barkMat);
-  trunk.position.y=3.75; trunk.castShadow=true; group.add(trunk);
-  for(let b=0;b<4;b++){
-    const a=b*Math.PI/2+.35; const branch=new THREE.Mesh(new THREE.CylinderGeometry(.13,.28,3.5,5),barkMat);
-    branch.position.set(Math.cos(a)*1.15,5.5,Math.sin(a)*1.15);
-    branch.rotation.z=Math.cos(a)*-.55; branch.rotation.x=Math.sin(a)*.55; branch.castShadow=true; group.add(branch);
+  const y=terrainHeight(x,z);
+  // One lathed profile blends the trunk directly into a broad organic crown.
+  const profile=[
+    new THREE.Vector2(.52,0),
+    new THREE.Vector2(.46,1.2),
+    new THREE.Vector2(.34,3.2),
+    new THREE.Vector2(.23,5.4),
+    new THREE.Vector2(.28,6.7),
+    new THREE.Vector2(.72,7.25),
+    new THREE.Vector2(1.25,8.0),
+    new THREE.Vector2(1.72,9.0),
+    new THREE.Vector2(1.92,10.1),
+    new THREE.Vector2(1.72,11.2),
+    new THREE.Vector2(1.28,12.15),
+    new THREE.Vector2(.72,12.9),
+    new THREE.Vector2(.22,13.35),
+    new THREE.Vector2(0,13.5)
+  ];
+  const geometry=new THREE.LatheGeometry(profile,10);
+  const positions=geometry.attributes.position;
+  const colors=[];
+  const bark=new THREE.Color(0x665044);
+  const greens=[0x276b55,0x398568,0x5a9b70,0x79ad78].map(c=>new THREE.Color(c));
+  const crown=greens[Math.floor(rand()*greens.length)];
+  for(let i=0;i<positions.count;i++){
+    const h=positions.getY(i);
+    const blend=THREE.MathUtils.smoothstep(h,6.1,7.6);
+    const color=bark.clone().lerp(crown,blend);
+    const shade=.91+rand()*.12;
+    colors.push(color.r*shade,color.g*shade,color.b*shade);
   }
-  const crownParts=[[-1,7.2,0,2.45],[1,7.4,.2,2.35],[0,9.1,0,2.65],[0,11,0,1.9]];
-  crownParts.forEach((p,k)=>{
-    const crown=new THREE.Mesh(new THREE.IcosahedronGeometry(p[3],1),leafMats[(k+Math.floor(rand()*3))%leafMats.length]);
-    crown.position.set(p[0],p[1],p[2]); crown.scale.set(1.05,.9,.95); crown.rotation.y=k*.8; crown.castShadow=true; group.add(crown);
-  });
-  scene.add(group);
+  geometry.setAttribute("color",new THREE.Float32BufferAttribute(colors,3));
+  geometry.computeVertexNormals();
+  const tree=new THREE.Mesh(geometry,treeMaterial);
+  tree.position.set(x,y,z);
+  tree.scale.setScalar(scale);
+  tree.rotation.y=rand()*Math.PI*2;
+  tree.castShadow=true;
+  tree.receiveShadow=true;
+  scene.add(tree);
 }
 // Deliberate groves with clear gaps; keep the central landing valley open.
 for(let i=0;i<115;i++){
