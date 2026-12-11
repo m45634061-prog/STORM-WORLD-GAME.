@@ -458,9 +458,6 @@ button{cursor:pointer}
 }
 .equations.left{left:4%;top:33%;transform:rotate(-8deg)}
 .equations.right{right:4%;top:55%;transform:rotate(7deg)}
-  content:"";position:absolute;width:8px;height:8px;
-  border-radius:50%;background:var(--orange);
-  top:15px;left:50px;box-shadow:0 0 12px var(--orange)
 }
 
 /* HEADER */
@@ -478,6 +475,22 @@ header{
   font-size:12px;transition:.2s
 }
 .small-btn:hover{background:var(--green);border-color:var(--orange)}
+
+/* STORM WORLD HEADER + SETTINGS */
+:root{--green:#00bf62}
+.header-actions{flex-wrap:wrap}
+.header-actions .small-btn{border-color:rgba(0,191,98,.7);color:#eafff3}
+.header-actions .small-btn.primary{background:#00bf62;color:#00180b;border-color:#00bf62;font-weight:800}
+.settings-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:18px 0}
+.settings-card{padding:18px;border:1px solid rgba(0,191,98,.4);border-radius:8px;background:rgba(0,191,98,.055)}
+.settings-card h3{color:#00bf62;margin-bottom:12px;font-size:15px}
+.settings-card label{display:block;color:#d7e9de;font-size:13px;margin:12px 0 6px}
+.settings-card input[type=text],.settings-card input[type=file]{width:100%;padding:10px;border:1px solid #246b48;border-radius:5px;background:#050a07;color:#eafff3}
+.settings-card input[type=range]{width:100%;accent-color:#00bf62}
+.settings-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:12px 0;color:#d7e9de;font-size:13px}
+.settings-row input[type=checkbox]{accent-color:#00bf62;width:18px;height:18px}
+.profile-preview{width:76px;height:76px;border-radius:50%;border:2px solid #00bf62;object-fit:cover;background:#10251a;display:block;margin:8px 0}
+@media(max-width:650px){.settings-grid{grid-template-columns:1fr}.header-actions{gap:6px}.header-actions .small-btn{padding:8px 9px;font-size:10px}}
 
 /* PAGES */
 .page{
@@ -653,7 +666,9 @@ body[dir="ltr"] .equations.right{right:auto;left:4%}
   <div class="logo">STORM WORLD</div>
   <div class="header-actions">
     <button class="small-btn" onclick="toggleLanguage()" id="languageButton">EN</button>
-    <button class="small-btn" onclick="showPage('login')" data-ar="تسجيل الدخول" data-en="LOGIN">تسجيل الدخول</button>
+    <button class="small-btn" id="loginHeaderButton" onclick="showPage('login')" data-ar="تسجيل الدخول" data-en="LOGIN">تسجيل الدخول</button>
+    <button class="small-btn primary" id="startPlayingButton" onclick="startPlaying()" data-ar="ابدأ اللعب" data-en="START PLAYING">ابدأ اللعب</button>
+    <button class="small-btn" id="settingsHeaderButton" onclick="openSettings()" data-ar="الإعدادات" data-en="SETTINGS">الإعدادات</button>
   </div>
 </header>
 
@@ -762,14 +777,33 @@ body[dir="ltr"] .equations.right{right:auto;left:4%}
 
 <section class="page" id="settings">
   <div class="content-panel">
-    <h2 data-ar="الإعدادات" data-en="SETTINGS">الإعدادات</h2>
-    <p data-ar="تغيير اللغة" data-en="Change language">تغيير اللغة</p>
-    <button class="secondary-btn" onclick="toggleLanguage()">AR / EN</button>
-    <p data-ar="يمكنك التبديل بين العربية والإنجليزية من هنا أو من أعلى الصفحة."
-       data-en="You can switch between Arabic and English here or from the top bar.">
-      يمكنك التبديل بين العربية والإنجليزية من هنا أو من أعلى الصفحة.
-    </p>
-    <button class="secondary-btn" onclick="showPage('gameMenu')" data-ar="رجوع" data-en="BACK">رجوع</button>
+    <h2 data-ar="إعدادات اللاعب" data-en="PLAYER SETTINGS">إعدادات اللاعب</h2>
+    <p data-ar="خصص حسابك وتجربتك داخل عالم العاصفة." data-en="Customize your account and your STORM WORLD experience.">خصص حسابك وتجربتك داخل عالم العاصفة.</p>
+    <div class="settings-grid">
+      <div class="settings-card">
+        <h3 data-ar="الملف الشخصي" data-en="PROFILE">الملف الشخصي</h3>
+        <img id="avatarPreview" class="profile-preview" alt="Profile picture" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 80'%3E%3Ccircle cx='40' cy='40' r='38' fill='%2310251a'/%3E%3Ccircle cx='40' cy='30' r='14' fill='%2300bf62'/%3E%3Cpath d='M13 72c3-17 14-25 27-25s24 8 27 25' fill='%2300bf62'/%3E%3C/svg%3E">
+        <label for="avatarUpload" data-ar="صورة الحساب" data-en="Profile picture">صورة الحساب</label>
+        <input id="avatarUpload" type="file" accept="image/png,image/jpeg,image/webp">
+        <label for="displayNameInput" data-ar="اسم العرض" data-en="Display name">اسم العرض</label>
+        <input id="displayNameInput" type="text" maxlength="30" placeholder="اسمك داخل اللعبة">
+        <button class="main-btn" onclick="saveProfileSettings()" data-ar="حفظ الملف الشخصي" data-en="SAVE PROFILE">حفظ الملف الشخصي</button>
+        <p class="message" id="profileSettingsMessage"></p>
+      </div>
+      <div class="settings-card">
+        <h3 data-ar="الصوت" data-en="AUDIO">الصوت</h3>
+        <div class="settings-row"><span data-ar="المؤثرات الصوتية" data-en="Sound effects">المؤثرات الصوتية</span><input id="effectsEnabled" type="checkbox" checked></div>
+        <label for="effectsVolume" data-ar="مستوى المؤثرات" data-en="Effects volume">مستوى المؤثرات</label>
+        <input id="effectsVolume" type="range" min="0" max="100" value="70">
+        <div class="settings-row"><span data-ar="الموسيقى" data-en="Music">الموسيقى</span><input id="musicEnabled" type="checkbox" checked></div>
+        <label for="musicVolume" data-ar="مستوى الموسيقى" data-en="Music volume">مستوى الموسيقى</label>
+        <input id="musicVolume" type="range" min="0" max="100" value="45">
+        <button class="secondary-btn" onclick="saveAudioSettings()" data-ar="حفظ إعدادات الصوت" data-en="SAVE AUDIO SETTINGS">حفظ إعدادات الصوت</button>
+        <p class="message" id="audioSettingsMessage"></p>
+      </div>
+    </div>
+    <div class="settings-row"><span data-ar="اللغة" data-en="Language">اللغة</span><button class="secondary-btn" onclick="toggleLanguage()">AR / EN</button></div>
+    <button class="secondary-btn" onclick="showPage('gameMenu')" data-ar="العودة للقائمة" data-en="BACK TO MENU">العودة للقائمة</button>
   </div>
 </section>
 
@@ -792,94 +826,172 @@ body[dir="ltr"] .equations.right{right:auto;left:4%}
 <footer>STORM WORLD · THE NEXUS PROJECT</footer>
 </div>
 
-<script>
-let currentLanguage="ar";
-
-function showPage(id){
-  document.querySelectorAll(".page").forEach(p=>p.classList.remove("active"));
-  const page=document.getElementById(id);
-  if(page)page.classList.add("active");
+<script type="module">
+import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+const supabase = createClient("https://hvrlkukgdewbtuiuapgu.supabase.co", "sb_publishable_MHUBlATx6MuvBK_Ymx-b_g_X0UiezWZ");
+let currentLanguage = "ar", currentUser = null, currentProfile = null;
+const internalEmail = u => u.trim().toLowerCase() + "@stormworld.invalid";
+const msg = (ar,en) => currentLanguage === "ar" ? ar : en;
+function showPage(id) {
+  if (id === "gameMenu" && !currentUser) id = "login";
+  document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
+  document.getElementById(id)?.classList.add("active");
 }
-
-function toggleLanguage(){
-  currentLanguage=currentLanguage==="ar"?"en":"ar";
-  document.documentElement.lang=currentLanguage;
-  document.documentElement.dir=currentLanguage==="ar"?"rtl":"ltr";
-  document.body.dir=currentLanguage==="ar"?"rtl":"ltr";
-
-  document.querySelectorAll("[data-ar][data-en]").forEach(el=>{
-    el.textContent=el.getAttribute("data-"+currentLanguage);
+function updateHeader() {
+  const b = document.getElementById("loginHeaderButton");
+  if (b) b.style.display = currentUser ? "none" : "";
+  const w = document.getElementById("welcomeText");
+  if (w && currentUser) w.textContent = msg("مرحباً، ","Welcome, ") + (currentProfile?.display_name || currentProfile?.username || "") + msg(" — استعد لبدء رحلتك"," — get ready for your journey");
+}
+function toggleLanguage() {
+  currentLanguage = currentLanguage === "ar" ? "en" : "ar";
+  document.documentElement.lang = currentLanguage;
+  document.documentElement.dir = currentLanguage === "ar" ? "rtl" : "ltr";
+  document.body.dir = document.documentElement.dir;
+  document.querySelectorAll("[data-ar][data-en]").forEach(el => el.textContent = el.getAttribute("data-" + currentLanguage));
+  const lb = document.getElementById("languageButton");
+  if (lb) lb.textContent = currentLanguage === "ar" ? "EN" : "AR";
+  [["loginUsername","اسم المستخدم","Username"],["loginPassword","كلمة المرور","Password"],["registerUsername","اختر اسم المستخدم","Choose username"],["registerPassword","اختر كلمة المرور","Choose password"],["confirmPassword","تأكيد كلمة المرور","Confirm password"]].forEach(([id,ar,en]) => { const el=document.getElementById(id); if(el) el.placeholder=currentLanguage==="ar"?ar:en; });
+}
+async function registerUser(event) {
+  event.preventDefault();
+  const username=document.getElementById("registerUsername").value.trim(), password=document.getElementById("registerPassword").value, confirm=document.getElementById("confirmPassword").value, out=document.getElementById("registerMessage");
+  out.textContent="";
+  if (!/^[a-zA-Z0-9_.-]{3,24}$/.test(username)) { out.textContent=msg("اسم المستخدم يجب أن يكون 3–24 حرفاً إنجليزياً أو أرقاماً أو . _ -","Username must be 3–24 characters using English letters, numbers, ., _ or -"); return; }
+  if (password.length<6) { out.textContent=msg("كلمة المرور يجب أن تكون 6 أحرف على الأقل","Password must be at least 6 characters"); return; }
+  if (password!==confirm) { out.textContent=msg("كلمتا المرور غير متطابقتين","Passwords do not match"); return; }
+  const button=document.querySelector("#register form button[type=submit]"); button.disabled=true;
+  try {
+    const {data,error}=await supabase.auth.signUp({email:internalEmail(username),password,options:{data:{username,display_name:username}}});
+    if(error) throw error;
+    if(!data.session) { out.textContent=msg("الحساب أُنشئ، لكن يلزم تعطيل تأكيد البريد في Supabase للدخول مباشرة.","Account created. Disable email confirmation in Supabase for immediate sign-in."); return; }
+    const {error:pe}=await supabase.from("player_profiles").upsert({id:data.user.id,username:username.toLowerCase(),display_name:username},{onConflict:"id"});
+    if(pe) throw pe;
+    currentUser=data.user; currentProfile={username:username.toLowerCase(),display_name:username}; updateHeader(); showPage("gameMenu");
+    out.textContent=msg("تم إنشاء الحساب بنجاح!","Account created successfully!");
+  } catch(error) { out.textContent=msg("تعذر إنشاء الحساب: ","Could not create account: ")+error.message; }
+  finally { button.disabled=false; }
+}
+async function loginUser(event) {
+  event.preventDefault();
+  const username=document.getElementById("loginUsername").value.trim(), password=document.getElementById("loginPassword").value, out=document.getElementById("loginMessage");
+  out.textContent="";
+  if(!/^[a-zA-Z0-9_.-]{3,24}$/.test(username)) { out.textContent=msg("تحقق من اسم المستخدم","Please check your username"); return; }
+  const button=document.querySelector("#login form button[type=submit]"); button.disabled=true;
+  try {
+    const {data,error}=await supabase.auth.signInWithPassword({email:internalEmail(username),password});
+    if(error) throw error;
+    currentUser=data.user;
+    const {data:profile,error:pe}=await supabase.from("player_profiles").select("username,display_name,avatar_url").eq("id",data.user.id).maybeSingle();
+    if(pe) throw pe;
+    currentProfile=profile||{username,display_name:username}; updateHeader(); showPage("gameMenu");
+  } catch(error) { out.textContent=msg("فشل الدخول. تحقق من اسم المستخدم وكلمة المرور. ","Login failed. Check username and password. ")+error.message; }
+  finally { button.disabled=false; }
+}
+async function logoutUser() {
+  const {error}=await supabase.auth.signOut();
+  if(error) { alert(error.message); return; }
+  currentUser=null; currentProfile=null; updateHeader(); showPage("home");
+}
+function startPlaying() {
+  if (!currentUser) {
+    showPage("login");
+    const notice=document.getElementById("loginMessage");
+    if(notice) notice.textContent=msg("سجّل الدخول أو أنشئ حساباً أولاً لبدء اللعب.","Log in or create an account first to start playing.");
+    return;
+  }
+  showPage("gameMenu");
+}
+function openSettings() {
+  if (!currentUser) { showPage("login"); return; }
+  showPage("settings");
+  loadSettingsUI();
+}
+function loadSettingsUI() {
+  const name=document.getElementById("displayNameInput");
+  if(name) name.value=currentProfile?.display_name || currentProfile?.username || "";
+  const avatar=document.getElementById("avatarPreview");
+  if(avatar && currentProfile?.avatar_url) avatar.src=currentProfile.avatar_url;
+  try {
+    const prefs=JSON.parse(localStorage.getItem("stormWorldAudio")||"{}");
+    document.getElementById("effectsEnabled").checked=prefs.effectsEnabled!==false;
+    document.getElementById("musicEnabled").checked=prefs.musicEnabled!==false;
+    document.getElementById("effectsVolume").value=prefs.effectsVolume??70;
+    document.getElementById("musicVolume").value=prefs.musicVolume??45;
+  } catch {}
+}
+function applyAudioSettings(prefs) {
+  document.querySelectorAll("audio,video").forEach(media => {
+    const kind=media.dataset.audioKind || "effects";
+    const enabled=kind==="music" ? prefs.musicEnabled : prefs.effectsEnabled;
+    const volume=kind==="music" ? prefs.musicVolume : prefs.effectsVolume;
+    media.volume=enabled ? Math.max(0,Math.min(1,volume/100)) : 0;
+    if(!enabled && !media.paused) media.pause();
   });
-
-  document.getElementById("languageButton").textContent=
-    currentLanguage==="ar"?"EN":"AR";
-
-  document.getElementById("loginUsername").placeholder=
-    currentLanguage==="ar"?"اسم المستخدم":"Username";
-  document.getElementById("loginPassword").placeholder=
-    currentLanguage==="ar"?"كلمة المرور":"Password";
-  document.getElementById("registerUsername").placeholder=
-    currentLanguage==="ar"?"اختر اسم المستخدم":"Choose username";
-  document.getElementById("registerPassword").placeholder=
-    currentLanguage==="ar"?"اختر كلمة المرور":"Choose password";
-  document.getElementById("confirmPassword").placeholder=
-    currentLanguage==="ar"?"تأكيد كلمة المرور":"Confirm password";
 }
-
-/* DEMO ONLY: REAL AUTHENTICATION NEEDS A SECURE BACKEND */
-function registerUser(event){
-  event.preventDefault();
-  const username=document.getElementById("registerUsername").value.trim();
-  const password=document.getElementById("registerPassword").value;
-  const confirm=document.getElementById("confirmPassword").value;
-  const msg=document.getElementById("registerMessage");
-
-  if(username.length<3||password.length<6){
-    msg.textContent=currentLanguage==="ar"?
-      "اسم المستخدم 3 أحرف على الأقل وكلمة المرور 6 أحرف.":
-      "Username must have 3 characters and password 6 characters.";
-    return;
-  }
-  if(password!==confirm){
-    msg.textContent=currentLanguage==="ar"?"كلمتا المرور غير متطابقتين.":"Passwords do not match.";
-    return;
-  }
-  msg.textContent=currentLanguage==="ar"?
-    "واجهة التسجيل جاهزة، لكن الحسابات الحقيقية تحتاج قاعدة بيانات آمنة.":
-    "Registration interface is ready, but real accounts need a secure database.";
-}
-
-function loginUser(event){
-  event.preventDefault();
-  document.getElementById("loginMessage").textContent=
-    currentLanguage==="ar"?
-    "واجهة الدخول جاهزة، لكن تسجيل الدخول الحقيقي لم يتم ربطه بعد.":
-    "Login interface is ready, but real authentication is not connected yet.";
-}
-
-function saveCharacter(){
-  const value=document.getElementById("characterType").value;
-  const names={
-    human:currentLanguage==="ar"?"إنسان":"Human",
-    robot:currentLanguage==="ar"?"روبوت":"Robot",
-    alien:currentLanguage==="ar"?"كائن فضائي":"Alien"
+function saveAudioSettings() {
+  const prefs={
+    effectsEnabled:document.getElementById("effectsEnabled").checked,
+    musicEnabled:document.getElementById("musicEnabled").checked,
+    effectsVolume:Number(document.getElementById("effectsVolume").value),
+    musicVolume:Number(document.getElementById("musicVolume").value)
   };
-  document.getElementById("characterMessage").textContent=
-    (currentLanguage==="ar"?"اختيارك: ":"Your choice: ")+names[value];
+  localStorage.setItem("stormWorldAudio",JSON.stringify(prefs));
+  applyAudioSettings(prefs);
+  document.getElementById("audioSettingsMessage").textContent=msg("تم حفظ إعدادات الصوت على هذا الجهاز.","Audio preferences saved on this device.");
 }
-
-function logoutUser(){showPage("home")}
-
-
-    /* Safety fallback */
-    setTimeout(()=>{
-      if(falling.isConnected)finishFall();
-    },5500);
+async function saveProfileSettings() {
+  const out=document.getElementById("profileSettingsMessage");
+  if(!currentUser){out.textContent=msg("سجّل الدخول أولاً.","Please log in first.");return;}
+  const displayName=document.getElementById("displayNameInput").value.trim();
+  if(displayName.length<2 || displayName.length>30){out.textContent=msg("اسم العرض يجب أن يكون بين حرفين و30 حرفاً.","Display name must be 2–30 characters.");return;}
+  out.textContent=msg("جارٍ الحفظ...","Saving...");
+  try {
+    let avatarUrl=currentProfile?.avatar_url || null;
+    const file=document.getElementById("avatarUpload").files[0];
+    if(file){
+      if(!["image/png","image/jpeg","image/webp"].includes(file.type) || file.size>2*1024*1024) throw new Error(msg("اختر صورة PNG أو JPG أو WEBP بحجم أقل من 2MB.","Choose a PNG, JPG or WEBP image under 2MB."));
+      const ext=file.name.split(".").pop().toLowerCase();
+      const path=currentUser.id+"/avatar."+ext;
+      const {error:uploadError}=await supabase.storage.from("avatars").upload(path,file,{upsert:true,contentType:file.type});
+      if(uploadError) throw uploadError;
+      const {data:publicData}=supabase.storage.from("avatars").getPublicUrl(path);
+      avatarUrl=publicData.publicUrl;
+    }
+    const {error}=await supabase.from("player_profiles").upsert({
+      id:currentUser.id,
+      username:currentProfile?.username || currentUser.user_metadata?.username,
+      display_name:displayName,
+      avatar_url:avatarUrl
+    },{onConflict:"id"});
+    if(error) throw error;
+    const {error:metaError}=await supabase.auth.updateUser({data:{display_name:displayName}});
+    if(metaError) throw metaError;
+    currentProfile={...currentProfile,display_name:displayName,avatar_url:avatarUrl};
+    updateHeader();
+    if(avatarUrl) document.getElementById("avatarPreview").src=avatarUrl;
+    out.textContent=msg("تم حفظ الملف الشخصي.","Profile saved successfully.");
+  } catch(error) {
+    out.textContent=msg("تعذر الحفظ: ","Could not save: ")+error.message;
   }
-
-  /* First fall after 12 seconds */
-  setTimeout(dropRandomLantern,12000);
-})();
+}
+function saveCharacter() {
+  const v=document.getElementById("characterType").value, names={human:msg("إنسان","Human"),robot:msg("روبوت","Robot"),alien:msg("كائن فضائي","Alien")};
+  document.getElementById("characterMessage").textContent=msg("اختيارك: ","Your choice: ")+names[v];
+}
+window.showPage=showPage; window.toggleLanguage=toggleLanguage; window.registerUser=registerUser; window.loginUser=loginUser; window.logoutUser=logoutUser; window.saveCharacter=saveCharacter; window.startPlaying=startPlaying; window.openSettings=openSettings; window.saveAudioSettings=saveAudioSettings; window.saveProfileSettings=saveProfileSettings;
+supabase.auth.onAuthStateChange((_event,session) => {
+  currentUser=session?.user||null;
+  currentProfile=null;
+  updateHeader();
+  if(currentUser) {
+    const userId=currentUser.id;
+    setTimeout(async () => {
+      const {data}=await supabase.from("player_profiles").select("username,display_name,avatar_url").eq("id",userId).maybeSingle();
+      if(currentUser?.id===userId) { currentProfile=data||null; updateHeader(); }
+    },0);
+  }
+});
 </script>
 </body>
 </html>
