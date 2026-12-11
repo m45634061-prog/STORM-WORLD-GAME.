@@ -674,84 +674,90 @@ body[dir="ltr"] .equations.right{right:auto;left:4%}
   .equations { max-width:30vw !important; overflow:hidden !important; font-size:9px !important; opacity:.14 !important; }
 }
 
-/* Force the entire site into landscape when a phone is held upright */
+/* Landscape layout for phones held upright: keep the home screen balanced */
 @media (orientation: portrait) and (max-width: 900px) {
   html, body {
-    width:100% !important;height:100% !important;
-    min-height:100% !important;overflow:hidden !important;
-    margin:0 !important;padding:0 !important;
+    width:100% !important;height:100% !important;min-height:100% !important;
+    overflow:hidden !important;margin:0 !important;padding:0 !important;
   }
   #app {
-    position:fixed !important;
-    left:50% !important;top:50% !important;
+    position:fixed !important;left:50% !important;top:50% !important;
     width:100dvh !important;height:100vw !important;
     min-height:0 !important;max-width:none !important;
-    margin:0 !important;padding:0 !important;
-    overflow:hidden !important;
+    margin:0 !important;padding:0 !important;overflow:hidden !important;
     transform:translate(-50%,-50%) rotate(90deg) !important;
     transform-origin:center center !important;
   }
   #app > header {
-    position:absolute !important;
-    top:8px !important;left:14px !important;right:14px !important;
-    bottom:auto !important;width:auto !important;height:auto !important;
-    transform:none !important;padding:0 !important;margin:0 !important;
-    display:flex !important;justify-content:center !important;
-    z-index:9999 !important;
+    position:absolute !important;top:10px !important;left:5% !important;right:5% !important;
+    width:90% !important;height:42px !important;min-height:42px !important;
+    display:flex !important;flex-direction:row !important;align-items:center !important;
+    justify-content:space-between !important;gap:12px !important;
+    padding:0 !important;margin:0 !important;z-index:10000 !important;
+  }
+  #app > header .logo {
+    display:block !important;flex:0 0 auto !important;
+    font-size:clamp(13px,2.5vw,19px) !important;line-height:1 !important;
+    white-space:nowrap !important;margin:0 !important;
   }
   #app > header .header-actions {
-    display:grid !important;width:100% !important;
-    grid-template-columns:repeat(4,minmax(0,1fr)) !important;
-    gap:8px !important;
+    display:flex !important;flex:1 1 auto !important;
+    justify-content:flex-end !important;align-items:center !important;
+    gap:clamp(4px,1vw,9px) !important;width:auto !important;min-width:0 !important;
   }
   #app > header .small-btn {
-    width:100% !important;min-width:0 !important;
-    padding:8px 5px !important;font-size:10px !important;
-    white-space:normal !important;
+    flex:0 1 auto !important;width:auto !important;min-width:0 !important;
+    max-width:25vw !important;padding:7px clamp(5px,1vw,12px) !important;
+    font-size:clamp(8px,1.45vw,11px) !important;line-height:1.2 !important;
+    white-space:nowrap !important;
   }
-  #app > .page {
-    width:100% !important;height:100% !important;
-    min-height:100% !important;max-width:none !important;
-    margin:0 !important;padding:68px 7% 24px !important;
-    overflow:hidden !important;box-sizing:border-box !important;
+  #app > section.page {
+    position:absolute !important;inset:0 !important;
+    width:100% !important;height:100% !important;min-height:0 !important;
+    max-width:none !important;margin:0 !important;
+    box-sizing:border-box !important;overflow:hidden !important;
+    padding:62px 7% 22px !important;
   }
-  #app > .page.active {
+  #app > section#home.page.active {
+    display:flex !important;align-items:center !important;justify-content:center !important;
+  }
+  #app > section#home .hero {
     display:flex !important;flex-direction:column !important;
     align-items:center !important;justify-content:center !important;
+    width:min(100%,760px) !important;max-width:760px !important;
+    margin:0 auto !important;padding:0 !important;text-align:center !important;
+    gap:0 !important;
   }
-  #app > #home .hero {
-    width:100% !important;max-width:760px !important;
-    display:flex !important;flex-direction:column !important;
-    align-items:center !important;text-align:center !important;
+  #app > section#home .hero h2 {
+    font-size:clamp(12px,2vw,16px) !important;letter-spacing:2px !important;
+    line-height:1.3 !important;margin:0 0 5px !important;
+  }
+  #app > section#home .hero h1 {
+    display:block !important;width:100% !important;
+    font-size:clamp(30px,7.2vw,58px) !important;
+    line-height:1.05 !important;letter-spacing:1px !important;
+    white-space:nowrap !important;margin:0 0 9px !important;
+  }
+  #app > section#home .hero p {
+    width:min(100%,650px) !important;max-width:650px !important;
+    font-size:clamp(10px,1.7vw,14px) !important;line-height:1.6 !important;
+    margin:0 auto 13px !important;text-align:center !important;
+  }
+  #app > section#home .hero-buttons {
+    display:flex !important;flex-direction:row !important;
+    justify-content:center !important;align-items:center !important;
+    flex-wrap:nowrap !important;gap:10px !important;width:auto !important;
     margin:0 auto !important;
   }
-  #app > #home .hero h2 {
-    font-size:14px !important;letter-spacing:3px !important;
-    margin:0 0 8px !important;
+  #app > section#home .hero-buttons button {
+    width:auto !important;min-width:132px !important;
+    padding:9px 16px !important;font-size:clamp(10px,1.5vw,12px) !important;
+    white-space:nowrap !important;
   }
-  #app > #home .hero h1 {
-    width:100% !important;font-size:clamp(32px,8vh,54px) !important;
-    line-height:1.1 !important;letter-spacing:1px !important;
-    margin:0 0 10px !important;
-  }
-  #app > #home .hero p {
-    width:100% !important;max-width:680px !important;
-    font-size:13px !important;line-height:1.7 !important;
-    margin:0 auto 14px !important;
-  }
-  #app > #home .hero-buttons {
-    width:auto !important;max-width:100% !important;
-    display:flex !important;flex-direction:row !important;
-    justify-content:center !important;gap:10px !important;
-  }
-  #app > #home .hero-buttons button {
-    width:auto !important;min-width:135px !important;
-    padding:10px 16px !important;font-size:12px !important;
-  }
-  .lantern.one {left:2% !important;--lantern-scale:.42 !important}
-  .lantern.two {display:block !important;left:43% !important;--lantern-scale:.38 !important}
-  .lantern.three {right:2% !important;--lantern-scale:.42 !important}
-  .equations {font-size:9px !important;opacity:.16 !important}
+  .lantern.one {left:2% !important;--lantern-scale:.38 !important}
+  .lantern.two {display:block !important;left:43% !important;--lantern-scale:.34 !important}
+  .lantern.three {right:2% !important;--lantern-scale:.38 !important}
+  .equations {font-size:9px !important;opacity:.14 !important}
 }
 </style>
 </head>
