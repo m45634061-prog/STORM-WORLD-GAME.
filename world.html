@@ -273,7 +273,7 @@ function updateTerrainChunks(force=false) {
     }
   }
 }
-updateTerrainChunks(true);
+// Chunks are initialized after the player object is created.
 
 // Winding beige-brown trail crossing the rainforest from one edge to the other.
 function rainforestRoadZ(x){
@@ -806,6 +806,7 @@ for(const leg of [leftLeg,rightLeg]){
 }
 player.position.set(0,terrainHeight(0,0),0);
 worldRoot.add(player);
+updateTerrainChunks(true);
 const pressedKeys=new Set();
 addEventListener('keydown',event=>{
   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(event.key)){
