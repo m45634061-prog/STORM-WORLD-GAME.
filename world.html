@@ -152,6 +152,10 @@ for(let i=0;i<pos.count;i++){
   const n=rand();
   const col = c1.clone().lerp(c2, THREE.MathUtils.clamp((y+2)/17,0,0.65));
   col.lerp(c3, n*0.13);
+  // A broad, unmistakable deep-green rainforest floor, blended into the steppes.
+  const forestDistance=Math.sqrt(((x+65)/1.0)**2+((z+78)/1.0)**2);
+  const forestBlend=THREE.MathUtils.smoothstep(58-forestDistance,0,18)*0.92;
+  col.lerp(new THREE.Color(0x315d3b),forestBlend);
   colors.push(col.r,col.g,col.b);
 }
 groundGeo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
@@ -234,7 +238,7 @@ const leafGeo=new THREE.SphereGeometry(1,22,16);
   }
   leafGeo.computeVertexNormals();
 }
-const canopyMeshes=leafMaterials.map(m=>new THREE.InstancedMesh(leafGeo,m,2600));
+const canopyMeshes=leafMaterials.map(m=>new THREE.InstancedMesh(leafGeo,m,5200));
 const canopyCounts=canopyMeshes.map(()=>0);
 const treeDummy=new THREE.Object3D();
 
@@ -262,7 +266,7 @@ const alienFruitMeshes=[];
 const alienFruitCounts=[];
 for(let c=0;c<fruitMaterials.length;c++){
   for(let sh=0;sh<fruitGeometries.length;sh++){
-    alienFruitMeshes.push(new THREE.InstancedMesh(fruitGeometries[sh],fruitMaterials[c],520));
+    alienFruitMeshes.push(new THREE.InstancedMesh(fruitGeometries[sh],fruitMaterials[c],1200));
     alienFruitCounts.push(0);
   }
 }
@@ -456,23 +460,43 @@ while(forestPositions.length<54 && forestAttempts<1800){
 }
 for(const p of forestPositions) makeTree(p.x,p.z,0.88+rand()*.20);
 
-// Region 2: rainforest placed directly in the initial camera's forward view.
-// The camera starts at positive X/Z and looks toward the origin, so this
-// southwest quadrant is visible immediately instead of being behind the camera.
+// Region 2: unmistakably dense rainforest, close to the initial view.
 const rainforestPositions=[];
-const rainforestCenter={x:-105,z:-105};
+const rainforestCenter={x:-65,z:-78};
 let rainforestAttempts=0;
-while(rainforestPositions.length<44 && rainforestAttempts<9000){
+while(rainforestPositions.length<112 && rainforestAttempts<18000){
   rainforestAttempts++;
   const angle=rand()*Math.PI*2;
   const radius=Math.sqrt(rand());
-  const x=rainforestCenter.x+Math.cos(angle)*radius*42;
-  const z=rainforestCenter.z+Math.sin(angle)*radius*46;
+  const x=rainforestCenter.x+Math.cos(angle)*radius*39;
+  const z=rainforestCenter.z+Math.sin(angle)*radius*43;
   if(Math.abs(x)>size*.43 || Math.abs(z)>size*.43) continue;
-  if(rainforestPositions.some(p=>(p.x-x)**2+(p.z-z)**2<18*18)) continue;
+  if(rainforestPositions.some(p=>(p.x-x)**2+(p.z-z)**2<9.5*9.5)) continue;
   rainforestPositions.push({x,z});
 }
-for(const p of rainforestPositions) makeTree(p.x,p.z,0.96+rand()*.18);
+for(const p of rainforestPositions) makeTree(p.x,p.z,1.12+rand()*.22);
+
+// Low understory shrubs fill the spaces beneath the tall rainforest canopy.
+const shrubGeometry=new THREE.SphereGeometry(1,12,9);
+const shrubMaterials=[0x174b31,0x23643c,0x397b43,0x4d8747].map(color=>
+  new THREE.MeshStandardMaterial({color,roughness:1})
+);
+const shrubMeshes=shrubMaterials.map(m=>new THREE.InstancedMesh(shrubGeometry,m,260));
+const shrubCounts=shrubMeshes.map(()=>0);
+for(let i=0;i<900;i++){
+  const a=rand()*Math.PI*2, r=Math.sqrt(rand());
+  const x=rainforestCenter.x+Math.cos(a)*r*42;
+  const z=rainforestCenter.z+Math.sin(a)*r*46;
+  if(Math.abs(x)>size*.43 || Math.abs(z)>size*.43) continue;
+  treeDummy.position.set(x,terrainHeight(x,z)+0.65+rand()*.55,z);
+  treeDummy.rotation.set(rand()*.25,rand()*Math.PI*2,rand()*.25);
+  const width=1.1+rand()*1.45;
+  treeDummy.scale.set(width,0.65+rand()*.75,width*(0.8+rand()*.5));
+  treeDummy.updateMatrix();
+  const bucket=Math.floor(rand()*shrubMeshes.length);
+  shrubMeshes[bucket].setMatrixAt(shrubCounts[bucket]++,treeDummy.matrix);
+}
+shrubMeshes.forEach((m,i)=>{m.count=shrubCounts[i];m.instanceMatrix.needsUpdate=true;scene.add(m);});
 
 // Weathered boulders: individually varied, rounded silhouettes with subtle surface irregularity.
 const rockMaterials=[0x625c60,0x77716b,0x555e60,0x82796e,0x68666b].map(color=>new THREE.MeshStandardMaterial({color,roughness:.98,flatShading:false}));
