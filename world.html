@@ -181,6 +181,25 @@ const canopyMeshes=leafMaterials.map(m=>new THREE.InstancedMesh(leafGeo,m,2600))
 const canopyCounts=canopyMeshes.map(()=>0);
 const treeDummy=new THREE.Object3D();
 
+// Alien fruit: five organic, unfamiliar shapes with luminous planetary colors.
+const fruitGeometries=[
+  new THREE.SphereGeometry(1,16,12),
+  new THREE.IcosahedronGeometry(1,1),
+  new THREE.OctahedronGeometry(1,1),
+  new THREE.SphereGeometry(1,12,10),
+  new THREE.TorusKnotGeometry(.58,.19,48,8,2,3)
+];
+fruitGeometries[3].scale(.72,1.25,.72);
+const fruitMaterials=[
+  new THREE.MeshStandardMaterial({color:0xb54cff,roughness:.32,metalness:.12,emissive:0x35104d,emissiveIntensity:.28}),
+  new THREE.MeshStandardMaterial({color:0x36d9d0,roughness:.3,metalness:.18,emissive:0x0c4543,emissiveIntensity:.25}),
+  new THREE.MeshStandardMaterial({color:0xff6b9d,roughness:.38,emissive:0x4a1028,emissiveIntensity:.2}),
+  new THREE.MeshStandardMaterial({color:0xd5ee55,roughness:.4,emissive:0x384510,emissiveIntensity:.2}),
+  new THREE.MeshStandardMaterial({color:0xffa33d,roughness:.3,metalness:.15,emissive:0x4a2608,emissiveIntensity:.25})
+];
+const alienFruitMeshes=fruitGeometries.map((g,i)=>new THREE.InstancedMesh(g,fruitMaterials[i],520));
+const alienFruitCounts=alienFruitMeshes.map(()=>0);
+
 function taperedWood(points,radii){
   const curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p)));
   const steps=Math.max(8,points.length*5), sides=8;
@@ -324,6 +343,23 @@ function makeTree(x,z,scale=1){
     canopyMeshes[materialIndex].setMatrixAt(canopyCounts[materialIndex]++,treeDummy.matrix);
   }
 
+  // Every alien tree grows its own cluster of strange, colorful fruit.
+  const fruitCount=5+Math.floor(rand()*4);
+  for(let f=0;f<fruitCount;f++){
+    const angle=rand()*Math.PI*2;
+    const ring=spread*(.42+rand()*.48);
+    const fx=trunkPath[4][0]*.65+Math.cos(angle)*ring;
+    const fz=trunkPath[4][2]*.65+Math.sin(angle)*ring;
+    const fy=crownY+(rand()-.35)*height*.13;
+    const kind=Math.floor(rand()*alienFruitMeshes.length);
+    const fruitSize=(.62+rand()*.42)*scale;
+    treeDummy.position.set(x+fx*scale,groundY+fy*scale,z+fz*scale);
+    treeDummy.rotation.set(rand()*.7,rand()*Math.PI*2,rand()*.7);
+    treeDummy.scale.set(fruitSize,fruitSize*(.85+rand()*.5),fruitSize);
+    treeDummy.updateMatrix();
+    alienFruitMeshes[kind].setMatrixAt(alienFruitCounts[kind]++,treeDummy.matrix);
+  }
+
   tree.position.set(x,groundY,z);
   tree.scale.setScalar(scale);
   tree.rotation.y=0;
@@ -435,6 +471,13 @@ for(let i=0;i<150;i++){
 }
 const clock=new THREE.Clock();
 canopyMeshes.forEach((m,i)=>{m.count=canopyCounts[i];m.instanceMatrix.needsUpdate=true;m.castShadow=true;m.receiveShadow=true;scene.add(m);});
+alienFruitMeshes.forEach((m,i)=>{
+  m.count=alienFruitCounts[i];
+  m.instanceMatrix.needsUpdate=true;
+  m.castShadow=true;
+  m.receiveShadow=true;
+  scene.add(m);
+});
 scene.add(fallingLeaves);
 function animate(){
   requestAnimationFrame(animate);
