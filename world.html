@@ -48,6 +48,10 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.m
 import { OrbitControls } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js';
 
 const scene = new THREE.Scene();
+// One scale applied to the complete playable environment keeps every biome in proportion.
+const worldRoot = new THREE.Group();
+worldRoot.scale.setScalar(1.5);
+worldRoot.add(worldRoot);
 scene.background = new THREE.Color(0x79b9dc);
 scene.fog = new THREE.FogExp2(0xa8d0cf, 0.00155);
 
@@ -55,11 +59,11 @@ scene.fog = new THREE.FogExp2(0xa8d0cf, 0.00155);
 const initialGameWidth=window.innerWidth;
 const initialGameHeight=window.innerHeight;
 const camera = new THREE.PerspectiveCamera(58, initialGameWidth/initialGameHeight, 0.1, 650);
-camera.position.set(78, 54, 92);
+camera.position.set(117, 81, 138);
 // Give the mobile view a wider, more distant framing; desktop camera stays unchanged.
 
 const isMobile = matchMedia('(max-width: 900px)').matches || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-if(isMobile){ camera.position.set(118, 82, 140); camera.fov=58; camera.updateProjectionMatrix(); }
+if(isMobile){ camera.position.set(177, 123, 210); camera.fov=58; camera.updateProjectionMatrix(); }
 const renderer = new THREE.WebGLRenderer({antialias:!isMobile, powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(devicePixelRatio, isMobile ? 1.35 : 1.8));
 function gameViewport(){
@@ -107,15 +111,15 @@ renderer.toneMappingExposure = 1.15;
 document.getElementById('world').appendChild(renderer.domElement);
 
 const controls = new OrbitControls(camera, renderer.domElement);
-controls.target.set(0, 7, 0);
+controls.target.set(0, 10.5, 0);
 controls.enableDamping = true;
 controls.dampingFactor = 0.055;
 controls.enablePan = false;
 controls.rotateSpeed = isMobile ? 0.72 : 1.0;
 controls.zoomSpeed = isMobile ? 0.8 : 1.0;
 controls.maxPolarAngle = Math.PI * 0.49;
-controls.minDistance = isMobile ? 38 : 24;
-controls.maxDistance = isMobile ? 360 : 260;
+controls.minDistance = isMobile ? 57 : 36;
+controls.maxDistance = isMobile ? 540 : 390;
 controls.update();
 
 scene.add(new THREE.HemisphereLight(0xdff7ff, 0x58634a, 2.2));
@@ -123,8 +127,8 @@ const sun = new THREE.DirectionalLight(0xffdca0, 3.4);
 sun.position.set(-55, 85, 35);
 sun.castShadow = true;
 sun.shadow.mapSize.set(isMobile?1024:2048,isMobile?1024:2048);
-sun.shadow.camera.left = -100; sun.shadow.camera.right = 100;
-sun.shadow.camera.top = 100; sun.shadow.camera.bottom = -100;
+sun.shadow.camera.left = -150; sun.shadow.camera.right = 150;
+sun.shadow.camera.top = 150; sun.shadow.camera.bottom = -150;
 sun.shadow.bias = -0.00025;
 scene.add(sun);
 
@@ -152,7 +156,13 @@ function terrainHeight(x,z){
   const rolling = Math.sin(x*0.035)*2.5 + Math.cos(z*0.041)*2.1 + Math.sin((x+z)*0.022)*3.2;
   const ridge = Math.pow(Math.max(0, Math.sin(x*0.012 + z*0.009)), 2)*7;
   const hollow = Math.exp(-((x-17)**2+(z+13)**2)/480)*-3.2;
-  return rolling + ridge + hollow;
+  // Rugged rainforest relief: rolling ridges, shallow ravines and scattered raised rock shelves.
+  const forestEdge=organicRegion(x,z,rainforestCenter.x,rainforestCenter.z,112,105,1.4);
+  const forestMask=1-THREE.MathUtils.smoothstep(forestEdge,0.42,1.08);
+  const roughRidges=Math.pow(Math.max(0,Math.sin(x*.047+z*.061)+.18),2)*5.2;
+  const roughHills=Math.sin(x*.078)*2.7+Math.cos(z*.069)*2.3+Math.sin((x-z)*.052)*2.1;
+  const rockyShelf=Math.max(0,Math.sin(x*.031-z*.044))*3.4;
+  return rolling + ridge + hollow + forestMask*(roughRidges+roughHills+rockyShelf);
 }
 
 // Broad rolling low-poly terrain with layered gray mineral colors.
@@ -183,7 +193,7 @@ groundGeo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
 groundGeo.computeVertexNormals();
 const ground = new THREE.Mesh(groundGeo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,flatShading:true}));
 ground.receiveShadow = true;
-scene.add(ground);
+worldRoot.add(ground);
 
 // Winding beige-brown trail crossing the rainforest from one edge to the other.
 function rainforestRoadZ(x){
@@ -211,7 +221,56 @@ function nearRainforestRoad(x,z,margin=0){
   roadGeo.setAttribute('position',new THREE.Float32BufferAttribute(roadVertices,3));
   roadGeo.setIndex(roadIndices);roadGeo.computeVertexNormals();
   const road=new THREE.Mesh(roadGeo,new THREE.MeshStandardMaterial({color:0xb89a70,roughness:1,side:THREE.DoubleSide}));
-  road.receiveShadow=true;scene.add(road);
+  road.receiveShadow=true;worldRoot.add(road);
+
+  // Scenic trail details: embedded stepping stones, timber cross-planks, lanterns and a forest sign.
+  const trailStoneMat=new THREE.MeshStandardMaterial({color:0x887d69,roughness:1});
+  const timberMat=new THREE.MeshStandardMaterial({color:0x65452d,roughness:1});
+  const metalMat=new THREE.MeshStandardMaterial({color:0x343d35,metalness:.35,roughness:.7});
+  const warmLampMat=new THREE.MeshStandardMaterial({color:0xffc66a,emissive:0xff8a24,emissiveIntensity:1.25});
+  for(let i=0;i<34;i++){
+    const x=startX+12+rand()*(endX-startX-24);
+    const z=rainforestRoadZ(x)+(rand()-.5)*5.4;
+    const stone=new THREE.Mesh(new THREE.DodecahedronGeometry(.55+rand()*.65,0),trailStoneMat);
+    stone.position.set(x,terrainHeight(x,z)+.24,z);
+    stone.rotation.set(rand()*.3,rand()*Math.PI,rand()*.25);
+    stone.scale.set(1.25,.38,.85);
+    stone.receiveShadow=true;worldRoot.add(stone);
+  }
+  // Short weathered timber sections make the path feel built and traversed.
+  for(let i=0;i<11;i++){
+    const x=startX+18+i*16.2;
+    const z=rainforestRoadZ(x);
+    const plank=new THREE.Mesh(new THREE.BoxGeometry(.9,.22,7.1),timberMat);
+    plank.position.set(x,terrainHeight(x,z)+.28,z);
+    plank.rotation.y=-Math.atan2(
+      rainforestRoadZ(x+1)-rainforestRoadZ(x-1),2
+    );
+    plank.receiveShadow=true;plank.castShadow=true;worldRoot.add(plank);
+  }
+  // Small lantern posts at intervals beside the trail.
+  for(let i=0;i<6;i++){
+    const x=startX+22+i*34;
+    const side=i%2===0?-1:1;
+    const z=rainforestRoadZ(x)+side*6.3;
+    const y=terrainHeight(x,z);
+    const post=new THREE.Mesh(new THREE.CylinderGeometry(.16,.24,3.3,7),timberMat);
+    post.position.set(x,y+1.65,z);post.castShadow=true;worldRoot.add(post);
+    const cap=new THREE.Mesh(new THREE.BoxGeometry(.9,.18,.9),metalMat);
+    cap.position.set(x,y+3.35,z);worldRoot.add(cap);
+    const lamp=new THREE.Mesh(new THREE.SphereGeometry(.34,10,8),warmLampMat);
+    lamp.position.set(x,y+2.85,z);worldRoot.add(lamp);
+  }
+  // A rustic trail marker near the forest entrance.
+  {
+    const x=startX+13,z=rainforestRoadZ(x)-7.2,y=terrainHeight(x,z);
+    const pole=new THREE.Mesh(new THREE.CylinderGeometry(.19,.25,4.2,7),timberMat);
+    pole.position.set(x,y+2.1,z);pole.castShadow=true;worldRoot.add(pole);
+    const board=new THREE.Mesh(new THREE.BoxGeometry(4.4,.9,.22),timberMat);
+    board.position.set(x+1.35,y+3.45,z);board.rotation.y=-.16;worldRoot.add(board);
+    const marker=new THREE.Mesh(new THREE.ConeGeometry(.25,.7,5),warmLampMat);
+    marker.position.set(x+2.9,y+3.45,z);marker.rotation.z=-Math.PI/2;worldRoot.add(marker);
+  }
 }
 
 // Small silver-gray grass tufts, instanced for performance.
@@ -267,7 +326,7 @@ for(let i=0;i<grassCount;i++){
   const bucket=i%grassMeshes.length;
   grassMeshes[bucket].setMatrixAt(counts[bucket]++,dummy.matrix);
 }
-grassMeshes.forEach((m,i)=>{m.count=counts[i];m.instanceMatrix.needsUpdate=true;scene.add(m);});
+grassMeshes.forEach((m,i)=>{m.count=counts[i];m.instanceMatrix.needsUpdate=true;worldRoot.add(m);});
 
 // Individually shaped forest trees: crooked trunks, branching limbs, varied crowns and detailed bark.
 const barkMaterials=[
@@ -494,7 +553,7 @@ function makeTree(x,z,scale=1){
   tree.position.set(x,groundY,z);
   tree.scale.setScalar(scale);
   tree.rotation.y=0;
-  scene.add(tree);
+  worldRoot.add(tree);
 }
 // Mature trees placed with minimum spacing so their crowns do not merge.
 const forestPositions=[];
@@ -547,7 +606,7 @@ for(let i=0;i<1800;i++){
   const bucket=Math.floor(rand()*shrubMeshes.length);
   shrubMeshes[bucket].setMatrixAt(shrubCounts[bucket]++,treeDummy.matrix);
 }
-shrubMeshes.forEach((m,i)=>{m.count=shrubCounts[i];m.instanceMatrix.needsUpdate=true;scene.add(m);});
+shrubMeshes.forEach((m,i)=>{m.count=shrubCounts[i];m.instanceMatrix.needsUpdate=true;worldRoot.add(m);});
 
 // Weathered boulders: individually varied, rounded silhouettes with subtle surface irregularity.
 const rockMaterials=[0x625c60,0x77716b,0x555e60,0x82796e,0x68666b].map(color=>new THREE.MeshStandardMaterial({color,roughness:.98,flatShading:false}));
@@ -581,16 +640,16 @@ rockMeshes.forEach((mesh,i)=>{
   mesh.count=rockCounts[i];
   mesh.instanceMatrix.needsUpdate=true;
   mesh.castShadow=true; mesh.receiveShadow=true;
-  scene.add(mesh);
+  worldRoot.add(mesh);
 });
 
 // Distant mountain range removed as requested.
 // A small mineral pond in the low ground.
 // A small mineral pond in the low ground.
 const pond=new THREE.Mesh(new THREE.CircleGeometry(10,40),new THREE.MeshStandardMaterial({color:0x35a7a0,roughness:.28,metalness:.15,transparent:true,opacity:.9}));
-pond.rotation.x=-Math.PI/2; pond.position.set(17,terrainHeight(17,-13)+.08,-13); pond.scale.set(1.35,.72,1); scene.add(pond);
+pond.rotation.x=-Math.PI/2; pond.position.set(17,terrainHeight(17,-13)+.08,-13); pond.scale.set(1.35,.72,1); worldRoot.add(pond);
 const shore=new THREE.Mesh(new THREE.RingGeometry(10,11.4,40),new THREE.MeshStandardMaterial({color:0xb3a17b,roughness:1,side:THREE.DoubleSide}));
-shore.rotation.x=-Math.PI/2; shore.position.copy(pond.position); shore.position.y+=.02; shore.scale.copy(pond.scale); scene.add(shore);
+shore.rotation.x=-Math.PI/2; shore.position.copy(pond.position); shore.position.y+=.02; shore.scale.copy(pond.scale); worldRoot.add(shore);
 
 // Soft cloud forms on the horizon.
 const cloudMat=new THREE.MeshStandardMaterial({color:0xe0e5df,transparent:true,opacity:.42,roughness:1,depthWrite:false});
@@ -599,7 +658,7 @@ for(let i=0;i<18;i++){
   const a=rand()*Math.PI*2,r=125+rand()*45;
   cloud.position.set(Math.cos(a)*r,32+rand()*19,Math.sin(a)*r);
   cloud.scale.set(12+rand()*15,3+rand()*5,7+rand()*10);
-  scene.add(cloud);
+  worldRoot.add(cloud);
 }
 
 // Falling leaves: a light breeze carries individual leaves through the forest.
@@ -612,7 +671,7 @@ for(let i=0;i<150;i++){
     speed:.7+rand()*1.2,phase:rand()*Math.PI*2,spin:rand()*Math.PI*2,size:.55+rand()*.9});
 }
 const clock=new THREE.Clock();
-canopyMeshes.forEach((m,i)=>{m.count=canopyCounts[i];m.instanceMatrix.needsUpdate=true;m.castShadow=true;m.receiveShadow=true;scene.add(m);});
+canopyMeshes.forEach((m,i)=>{m.count=canopyCounts[i];m.instanceMatrix.needsUpdate=true;m.castShadow=true;m.receiveShadow=true;worldRoot.add(m);});
 // Add the rare fallen fruits after all trees have been generated.
 for(const drop of fallenFruitTrees){
   const batch=drop.color*fruitGeometries.length+drop.shape;
@@ -628,9 +687,9 @@ alienFruitMeshes.forEach((m,i)=>{
   m.instanceMatrix.needsUpdate=true;
   m.castShadow=true;
   m.receiveShadow=true;
-  scene.add(m);
+  worldRoot.add(m);
 });
-scene.add(fallingLeaves);
+worldRoot.add(fallingLeaves);
 
 // Playable explorer character with simple procedural walking animation.
 const player=new THREE.Group();
@@ -666,7 +725,7 @@ for(const leg of [leftLeg,rightLeg]){
   playerPart(new THREE.BoxGeometry(.66,.32,1.05),playerMaterials.gold,leg,0,-1.65,-.2,1,1,1);
 }
 player.position.set(0,terrainHeight(0,0),0);
-scene.add(player);
+worldRoot.add(player);
 const pressedKeys=new Set();
 addEventListener('keydown',event=>{
   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(event.key)){
@@ -698,9 +757,9 @@ function updatePlayer(delta){
   leftLeg.rotation.x=swing;rightLeg.rotation.x=-swing;
   leftArm.rotation.x=-swing*.8;rightArm.rotation.x=swing*.8;
   body.position.y=3.25+(moving?Math.abs(Math.sin(walkPhase*2))*.08:0);
-  const target=new THREE.Vector3(player.position.x,player.position.y+3.2,player.position.z);
+  const target=new THREE.Vector3(player.position.x*1.5,(player.position.y+3.2)*1.5,player.position.z*1.5);
   if(!cameraReady){
-    camera.position.set(target.x,target.y+17,target.z+31);
+    camera.position.set(target.x,target.y+25.5,target.z+46.5);
     controls.target.copy(target);controls.update();cameraReady=true;
   }else{
     const shift=target.clone().sub(controls.target);
