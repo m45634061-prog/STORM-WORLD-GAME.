@@ -510,36 +510,7 @@ rockMeshes.forEach((mesh,i)=>{
   scene.add(mesh);
 });
 
-// Distant mountain range: custom eroded massifs with varied ridgelines, not repeated cones.
-const mountainPalette=[0x665b70,0x786b79,0x526b72,0x8a796f,0x596b70].map(color=>new THREE.MeshStandardMaterial({color,roughness:1,flatShading:false}));
-for(let i=0;i<38;i++){
-  const angle=(i/38)*Math.PI*2+(rand()-.5)*.09;
-  const distance=211+rand()*38;
-  const height=58+rand()*83;
-  const radius=29+rand()*43;
-  const geo=new THREE.IcosahedronGeometry(1,4);
-  const p=geo.attributes.position;
-  const phase=rand()*Math.PI*2;
-  for(let j=0;j<p.count;j++){
-    let x=p.getX(j), y=p.getY(j), z=p.getZ(j);
-    const a=Math.atan2(z,x);
-    const ridges=.78+.22*Math.pow(Math.max(0,Math.sin(a*3+phase)),1.7);
-    const erosion=1+Math.sin(a*7+phase)*.045+Math.cos(y*11+phase)*.035;
-    const shoulder=1-.16*Math.pow(Math.max(0,-y),2);
-    x*=ridges*erosion*shoulder;
-    z*=ridges*erosion*shoulder;
-    y*=1+Math.sin(a*3+phase)*.15;
-    if(y>0) y*=.84+.16*ridges;
-    p.setXYZ(j,x,y,z);
-  }
-  geo.computeVertexNormals();
-  const mountain=new THREE.Mesh(geo,mountainPalette[i%mountainPalette.length]);
-  mountain.position.set(Math.cos(angle)*distance,height*.48-5,Math.sin(angle)*distance);
-  mountain.scale.set(radius*1.45,height*.95,radius*(.9+rand()*.5));
-  mountain.rotation.y=rand()*Math.PI*2;
-  mountain.castShadow=true; mountain.receiveShadow=true;
-  scene.add(mountain);
-}
+// Distant mountain range removed as requested.
 // A small mineral pond in the low ground.
 // A small mineral pond in the low ground.
 const pond=new THREE.Mesh(new THREE.CircleGeometry(10,40),new THREE.MeshStandardMaterial({color:0x35a7a0,roughness:.28,metalness:.15,transparent:true,opacity:.9}));
