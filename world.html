@@ -195,6 +195,86 @@ const ground = new THREE.Mesh(groundGeo,new THREE.MeshStandardMaterial({vertexCo
 ground.receiveShadow = true;
 worldRoot.add(ground);
 
+// 100,000 x 100,000 playable world: a lightweight distant base plus nearby streamed terrain.
+// The original detailed starting biome remains untouched.
+const WORLD_LIMIT = 50000;
+const TERRAIN_CHUNK_SIZE = 500;
+const TERRAIN_CHUNK_SEGMENTS = 32;
+const TERRAIN_LOAD_RADIUS = 1;
+const terrainChunks = new Map();
+let lastChunkCenterX = Infinity, lastChunkCenterZ = Infinity;
+const distantGround = new THREE.Mesh(
+  new THREE.PlaneGeometry(100000, 100000),
+  new THREE.MeshStandardMaterial({color:0x777e69, roughness:1})
+);
+distantGround.rotation.x = -Math.PI/2;
+distantGround.position.y = -24;
+worldRoot.add(distantGround);
+
+function makeTerrainChunk(chunkX, chunkZ) {
+  const startX = chunkX * TERRAIN_CHUNK_SIZE;
+  const startZ = chunkZ * TERRAIN_CHUNK_SIZE;
+  const geo = new THREE.PlaneGeometry(
+    TERRAIN_CHUNK_SIZE, TERRAIN_CHUNK_SIZE,
+    TERRAIN_CHUNK_SEGMENTS, TERRAIN_CHUNK_SEGMENTS
+  );
+  geo.rotateX(-Math.PI/2);
+  const positions = geo.attributes.position;
+  const colors = [];
+  const steppe = new THREE.Color(0x899477);
+  const dry = new THREE.Color(0x9a8d70);
+  const forest = new THREE.Color(0x315d3b);
+  for (let i=0; i<positions.count; i++) {
+    const x = positions.getX(i) + startX + TERRAIN_CHUNK_SIZE/2;
+    const z = positions.getZ(i) + startZ + TERRAIN_CHUNK_SIZE/2;
+    const y = Math.sin(x*.0035)*2.5 + Math.cos(z*.0041)*2.1 + Math.sin((x+z)*.0022)*3.2;
+    positions.setY(i, y);
+    const biomeNoise = Math.sin(x*.00019+z*.00013)*.5 + .5;
+    const color = steppe.clone().lerp(dry, biomeNoise*.28);
+    if (Math.sin(x*.000075)*Math.cos(z*.000081) > .48) color.lerp(forest,.62);
+    colors.push(color.r,color.g,color.b);
+  }
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors,3));
+  geo.computeVertexNormals();
+  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
+    vertexColors:true, roughness:1, flatShading:true
+  }));
+  mesh.position.set(startX + TERRAIN_CHUNK_SIZE/2, 0, startZ + TERRAIN_CHUNK_SIZE/2);
+  mesh.receiveShadow = true;
+  return mesh;
+}
+function updateTerrainChunks(force=false) {
+  const cx = Math.floor(player.position.x / TERRAIN_CHUNK_SIZE);
+  const cz = Math.floor(player.position.z / TERRAIN_CHUNK_SIZE);
+  if (!force && cx===lastChunkCenterX && cz===lastChunkCenterZ) return;
+  lastChunkCenterX=cx; lastChunkCenterZ=cz;
+  const needed = new Set();
+  for(let x=cx-TERRAIN_LOAD_RADIUS; x<=cx+TERRAIN_LOAD_RADIUS; x++) {
+    for(let z=cz-TERRAIN_LOAD_RADIUS; z<=cz+TERRAIN_LOAD_RADIUS; z++) {
+      // Preserve the original handcrafted starting landscape without overlaying it.
+      const centerX=x*TERRAIN_CHUNK_SIZE+TERRAIN_CHUNK_SIZE/2;
+      const centerZ=z*TERRAIN_CHUNK_SIZE+TERRAIN_CHUNK_SIZE/2;
+      if(Math.abs(centerX)<430 && Math.abs(centerZ)<430) continue;
+      const key=x+','+z;
+      needed.add(key);
+      if(!terrainChunks.has(key)) {
+        const chunk=makeTerrainChunk(x,z);
+        terrainChunks.set(key,chunk);
+        worldRoot.add(chunk);
+      }
+    }
+  }
+  for(const [key,mesh] of terrainChunks) {
+    if(!needed.has(key)) {
+      worldRoot.remove(mesh);
+      mesh.geometry.dispose();
+      mesh.material.dispose();
+      terrainChunks.delete(key);
+    }
+  }
+}
+updateTerrainChunks(true);
+
 // Winding beige-brown trail crossing the rainforest from one edge to the other.
 function rainforestRoadZ(x){
   return rainforestCenter.z + 8*Math.sin((x-rainforestCenter.x)*0.018) + 3.5*Math.sin((x-rainforestCenter.x)*0.043);
@@ -746,8 +826,10 @@ function updatePlayer(delta){
   if(moving){
     const length=Math.hypot(dx,dz);dx/=length;dz/=length;
     const speed=22;
-    player.position.x=THREE.MathUtils.clamp(player.position.x+dx*speed*delta,-205,205);
-    player.position.z=THREE.MathUtils.clamp(player.position.z+dz*speed*delta,-205,205);
+    player.position.x=THREE.MathUtils.clamp(player.position.x+dx*speed*delta,-WORLD_LIMIT,WORLD_LIMIT);
+    player.position.z=THREE.MathUtils.clamp(player.position.z+dz*speed*delta,-WORLD_LIMIT,WORLD_LIMIT);
+    player.position.x=THREE.MathUtils.clamp(player.position.x,-WORLD_LIMIT,WORLD_LIMIT);
+    updateTerrainChunks();
     player.rotation.y=Math.atan2(-dx,-dz);
     walkPhase+=delta*10;
   }
