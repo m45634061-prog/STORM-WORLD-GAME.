@@ -50,7 +50,7 @@ import { OrbitControls } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/exampl
 const scene = new THREE.Scene();
 // One scale applied to the complete playable environment keeps every biome in proportion.
 const worldRoot = new THREE.Group();
-worldRoot.scale.setScalar(1.5);
+// World dimensions are 100,000 x 100,000 units; terrain is streamed in chunks.
 scene.add(worldRoot);
 scene.background = new THREE.Color(0x79b9dc);
 scene.fog = new THREE.FogExp2(0xa8d0cf, 0.00155);
@@ -165,35 +165,75 @@ function terrainHeight(x,z){
   return rolling + ridge + hollow + forestMask*(roughRidges+roughHills+rockyShelf);
 }
 
-// Broad rolling low-poly terrain with layered gray mineral colors.
-const size = 430, segments = 170;
-const groundGeo = new THREE.PlaneGeometry(size,size,segments,segments);
-groundGeo.rotateX(-Math.PI/2);
-const pos = groundGeo.attributes.position;
-const colors = [];
-const c1 = new THREE.Color(0x8e9876), c2 = new THREE.Color(0x586f5a), c3 = new THREE.Color(0xc2ad82);
-for(let i=0;i<pos.count;i++){
-  const x=pos.getX(i), z=pos.getZ(i);
-  const y=terrainHeight(x,z);
-  pos.setY(i,y);
-  const n=rand();
-  const col = c1.clone().lerp(c2, THREE.MathUtils.clamp((y+2)/17,0,0.65));
-  col.lerp(c3, n*0.13);
-  // Irregular steppe and rainforest regions, joined along a natural winding border.
-  const steppeEdge=organicRegion(x,z,steppesCenter.x,steppesCenter.z,205,185,0.65);
-  const forestEdge=organicRegion(x,z,rainforestCenter.x,rainforestCenter.z,112,105,1.4);
-  const steppeBlend=1-THREE.MathUtils.smoothstep(steppeEdge,0.96,1.06);
-  const forestBlend=1-THREE.MathUtils.smoothstep(forestEdge,0.94,1.08);
-  const outsideColor=new THREE.Color(0x8c8975);
-  col.lerp(outsideColor,1-steppeBlend);
-  col.lerp(new THREE.Color(0x315d3b),forestBlend*0.96);
-  colors.push(col.r,col.g,col.b);
+// A 100,000 x 100,000 world streamed in terrain chunks around the player.
+const WORLD_SIZE = 100000;
+const WORLD_HALF = WORLD_SIZE / 2;
+const TERRAIN_CHUNK_SIZE = 500;
+const TERRAIN_CHUNK_SEGMENTS = 40;
+const TERRAIN_LOAD_RADIUS = 1;
+const terrainChunks = new Map();
+const terrainColorSteppe = new THREE.Color(0x8e9876);
+const terrainColorForest = new THREE.Color(0x315d3b);
+const terrainColorOutside = new THREE.Color(0x8c8975);
+const terrainColorRock = new THREE.Color(0x586f5a);
+function makeTerrainChunk(chunkX, chunkZ) {
+  const key = chunkX + "," + chunkZ;
+  if (terrainChunks.has(key)) return;
+  const originX = chunkX * TERRAIN_CHUNK_SIZE;
+  const originZ = chunkZ * TERRAIN_CHUNK_SIZE;
+  const geo = new THREE.PlaneGeometry(TERRAIN_CHUNK_SIZE,TERRAIN_CHUNK_SIZE,TERRAIN_CHUNK_SEGMENTS,TERRAIN_CHUNK_SEGMENTS);
+  geo.rotateX(-Math.PI/2);
+  const positions = geo.attributes.position;
+  const colors = [];
+  for (let i=0;i<positions.count;i++) {
+    const x = originX + positions.getX(i);
+    const z = originZ + positions.getZ(i);
+    const y = terrainHeight(x,z);
+    positions.setY(i,y);
+    const col = terrainColorSteppe.clone().lerp(terrainColorRock,THREE.MathUtils.clamp((y+2)/17,0,.65));
+    const steppeEdge = organicRegion(x,z,steppesCenter.x,steppesCenter.z,205,185,.65);
+    const forestEdge = organicRegion(x,z,rainforestCenter.x,rainforestCenter.z,112,105,1.4);
+    const steppeBlend = 1-THREE.MathUtils.smoothstep(steppeEdge,.96,1.06);
+    const forestBlend = 1-THREE.MathUtils.smoothstep(forestEdge,.94,1.08);
+    col.lerp(terrainColorOutside,1-steppeBlend);
+    col.lerp(terrainColorForest,forestBlend*.96);
+    colors.push(col.r,col.g,col.b);
+  }
+  geo.setAttribute("color",new THREE.Float32BufferAttribute(colors,3));
+  geo.computeVertexNormals();
+  const mesh = new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,flatShading:true}));
+  mesh.position.set(originX+TERRAIN_CHUNK_SIZE/2,0,originZ+TERRAIN_CHUNK_SIZE/2);
+  mesh.receiveShadow = true;
+  worldRoot.add(mesh);
+  terrainChunks.set(key,{mesh,geo});
 }
-groundGeo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
-groundGeo.computeVertexNormals();
-const ground = new THREE.Mesh(groundGeo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,flatShading:true}));
-ground.receiveShadow = true;
-worldRoot.add(ground);
+function updateTerrainChunks() {
+  const centerX = Math.floor(player.position.x/TERRAIN_CHUNK_SIZE);
+  const centerZ = Math.floor(player.position.z/TERRAIN_CHUNK_SIZE);
+  const needed = new Set();
+  for(let dz=-TERRAIN_LOAD_RADIUS;dz<=TERRAIN_LOAD_RADIUS;dz++) {
+    for(let dx=-TERRAIN_LOAD_RADIUS;dx<=TERRAIN_LOAD_RADIUS;dx++) {
+      const cx=centerX+dx, cz=centerZ+dz;
+      const minX=cx*TERRAIN_CHUNK_SIZE, minZ=cz*TERRAIN_CHUNK_SIZE;
+      if(minX>=WORLD_HALF || minZ>=WORLD_HALF || minX+TERRAIN_CHUNK_SIZE<=-WORLD_HALF || minZ+TERRAIN_CHUNK_SIZE<=-WORLD_HALF) continue;
+      const key=cx+","+cz;
+      needed.add(key);
+      makeTerrainChunk(cx,cz);
+    }
+  }
+  for(const [key,entry] of terrainChunks) {
+    if(!needed.has(key)) {
+      worldRoot.remove(entry.mesh);
+      entry.geo.dispose();
+      entry.mesh.material.dispose();
+      terrainChunks.delete(key);
+    }
+  }
+}
+// Load the starting area immediately; new chunks stream in as the explorer travels.
+for(let z=-1;z<=1;z++) for(let x=-1;x<=1;x++) makeTerrainChunk(x,z);
+
+
 
 // Winding beige-brown trail crossing the rainforest from one edge to the other.
 function rainforestRoadZ(x){
@@ -746,18 +786,19 @@ function updatePlayer(delta){
   if(moving){
     const length=Math.hypot(dx,dz);dx/=length;dz/=length;
     const speed=22;
-    player.position.x=THREE.MathUtils.clamp(player.position.x+dx*speed*delta,-205,205);
-    player.position.z=THREE.MathUtils.clamp(player.position.z+dz*speed*delta,-205,205);
+    player.position.x=THREE.MathUtils.clamp(player.position.x+dx*speed*delta,-WORLD_HALF,WORLD_HALF);
+    player.position.z=THREE.MathUtils.clamp(player.position.z+dz*speed*delta,-WORLD_HALF,WORLD_HALF);
     player.rotation.y=Math.atan2(-dx,-dz);
     walkPhase+=delta*10;
   }
+  updateTerrainChunks();
   const groundY=terrainHeight(player.position.x,player.position.z);
   player.position.y=THREE.MathUtils.lerp(player.position.y,groundY,.35);
   const swing=moving?Math.sin(walkPhase)*.62:0;
   leftLeg.rotation.x=swing;rightLeg.rotation.x=-swing;
   leftArm.rotation.x=-swing*.8;rightArm.rotation.x=swing*.8;
   body.position.y=3.25+(moving?Math.abs(Math.sin(walkPhase*2))*.08:0);
-  const target=new THREE.Vector3(player.position.x*1.5,(player.position.y+3.2)*1.5,player.position.z*1.5);
+  const target=new THREE.Vector3(player.position.x,player.position.y+3.2,player.position.z);
   if(!cameraReady){
     camera.position.set(target.x,target.y+25.5,target.z+46.5);
     controls.target.copy(target);controls.update();cameraReady=true;
