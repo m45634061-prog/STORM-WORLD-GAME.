@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>STORM WORLD — Graylands Prototype</title>
 <style>
-:root{color-scheme:dark;--gold:#e4a72b;--muted:#b9c1bd}
+:root{color-scheme:dark;--gold:#ffd166;--muted:#d9eee8}
 *{box-sizing:border-box}
-html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#aeb8b5;font-family:Arial,sans-serif}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#78b9d7;font-family:Arial,sans-serif}
 #world{position:fixed;inset:0}
 canvas{display:block;width:100%;height:100%}
 .hud{position:fixed;inset:0;pointer-events:none;color:#f4f1e8}
@@ -17,7 +17,7 @@ canvas{display:block;width:100%;height:100%}
 .panel{position:absolute;left:22px;bottom:22px;max-width:290px;padding:13px 16px;border:1px solid #ffffff55;border-radius:12px;background:#101a19a8;backdrop-filter:blur(10px);font-size:12px;line-height:1.9}
 .panel strong{color:#f0b849}
 .hint{position:absolute;right:24px;bottom:22px;padding:10px 14px;border-radius:10px;background:#101a19a8;border:1px solid #ffffff44;font-size:12px;color:#edf0ec}
-#loading{position:fixed;inset:0;display:grid;place-items:center;background:#9da9a5;color:#17211e;font-weight:bold;z-index:3;transition:opacity .5s}
+#loading{position:fixed;inset:0;display:grid;place-items:center;background:#79b8d2;color:#102a35;font-weight:bold;z-index:3;transition:opacity .5s}
 #loading.hide{opacity:0;pointer-events:none}
 @media(max-width:600px){.top{top:14px;right:14px}.panel{left:12px;bottom:12px;max-width:220px;font-size:10px}.hint{right:12px;bottom:125px;font-size:10px}}
 </style>
@@ -36,11 +36,11 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.m
 import { OrbitControls } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js';
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0xb7c2bf);
-scene.fog = new THREE.FogExp2(0xb7c2bf, 0.0038);
+scene.background = new THREE.Color(0x79b9dc);
+scene.fog = new THREE.FogExp2(0xa8d0cf, 0.00155);
 
 const camera = new THREE.PerspectiveCamera(58, innerWidth/innerHeight, 0.1, 650);
-camera.position.set(48, 34, 58);
+camera.position.set(78, 54, 92);
 
 const renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.8));
@@ -53,16 +53,16 @@ renderer.toneMappingExposure = 1.15;
 document.getElementById('world').appendChild(renderer.domElement);
 
 const controls = new OrbitControls(camera, renderer.domElement);
-controls.target.set(0, 4, 0);
+controls.target.set(0, 7, 0);
 controls.enableDamping = true;
 controls.dampingFactor = 0.055;
 controls.maxPolarAngle = Math.PI * 0.49;
-controls.minDistance = 18;
-controls.maxDistance = 145;
+controls.minDistance = 24;
+controls.maxDistance = 260;
 controls.update();
 
-scene.add(new THREE.HemisphereLight(0xe9f0ee, 0x555d58, 2.0));
-const sun = new THREE.DirectionalLight(0xffedcf, 3.0);
+scene.add(new THREE.HemisphereLight(0xdff7ff, 0x58634a, 2.2));
+const sun = new THREE.DirectionalLight(0xffdca0, 3.4);
 sun.position.set(-55, 85, 35);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048,2048);
@@ -82,12 +82,12 @@ function terrainHeight(x,z){
 }
 
 // Broad rolling low-poly terrain with layered gray mineral colors.
-const size = 230, segments = 105;
+const size = 430, segments = 170;
 const groundGeo = new THREE.PlaneGeometry(size,size,segments,segments);
 groundGeo.rotateX(-Math.PI/2);
 const pos = groundGeo.attributes.position;
 const colors = [];
-const c1 = new THREE.Color(0x858f8b), c2 = new THREE.Color(0x66716d), c3 = new THREE.Color(0xaeb8b2);
+const c1 = new THREE.Color(0x8e9876), c2 = new THREE.Color(0x586f5a), c3 = new THREE.Color(0xc2ad82);
 for(let i=0;i<pos.count;i++){
   const x=pos.getX(i), z=pos.getZ(i);
   const y=terrainHeight(x,z);
@@ -106,12 +106,12 @@ scene.add(ground);
 // Small silver-gray grass tufts, instanced for performance.
 const bladeGeo = new THREE.ConeGeometry(0.13,1.15,3,1);
 bladeGeo.translate(0,0.55,0);
-const grassMat = new THREE.MeshStandardMaterial({color:0xc3cbc5,roughness:0.95,flatShading:true});
+const grassMat = new THREE.MeshStandardMaterial({color:0x6eaa78,roughness:0.95,flatShading:true});
 const grassCount = 14500;
 const grass = new THREE.InstancedMesh(bladeGeo,grassMat,grassCount);
 grass.receiveShadow = true;
 const dummy = new THREE.Object3D();
-const grassPalette=[0xaeb9b3,0xc7cec8,0x929e98,0xd0d4cd];
+const grassPalette=[0x5f9d68,0x8fbd79,0x3d8274,0xc0b875];
 const grassMaterials=grassPalette.map(c=>new THREE.MeshStandardMaterial({color:c,roughness:1,flatShading:true}));
 const grassMeshes=grassMaterials.map(m=>new THREE.InstancedMesh(bladeGeo,m,Math.floor(grassCount/grassMaterials.length)+1));
 const counts=grassMeshes.map(()=>0);
@@ -153,7 +153,7 @@ for(let i=0;i<48;i++){
 
 // Scattered volcanic boulders.
 const rockGeo=new THREE.DodecahedronGeometry(1,0);
-const rockMat=new THREE.MeshStandardMaterial({color:0x343c3a,roughness:1,flatShading:true});
+const rockMat=new THREE.MeshStandardMaterial({color:0x665b67,roughness:1,flatShading:true});
 const rocks=new THREE.InstancedMesh(rockGeo,rockMat,260);
 for(let i=0;i<260;i++){
   const x=(rand()-.5)*size*.9,z=(rand()-.5)*size*.9;
@@ -176,9 +176,9 @@ for(let i=0;i<22;i++){
 }
 
 // A small mineral pond in the low ground.
-const pond=new THREE.Mesh(new THREE.CircleGeometry(10,40),new THREE.MeshStandardMaterial({color:0x536f70,roughness:.28,metalness:.15,transparent:true,opacity:.9}));
+const pond=new THREE.Mesh(new THREE.CircleGeometry(10,40),new THREE.MeshStandardMaterial({color:0x35a7a0,roughness:.28,metalness:.15,transparent:true,opacity:.9}));
 pond.rotation.x=-Math.PI/2; pond.position.set(17,terrainHeight(17,-13)+.08,-13); pond.scale.set(1.35,.72,1); scene.add(pond);
-const shore=new THREE.Mesh(new THREE.RingGeometry(10,11.4,40),new THREE.MeshStandardMaterial({color:0x7e8982,roughness:1,side:THREE.DoubleSide}));
+const shore=new THREE.Mesh(new THREE.RingGeometry(10,11.4,40),new THREE.MeshStandardMaterial({color:0xb3a17b,roughness:1,side:THREE.DoubleSide}));
 shore.rotation.x=-Math.PI/2; shore.position.copy(pond.position); shore.position.y+=.02; shore.scale.copy(pond.scale); scene.add(shore);
 
 // Soft cloud forms on the horizon.
