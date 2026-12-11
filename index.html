@@ -1020,6 +1020,31 @@ async function logoutUser() {
   if(error) { alert(error.message); return; }
   currentUser=null; currentProfile=null; updateHeader(); showPage("home");
 }
+function unlockScreenOrientation() {
+  try {
+    if (screen.orientation && typeof screen.orientation.unlock === "function") {
+      screen.orientation.unlock();
+    }
+  } catch (err) {
+    console.info("Screen orientation unlock is not supported by this browser:", err);
+  }
+}
+
+// Restore the phone's normal orientation when fullscreen is exited.
+document.addEventListener("fullscreenchange", () => {
+  if (!document.fullscreenElement) unlockScreenOrientation();
+});
+
+// WebKit fullscreen event support.
+document.addEventListener("webkitfullscreenchange", () => {
+  if (!document.webkitFullscreenElement) unlockScreenOrientation();
+});
+
+// Restore normal orientation when the player leaves or backgrounds the page.
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) unlockScreenOrientation();
+});
+
 async function enterLandscapeGame() {
   const elem = document.documentElement;
   try {
