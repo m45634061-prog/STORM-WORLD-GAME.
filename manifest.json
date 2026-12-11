@@ -1,0 +1,10 @@
+{
+  "name": "STORM WORLD",
+  "short_name": "STORM WORLD",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#0a1410",
+  "theme_color": "#0a1410"
+}
