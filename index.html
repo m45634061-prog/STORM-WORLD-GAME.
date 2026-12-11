@@ -754,6 +754,19 @@ body[dir="ltr"] .equations.right{right:auto;left:4%}
     padding:9px 16px !important;font-size:clamp(10px,1.5vw,12px) !important;
     white-space:nowrap !important;
   }
+  /* Keep the home hero centered in the rotated landscape canvas */
+  #app > section#home .hero {
+    position:absolute !important;
+    left:50% !important;top:50% !important;
+    transform:translate(-50%,-50%) !important;
+  }
+  /* The floor candle sits at the left edge of the visible landscape screen */
+  #app .floor-candle-holder {
+    position:absolute !important;
+    left:8px !important;top:50% !important;right:auto !important;bottom:auto !important;
+    transform:translateY(-50%) scale(.72) !important;
+    transform-origin:left center !important;
+  }
   .lantern.one {left:2% !important;--lantern-scale:.38 !important}
   .lantern.two {display:block !important;left:43% !important;--lantern-scale:.34 !important}
   .lantern.three {right:2% !important;--lantern-scale:.38 !important}
