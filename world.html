@@ -128,70 +128,137 @@ for(let i=0;i<grassCount;i++){
 }
 grassMeshes.forEach((m,i)=>{m.count=counts[i];m.instanceMatrix.needsUpdate=true;scene.add(m);});
 
-// Forest trees inspired by dense stylized game forests: broad layered crowns, visible branching trunks and organic silhouettes.
-const barkMaterials=[0x594231,0x6d4c35,0x76583e].map(color=>new THREE.MeshStandardMaterial({color,roughness:1}));
-const leafPalette=[0x174f37,0x216342,0x2c7548,0x397f4e,0x4c8950,0x245b48];
-function makeLeafMass(seedOffset){
-  const geo=new THREE.IcosahedronGeometry(1,2);
-  const p=geo.attributes.position;
+// Individually shaped forest trees: crooked trunks, branching limbs, varied crowns and detailed bark.
+const barkMaterials=[
+  new THREE.MeshStandardMaterial({color:0x59402d,roughness:1}),
+  new THREE.MeshStandardMaterial({color:0x715039,roughness:1}),
+  new THREE.MeshStandardMaterial({color:0x806047,roughness:1})
+];
+const leafPalette=[0x174f37,0x216342,0x2c7548,0x397f4e,0x4c8950,0x245b48,0x638d4b];
+const leafMaterials=leafPalette.map(color=>new THREE.MeshStandardMaterial({color,roughness:1,flatShading:true}));
+const leafGeo=new THREE.IcosahedronGeometry(1,1);
+{
+  const p=leafGeo.attributes.position;
   for(let i=0;i<p.count;i++){
     const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
-    const ripple=1+Math.sin(x*5.4+seedOffset)*.075+Math.cos(z*6.2-seedOffset)*.065+Math.sin(y*7.1+seedOffset)*.045;
-    p.setXYZ(i,x*ripple,y*ripple,z*ripple);
+    const n=1+Math.sin(x*8.1+y*3.2)*.09+Math.cos(z*7.4-x*2.1)*.07;
+    p.setXYZ(i,x*n,y*n,z*n);
   }
-  geo.computeVertexNormals();
-  return geo;
+  leafGeo.computeVertexNormals();
 }
+const canopyMeshes=leafMaterials.map(m=>new THREE.InstancedMesh(leafGeo,m,2600));
+const canopyCounts=canopyMeshes.map(()=>0);
+const treeDummy=new THREE.Object3D();
+
+function taperedWood(points,radii){
+  const curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p)));
+  const steps=Math.max(8,points.length*5), sides=8;
+  const frames=curve.computeFrenetFrames(steps,false);
+  const positions=[],indices=[],colors=[];
+  const barkTone=new THREE.Color(0x76543a);
+  for(let i=0;i<=steps;i++){
+    const t=i/steps, center=curve.getPointAt(t);
+    const segment=t*(radii.length-1), k=Math.min(radii.length-2,Math.floor(segment));
+    const radius=THREE.MathUtils.lerp(radii[k],radii[k+1],segment-k);
+    for(let j=0;j<=sides;j++){
+      const v=j/sides*Math.PI*2;
+      const groove=1+Math.sin(v*5+center.y*1.7)*.055+Math.sin(v*11+center.y*.7)*.025;
+      const offset=frames.normals[i].clone().multiplyScalar(Math.cos(v)*radius*groove)
+        .add(frames.binormals[i].clone().multiplyScalar(Math.sin(v)*radius*groove));
+      const point=center.clone().add(offset);
+      positions.push(point.x,point.y,point.z);
+      const shade=.76+.18*Math.sin(v*7+center.y*2)+.08*Math.sin(v*17);
+      colors.push(barkTone.r*shade,barkTone.g*shade,barkTone.b*shade);
+      if(i<steps&&j<sides){
+        const q=i*(sides+1)+j;
+        indices.push(q,q+sides+1,q+1,q+1,q+sides+1,q+sides+2);
+      }
+    }
+  }
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+  g.setIndex(indices);g.computeVertexNormals();
+  return g;
+}
+const woodMaterial=new THREE.MeshStandardMaterial({vertexColors:true,roughness:1});
 function makeTree(x,z,scale=1){
-  const y=terrainHeight(x,z);
+  const groundY=terrainHeight(x,z);
   const tree=new THREE.Group();
-  const trunkHeight=7.5+rand()*4.5;
-  const trunkMat=barkMaterials[Math.floor(rand()*barkMaterials.length)];
-  const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.22,.62,trunkHeight,9,3),trunkMat);
-  trunk.position.y=trunkHeight*.5;
-  trunk.rotation.z=(rand()-.5)*.13;
-  trunk.castShadow=true; trunk.receiveShadow=true; tree.add(trunk);
-
-  // Several thick branches spread outward under the canopy.
-  const branchCount=3+Math.floor(rand()*3);
+  const type=Math.floor(rand()*5);
+  const height=[8,11,13,9,15][type]*(.82+rand()*.36);
+  const bend=(rand()-.5)*([.15,1.8,3.2,2.5,1.1][type]);
+  const bendZ=(rand()-.5)*([.12,1.4,2.4,1.1,2.0][type]);
+  const lean=type===0?0.02:0.08+rand()*.18;
+  const trunkPath=[
+    [0,0,0],
+    [bend*.12,height*.24,bendZ*.12],
+    [bend*.42,height*.52,bendZ*.38],
+    [bend*.78,height*.78,bendZ*.72],
+    [bend,height,bendZ]
+  ];
+  const trunkR=[.68,.52,.38,.27,.16].map(v=>v*(.85+rand()*.3));
+  const woodParts=[taperedWood(trunkPath,trunkR)];
+  const branchCount=4+Math.floor(rand()*5);
+  const crownY=height*(.66+rand()*.12);
   for(let k=0;k<branchCount;k++){
-    const angle=(k/branchCount)*Math.PI*2+rand()*.5;
-    const length=2.4+rand()*2.2;
-    const branch=new THREE.Mesh(new THREE.CylinderGeometry(.10,.24,length,7),trunkMat);
-    branch.position.set(Math.cos(angle)*length*.35,trunkHeight*.62+rand()*1.1,Math.sin(angle)*length*.35);
-    branch.rotation.z=Math.cos(angle)*.72;
-    branch.rotation.x=Math.sin(angle)*.72;
-    branch.castShadow=true; tree.add(branch);
+    const angle=(k/branchCount)*Math.PI*2+rand()*.8;
+    const startY=height*(.42+rand()*.32);
+    const len=2.5+rand()*4.2;
+    const startX=bend*(startY/height),startZ=bendZ*(startY/height);
+    const endX=startX+Math.cos(angle)*len;
+    const endZ=startZ+Math.sin(angle)*len;
+    const endY=startY+1.2+rand()*2.8;
+    woodParts.push(taperedWood([
+      [startX,startY,startZ],
+      [startX+Math.cos(angle)*len*.42,startY+1.1,startZ+Math.sin(angle)*len*.42],
+      [endX,endY,endZ]
+    ],[.27,.16,.035]));
   }
-
-  // Wide overlapping foliage masses form a continuous, uneven forest canopy.
-  const crownBase=trunkHeight*.72;
-  const masses=6+Math.floor(rand()*4);
-  for(let j=0;j<masses;j++){
-    const angle=(j/masses)*Math.PI*2+rand()*.55;
-    const ring=j===0?0:2.0+rand()*2.2;
-    const width=2.7+rand()*2.1;
-    const foliage=new THREE.Mesh(
-      makeLeafMass(rand()*30),
-      new THREE.MeshStandardMaterial({color:leafPalette[Math.floor(rand()*leafPalette.length)],roughness:1,flatShading:true})
-    );
-    foliage.position.set(Math.cos(angle)*ring,crownBase+(rand()-.25)*3.5,Math.sin(angle)*ring);
-    foliage.scale.set(width*(1.05+rand()*.45),width*(.72+rand()*.3),width*(.95+rand()*.4));
-    foliage.rotation.set((rand()-.5)*.3,rand()*Math.PI*2,(rand()-.5)*.3);
-    foliage.castShadow=true; foliage.receiveShadow=true; tree.add(foliage);
+  // Combine trunk and branches into one draw call per tree.
+  const allPos=[],allColor=[],allIndex=[];let offset=0;
+  for(const g of woodParts){
+    const p=g.attributes.position.array,c=g.attributes.color.array,idx=g.index.array;
+    allPos.push(...p);allColor.push(...c);for(let i=0;i<idx.length;i++)allIndex.push(idx[i]+offset);
+    offset+=p.length/3;g.dispose();
   }
-  // A few upper foliage masses break the flat top and give each tree its own silhouette.
-  const crownTop=new THREE.Mesh(
-    makeLeafMass(rand()*30),
-    new THREE.MeshStandardMaterial({color:leafPalette[Math.floor(rand()*leafPalette.length)],roughness:1,flatShading:true})
-  );
-  crownTop.position.set((rand()-.5)*2,crownBase+4+rand()*2,(rand()-.5)*2);
-  crownTop.scale.set(3.2+rand()*2.0,3.1+rand()*1.5,3.2+rand()*2.0);
-  crownTop.castShadow=true; tree.add(crownTop);
+  const woodGeo=new THREE.BufferGeometry();
+  woodGeo.setAttribute('position',new THREE.Float32BufferAttribute(allPos,3));
+  woodGeo.setAttribute('color',new THREE.Float32BufferAttribute(allColor,3));
+  woodGeo.setIndex(allIndex);woodGeo.computeVertexNormals();
+  const wood=new THREE.Mesh(woodGeo,woodMaterial);
+  wood.castShadow=true;wood.receiveShadow=true;tree.add(wood);
 
-  tree.position.set(x,y,z);
+  // Canopy silhouette varies by species: tall, spreading, leaning, or irregular.
+  const spread=[3.2,5.8,4.5,6.8,3.8][type]*(.85+rand()*.35);
+  const clusters=7+Math.floor(rand()*7);
+  for(let j=0;j<clusters;j++){
+    const angle=j/clusters*Math.PI*2+rand()*.7;
+    const ring=(.35+rand()*.85)*spread;
+    const size=(1.65+rand()*2.0)*(type===1||type===3?1.2:1);
+    const localX=bend*(.65+rand()*.35)+Math.cos(angle)*ring;
+    const localZ=bendZ*(.65+rand()*.35)+Math.sin(angle)*ring;
+    const localY=crownY+(rand()-.4)*height*.28;
+    const materialIndex=Math.floor(rand()*leafMaterials.length);
+    treeDummy.position.set(x+localX*scale,groundY+localY*scale,z+localZ*scale);
+    treeDummy.rotation.set((rand()-.5)*.5,rand()*Math.PI*2,(rand()-.5)*.5);
+    treeDummy.scale.set(size*scale*(.8+rand()*.6),size*scale*(.65+rand()*.65),size*scale*(.8+rand()*.6));
+    treeDummy.updateMatrix();
+    const mesh=canopyMeshes[materialIndex];
+    mesh.setMatrixAt(canopyCounts[materialIndex]++,treeDummy.matrix);
+  }
+  // Extra crown top is offset differently on every tree, avoiding identical round silhouettes.
+  const topMat=Math.floor(rand()*leafMaterials.length);
+  treeDummy.position.set(x+(bend+(rand()-.5)*spread*.5)*scale,groundY+(height+1.5+rand()*2)*scale,z+(bendZ+(rand()-.5)*spread*.5)*scale);
+  treeDummy.rotation.set((rand()-.5)*.4,rand()*Math.PI*2,(rand()-.5)*.4);
+  treeDummy.scale.set(spread*scale*(.55+rand()*.35),spread*scale*(.5+rand()*.35),spread*scale*(.55+rand()*.35));
+  treeDummy.updateMatrix();
+  canopyMeshes[topMat].setMatrixAt(canopyCounts[topMat]++,treeDummy.matrix);
+
+  tree.position.set(x,groundY,z);
   tree.scale.setScalar(scale);
   tree.rotation.y=rand()*Math.PI*2;
+  // Keep canopy world transforms varied while the trunk remains rooted to terrain.
   scene.add(tree);
 }
 // Deliberate groves with clear gaps; keep the central landing valley open.
@@ -283,11 +350,35 @@ for(let i=0;i<18;i++){
   scene.add(cloud);
 }
 
+// Falling leaves: a light breeze carries individual leaves through the forest.
+const fallingLeafGeo=new THREE.PlaneGeometry(.32,.18);
+const fallingLeafMat=new THREE.MeshStandardMaterial({color:0x8cae54,side:THREE.DoubleSide,roughness:1});
+const fallingLeaves=new THREE.InstancedMesh(fallingLeafGeo,fallingLeafMat,150);
+const leafMotion=[];
+for(let i=0;i<150;i++){
+  leafMotion.push({x:(rand()-.5)*260,y:5+rand()*32,z:(rand()-.5)*260,
+    speed:.7+rand()*1.2,phase:rand()*Math.PI*2,spin:rand()*Math.PI*2,size:.55+rand()*.9});
+}
 const clock=new THREE.Clock();
+canopyMeshes.forEach((m,i)=>{m.count=canopyCounts[i];m.instanceMatrix.needsUpdate=true;m.castShadow=true;m.receiveShadow=true;scene.add(m);});
+scene.add(fallingLeaves);
 function animate(){
   requestAnimationFrame(animate);
   const t=clock.getElapsedTime();
   grassMeshes.forEach((m,i)=>{m.rotation.y=Math.sin(t*.45+i)*.0015;});
+  for(let i=0;i<leafMotion.length;i++){
+    const leaf=leafMotion[i];
+    leaf.y-=leaf.speed*.025;
+    leaf.x+=Math.sin(t*1.1+leaf.phase)*.025;
+    leaf.z+=Math.cos(t*.8+leaf.phase)*.018;
+    if(leaf.y<.2){leaf.y=12+rand()*22;leaf.x=(rand()-.5)*260;leaf.z=(rand()-.5)*260;}
+    treeDummy.position.set(leaf.x,leaf.y,leaf.z);
+    treeDummy.rotation.set(Math.sin(t+leaf.phase)*.7,leaf.spin+t*.8,Math.cos(t*.7+leaf.phase)*.6);
+    treeDummy.scale.set(leaf.size,leaf.size,leaf.size);
+    treeDummy.updateMatrix();
+    fallingLeaves.setMatrixAt(i,treeDummy.matrix);
+  }
+  fallingLeaves.instanceMatrix.needsUpdate=true;
   controls.update();
   renderer.render(scene,camera);
 }
