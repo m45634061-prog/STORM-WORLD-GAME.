@@ -8,7 +8,7 @@
 :root{color-scheme:dark;--gold:#ffd166;--muted:#d9eee8}
 *{box-sizing:border-box}
 html,body{margin:0;width:100%;height:100%;min-height:100%;overflow:hidden;background:#78b9d7;font-family:Arial,sans-serif;overscroll-behavior:none;touch-action:none;-webkit-user-select:none;user-select:none}
-#world{position:fixed;inset:0;width:100%;height:100%;height:100dvh;overflow:hidden;touch-action:none}
+#world{position:fixed;inset:0;width:100%;height:100dvh;overflow:hidden;touch-action:none}
 canvas{display:block;width:100%;height:100%;touch-action:none}
 .hud{position:fixed;inset:0;pointer-events:none;color:#f4f1e8}
 .top{display:none!important;position:absolute;top:22px;right:24px;text-align:right;text-shadow:0 2px 12px #18211f}
@@ -29,7 +29,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 #rotateNotice p{font-size:17px;line-height:1.8;margin:8px 0;color:#e5eee9}
 #rotateNotice small{font-size:12px;color:#a9c7bd;font-weight:400}
 @media (max-width:900px) and (orientation:portrait){
-  #rotateNotice{display:flex}
+  #world{width:100dvh;height:100vw;left:50%;top:50%;right:auto;bottom:auto;inset:auto;transform:translate(-50%,-50%) rotate(90deg);transform-origin:center center}
 }
 
 
@@ -39,7 +39,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 <body>
 <div id="world"></div>
 <div id="loading">يتم تجهيز سهول STORM WORLD...</div>
-<div id="rotateNotice"><div class="rotateInner"><span class="rotateIcon">📱 ↻</span><p>أدر هاتفك إلى الوضع الأفقي</p><small>اللعبة مصممة لتُعرض بشكل أفقي على الهاتف</small></div></div>
+
 
 </div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
@@ -51,13 +51,20 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x79b9dc);
 scene.fog = new THREE.FogExp2(0xa8d0cf, 0.00155);
 
-const camera = new THREE.PerspectiveCamera(58, innerWidth/innerHeight, 0.1, 650);
+const initialGameWidth=(/Android|iPhone|iPad|iPod/i.test(navigator.userAgent) && innerHeight>innerWidth)?innerHeight:innerWidth;
+const initialGameHeight=(/Android|iPhone|iPad|iPod/i.test(navigator.userAgent) && innerHeight>innerWidth)?innerWidth:innerHeight;
+const camera = new THREE.PerspectiveCamera(58, initialGameWidth/initialGameHeight, 0.1, 650);
 camera.position.set(78, 54, 92);
 
 const isMobile = matchMedia('(max-width: 900px)').matches || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 const renderer = new THREE.WebGLRenderer({antialias:!isMobile, powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(devicePixelRatio, isMobile ? 1.35 : 1.8));
-renderer.setSize(innerWidth, innerHeight);
+function gameViewport(){
+  const portraitMobile=isMobile && innerHeight>innerWidth;
+  return portraitMobile ? {width:innerHeight,height:innerWidth} : {width:innerWidth,height:innerHeight};
+}
+const initialViewport=gameViewport();
+renderer.setSize(initialViewport.width,initialViewport.height,false);
 renderer.shadowMap.enabled = !isMobile;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -546,16 +553,11 @@ function animate(){
   renderer.render(scene,camera);
 }
 animate();
-let orientationLockRequested=false;
-addEventListener('pointerdown',()=>{
-  if(!orientationLockRequested && screen.orientation?.lock){
-    orientationLockRequested=true;
-    screen.orientation.lock('landscape').catch(()=>{});
-  }
-},{once:true});
 addEventListener('resize',()=>{
-  camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth,innerHeight);
+  const viewport=gameViewport();
+  camera.aspect=viewport.width/viewport.height;
+  camera.updateProjectionMatrix();
+  renderer.setSize(viewport.width,viewport.height,false);
   renderer.setPixelRatio(Math.min(devicePixelRatio,isMobile?1.35:1.8));
 });
 document.getElementById('loading').classList.add('hide');
