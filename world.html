@@ -104,15 +104,39 @@ ground.receiveShadow = true;
 scene.add(ground);
 
 // Small silver-gray grass tufts, instanced for performance.
-const bladeGeo = new THREE.ConeGeometry(0.13,1.15,3,1);
-bladeGeo.translate(0,0.55,0);
-const grassMat = new THREE.MeshStandardMaterial({color:0x6eaa78,roughness:0.95,flatShading:true});
+// Slim, gently curved grass blades with continuous wind animation.
+const bladeGeo = new THREE.CylinderGeometry(0.012,0.075,1.15,5,5);
+bladeGeo.translate(0,0.575,0);
+{
+  const p=bladeGeo.attributes.position;
+  for(let i=0;i<p.count;i++){
+    const y=p.getY(i);
+    p.setX(i,p.getX(i)+Math.pow(y/1.15,2)*0.16);
+  }
+  bladeGeo.computeVertexNormals();
+}
 const grassCount = 14500;
-const grass = new THREE.InstancedMesh(bladeGeo,grassMat,grassCount);
-grass.receiveShadow = true;
 const dummy = new THREE.Object3D();
 const grassPalette=[0x5f9d68,0x8fbd79,0x3d8274,0xc0b875];
-const grassMaterials=grassPalette.map(c=>new THREE.MeshStandardMaterial({color:c,roughness:1,flatShading:true}));
+const grassWindUniforms=[];
+const grassMaterials=grassPalette.map(color=>{
+  const material=new THREE.MeshStandardMaterial({color,roughness:1,flatShading:false});
+  const wind={value:0};
+  material.onBeforeCompile=(shader)=>{
+    shader.uniforms.uGrassTime=wind;
+    shader.vertexShader=shader.vertexShader.replace(
+      '#include <begin_vertex>',
+      `#include <begin_vertex>
+      float bladeHeight=max(transformed.y,0.0);
+      float windPhase=uGrassTime*1.65+instanceMatrix[3][0]*0.105+instanceMatrix[3][2]*0.083;
+      transformed.x += sin(windPhase+bladeHeight*1.35)*0.24*bladeHeight;
+      transformed.z += cos(windPhase*0.82+bladeHeight*1.1)*0.12*bladeHeight;`
+    );
+  };
+  material.customProgramCacheKey=()=> 'storm-grass-wind-v1';
+  grassWindUniforms.push(wind);
+  return material;
+});
 const grassMeshes=grassMaterials.map(m=>new THREE.InstancedMesh(bladeGeo,m,Math.floor(grassCount/grassMaterials.length)+1));
 const counts=grassMeshes.map(()=>0);
 for(let i=0;i<grassCount;i++){
@@ -135,14 +159,14 @@ const barkMaterials=[
   new THREE.MeshStandardMaterial({color:0x806047,roughness:1})
 ];
 const leafPalette=[0x174f37,0x216342,0x2c7548,0x397f4e,0x4c8950,0x245b48,0x638d4b];
-const leafMaterials=leafPalette.map(color=>new THREE.MeshStandardMaterial({color,roughness:1,flatShading:true}));
-// Smooth, softly irregular leaf masses: avoid the sharp faceted crystal look.
-const leafGeo=new THREE.SphereGeometry(1,14,11);
+const leafMaterials=leafPalette.map(color=>new THREE.MeshStandardMaterial({color,roughness:1,flatShading:false}));
+// Smooth, organic foliage clumps with subtle natural irregularity.
+const leafGeo=new THREE.SphereGeometry(1,22,16);
 {
   const p=leafGeo.attributes.position;
   for(let i=0;i<p.count;i++){
     const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
-    const n=1+Math.sin(x*5.1+y*2.7)*.035+Math.cos(z*4.7-x*1.8)*.028;
+    const n=1+Math.sin(x*4.2+y*2.1+z*1.7)*.035+Math.cos(z*5.2-x*2.4)*.025;
     p.setXYZ(i,x*n,y*n,z*n);
   }
   leafGeo.computeVertexNormals();
@@ -251,7 +275,7 @@ function makeTree(x,z,scale=1){
     canopyMeshes[materialIndex].setMatrixAt(canopyCounts[materialIndex]++,treeDummy.matrix);
   }
   // Several smaller overlapping top masses break the outline naturally.
-  for(let j=0;j<3;j++){
+  for(let j=0;j<4;j++){
     const a=rand()*Math.PI*2, r=rand()*spread*.28;
     const materialIndex=Math.floor(rand()*leafMaterials.length);
     treeDummy.position.set(
@@ -375,7 +399,7 @@ scene.add(fallingLeaves);
 function animate(){
   requestAnimationFrame(animate);
   const t=clock.getElapsedTime();
-  grassMeshes.forEach((m,i)=>{m.rotation.y=Math.sin(t*.45+i)*.0015;});
+  grassWindUniforms.forEach((wind,i)=>{wind.value=t+i*.37;});
   for(let i=0;i<leafMotion.length;i++){
     const leaf=leafMotion[i];
     leaf.y-=leaf.speed*.025;
