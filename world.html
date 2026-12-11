@@ -51,7 +51,7 @@ const scene = new THREE.Scene();
 // One scale applied to the complete playable environment keeps every biome in proportion.
 const worldRoot = new THREE.Group();
 worldRoot.scale.setScalar(1.5);
-worldRoot.add(worldRoot);
+scene.add(worldRoot);
 scene.background = new THREE.Color(0x79b9dc);
 scene.fog = new THREE.FogExp2(0xa8d0cf, 0.00155);
 
