@@ -701,7 +701,8 @@ body[dir="ltr"] .equations.right{right:auto;left:4%}
     white-space:nowrap !important;margin:0 !important;
   }
   #app > header .header-actions {
-    display:flex !important;flex:1 1 auto !important;
+    display:flex !important;flex-direction:row !important;
+    flex:1 1 auto !important;flex-wrap:nowrap !important;
     justify-content:flex-end !important;align-items:center !important;
     gap:clamp(4px,1vw,9px) !important;width:auto !important;min-width:0 !important;
   }
@@ -754,11 +755,20 @@ body[dir="ltr"] .equations.right{right:auto;left:4%}
     padding:9px 16px !important;font-size:clamp(10px,1.5vw,12px) !important;
     white-space:nowrap !important;
   }
-  /* Keep the home hero centered in the rotated landscape canvas */
+  /* Center the home content using the page flex layout */
+  #app > section#home.page.active {
+    display:flex !important;
+    flex-direction:column !important;
+    align-items:center !important;
+    justify-content:center !important;
+  }
   #app > section#home .hero {
-    position:absolute !important;
-    left:50% !important;top:50% !important;
-    transform:translate(-50%,-50%) !important;
+    position:relative !important;
+    inset:auto !important;
+    left:auto !important;top:auto !important;
+    transform:none !important;
+    margin:auto !important;
+    align-self:center !important;
   }
   /* The floor candle sits at the left edge of the visible landscape screen */
   #app .floor-candle-holder {
