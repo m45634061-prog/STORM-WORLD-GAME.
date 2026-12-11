@@ -105,13 +105,15 @@ scene.add(ground);
 
 // Small silver-gray grass tufts, instanced for performance.
 // Slim, gently curved grass blades with continuous wind animation.
-const bladeGeo = new THREE.CylinderGeometry(0.012,0.075,1.15,5,5);
-bladeGeo.translate(0,0.575,0);
+const bladeGeo = new THREE.CylinderGeometry(0.008,0.12,0.95,6,5);
+bladeGeo.translate(0,0.475,0);
 {
   const p=bladeGeo.attributes.position;
   for(let i=0;i<p.count;i++){
     const y=p.getY(i);
-    p.setX(i,p.getX(i)+Math.pow(y/1.15,2)*0.16);
+    const bend=Math.pow(y/.95,2);
+    p.setX(i,p.getX(i)+bend*.12);
+    p.setZ(i,p.getZ(i)+bend*.035);
   }
   bladeGeo.computeVertexNormals();
 }
@@ -125,12 +127,16 @@ const grassMaterials=grassPalette.map(color=>{
   material.onBeforeCompile=(shader)=>{
     shader.uniforms.uGrassTime=wind;
     shader.vertexShader=shader.vertexShader.replace(
+      '#include <common>',
+      '#include <common>\nuniform float uGrassTime;'
+    );
+    shader.vertexShader=shader.vertexShader.replace(
       '#include <begin_vertex>',
       `#include <begin_vertex>
       float bladeHeight=max(transformed.y,0.0);
       float windPhase=uGrassTime*1.65+instanceMatrix[3][0]*0.105+instanceMatrix[3][2]*0.083;
-      transformed.x += sin(windPhase+bladeHeight*1.35)*0.24*bladeHeight;
-      transformed.z += cos(windPhase*0.82+bladeHeight*1.1)*0.12*bladeHeight;`
+      transformed.x += sin(windPhase+bladeHeight*1.35)*0.34*bladeHeight;
+      transformed.z += cos(windPhase*0.82+bladeHeight*1.1)*0.18*bladeHeight;`
     );
   };
   material.customProgramCacheKey=()=> 'storm-grass-wind-v1';
@@ -144,8 +150,8 @@ for(let i=0;i<grassCount;i++){
   if((x-17)**2+(z+13)**2<220) continue;
   dummy.position.set(x,terrainHeight(x,z),z);
   dummy.rotation.set((rand()-.5)*0.15,rand()*Math.PI,(rand()-.5)*0.18);
-  const h=0.45+rand()*1.05;
-  dummy.scale.set(0.55+rand()*0.65,h,0.55+rand()*0.65);
+  const h=0.65+rand()*0.95;
+  dummy.scale.set(0.8+rand()*0.75,h,0.8+rand()*0.75);
   dummy.updateMatrix();
   const bucket=i%grassMeshes.length;
   grassMeshes[bucket].setMatrixAt(counts[bucket]++,dummy.matrix);
@@ -295,13 +301,19 @@ function makeTree(x,z,scale=1){
   tree.rotation.y=0;
   scene.add(tree);
 }
-// A lighter forest: fewer trees, wider gaps, and varied mature heights.
-for(let i=0;i<82;i++){
-  const angle=rand()*Math.PI*2, radius=62+rand()*108;
+// Mature trees placed with minimum spacing so their crowns do not merge.
+const forestPositions=[];
+let forestAttempts=0;
+while(forestPositions.length<54 && forestAttempts<1800){
+  forestAttempts++;
+  const angle=rand()*Math.PI*2, radius=66+rand()*100;
   const x=Math.cos(angle)*radius,z=Math.sin(angle)*radius;
-  if(x*x+z*z<2600) continue;
-  makeTree(x,z,0.92+rand()*.30);
+  if(x*x+z*z<3000) continue;
+  const minGap=29;
+  if(forestPositions.some(p=>(p.x-x)**2+(p.z-z)**2<minGap*minGap)) continue;
+  forestPositions.push({x,z});
 }
+for(const p of forestPositions) makeTree(p.x,p.z,0.88+rand()*.20);
 
 // Weathered boulders: individually varied, rounded silhouettes with subtle surface irregularity.
 const rockMaterials=[0x625c60,0x77716b,0x555e60,0x82796e,0x68666b].map(color=>new THREE.MeshStandardMaterial({color,roughness:.98,flatShading:false}));
