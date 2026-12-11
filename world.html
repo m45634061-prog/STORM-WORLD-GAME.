@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>STORM WORLD — Graylands Prototype</title>
+<title>STORM WORLD — Ashen Shelf & Resonance Field</title>
 <style>
 :root{color-scheme:dark;--gold:#ffd166;--muted:#d9eee8}
 *{box-sizing:border-box}
@@ -39,7 +39,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 </head>
 <body>
 <div id="world"></div>
-<div id="loading">يتم تجهيز سهول STORM WORLD...</div>
+<div id="loading">يتم تجهيز منطقتي STORM WORLD...</div>
 <div id="startScreen"><div class="startCard"><h1>STORM WORLD</h1><p>اضغط للعب بملء الشاشة والوضع الأفقي</p><button id="startButton">ابدأ اللعب</button></div></div>
 
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
@@ -55,11 +55,11 @@ scene.fog = new THREE.FogExp2(0xa8d0cf, 0.00155);
 const initialGameWidth=window.innerWidth;
 const initialGameHeight=window.innerHeight;
 const camera = new THREE.PerspectiveCamera(58, initialGameWidth/initialGameHeight, 0.1, 650);
-camera.position.set(78, 54, 92);
+camera.position.set(0, 130, 245);
 // Give the mobile view a wider, more distant framing; desktop camera stays unchanged.
 
 const isMobile = matchMedia('(max-width: 900px)').matches || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-if(isMobile){ camera.position.set(118, 82, 140); camera.fov=58; camera.updateProjectionMatrix(); }
+if(isMobile){ camera.position.set(0, 150, 270); camera.fov=58; camera.updateProjectionMatrix(); }
 const renderer = new THREE.WebGLRenderer({antialias:!isMobile, powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(devicePixelRatio, isMobile ? 1.35 : 1.8));
 function gameViewport(){
@@ -115,7 +115,7 @@ controls.rotateSpeed = isMobile ? 0.72 : 1.0;
 controls.zoomSpeed = isMobile ? 0.8 : 1.0;
 controls.maxPolarAngle = Math.PI * 0.49;
 controls.minDistance = isMobile ? 38 : 24;
-controls.maxDistance = isMobile ? 360 : 260;
+controls.maxDistance = isMobile ? 520 : 520;
 controls.update();
 
 scene.add(new THREE.HemisphereLight(0xdff7ff, 0x58634a, 2.2));
