@@ -894,7 +894,12 @@ async function logoutUser() {
   currentUser=null; currentProfile=null; updateHeader(); showPage("home");
 }
 function startPlaying() {
-  if (!currentUser) { showPage("login"); return; }
+  if (!currentUser) {
+    showPage("login");
+    const notice=document.getElementById("loginMessage");
+    if(notice) notice.textContent=msg("سجّل الدخول أو أنشئ حساباً أولاً لبدء اللعب.","Log in or create an account first to start playing.");
+    return;
+  }
   showPage("gameMenu");
 }
 function openSettings() {
