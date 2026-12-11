@@ -554,8 +554,26 @@ function animate(){
   controls.update();
   renderer.render(scene,camera);
 }
+const startScreen=document.getElementById('startScreen');
+document.getElementById('startButton').addEventListener('click',()=>{
+  startScreen.classList.add('hidden');
+  if(isMobile && innerHeight>innerWidth){
+    document.getElementById('world').classList.add('force-landscape');
+  }
+  const fullscreenRequest=document.documentElement.requestFullscreen?.();
+  if(fullscreenRequest && screen.orientation?.lock){
+    fullscreenRequest.then(()=>screen.orientation.lock('landscape')).catch(()=>{});
+  }else if(screen.orientation?.lock){
+    screen.orientation.lock('landscape').catch(()=>{});
+  }
+});
 animate();
 addEventListener('resize',()=>{
+  if(isMobile){
+    const worldElement=document.getElementById('world');
+    if(innerHeight>innerWidth) worldElement.classList.add('force-landscape');
+    else worldElement.classList.remove('force-landscape');
+  }
   const viewport=gameViewport();
   camera.aspect=viewport.width/viewport.height;
   camera.updateProjectionMatrix();
