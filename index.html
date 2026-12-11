@@ -4,6 +4,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover">
+<link rel="manifest" href="./manifest.json">
+<meta name="theme-color" content="#0a1410">
 <title>STORM WORLD</title>
 
 <style>
@@ -674,20 +676,6 @@ body[dir="ltr"] .equations.right{right:auto;left:4%}
   .equations { max-width:30vw !important; overflow:hidden !important; font-size:9px !important; opacity:.14 !important; }
 }
 
-/* Ask players to rotate the phone physically; do not rotate the app with CSS */
-#rotate-message {
-  display:none; position:fixed; inset:0; z-index:999999;
-  background:#0a1410; color:#fff; align-items:center; justify-content:center;
-  flex-direction:column; gap:16px; padding:28px; text-align:center;
-  font-size:clamp(16px,4vw,21px);
-}
-#rotate-message .rotate-icon { font-size:56px; line-height:1; color:var(--green,#00bf62); }
-#rotate-message p { max-width:340px; line-height:1.8; margin:0; }
-@media screen and (max-width:900px) and (orientation:portrait) {
-  #rotate-message { display:flex; }
-  #app { display:none !important; }
-}
-
 /* Compact layout for short landscape phone screens */
 @media screen and (max-height:500px) and (orientation:landscape) {
   html, body { min-height:100%; height:100%; overflow:hidden; }
@@ -728,10 +716,6 @@ body[dir="ltr"] .equations.right{right:auto;left:4%}
 </head>
 
 <body dir="rtl">
-<div id="rotate-message" role="status" aria-live="polite">
-  <div class="rotate-icon" aria-hidden="true">↻</div>
-  <p data-ar="يرجى تدوير هاتفك إلى الوضع الأفقي لمواصلة اللعب في STORM WORLD." data-en="Please rotate your phone to landscape to continue in STORM WORLD.">يرجى تدوير هاتفك إلى الوضع الأفقي لمواصلة اللعب في STORM WORLD.</p>
-</div>
 <div id="app">
 
 <div class="atmosphere">
