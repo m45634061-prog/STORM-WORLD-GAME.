@@ -755,20 +755,23 @@ body[dir="ltr"] .equations.right{right:auto;left:4%}
     padding:9px 16px !important;font-size:clamp(10px,1.5vw,12px) !important;
     white-space:nowrap !important;
   }
-  /* Center the home content using the page flex layout */
+  /* Pin the home text block to the exact center of the rotated screen */
   #app > section#home.page.active {
-    display:flex !important;
-    flex-direction:column !important;
-    align-items:center !important;
-    justify-content:center !important;
+    display:block !important;
   }
   #app > section#home .hero {
-    position:relative !important;
-    inset:auto !important;
-    left:auto !important;top:auto !important;
-    transform:none !important;
-    margin:auto !important;
-    align-self:center !important;
+    position:absolute !important;
+    left:50% !important;
+    top:50% !important;
+    right:auto !important;
+    bottom:auto !important;
+    transform:translate(-50%,-50%) !important;
+    width:min(76%,760px) !important;
+    max-width:760px !important;
+    margin:0 !important;
+    padding:0 !important;
+    align-self:auto !important;
+    text-align:center !important;
   }
   /* The floor candle sits at the left edge of the visible landscape screen */
   #app .floor-candle-holder {
