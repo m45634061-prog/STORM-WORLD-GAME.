@@ -761,8 +761,10 @@ body[dir="ltr"] .equations.right{right:auto;left:4%}
   }
   #app > section#home .hero {
     position:absolute !important;
-    left:50% !important;
-    top:50% !important;
+    /* The rotated phone maps local X to screen Y and local Y to screen X.
+       Move the block up and left on the visible landscape screen. */
+    left:40% !important;
+    top:60% !important;
     right:auto !important;
     bottom:auto !important;
     transform:translate(-50%,-50%) !important;
