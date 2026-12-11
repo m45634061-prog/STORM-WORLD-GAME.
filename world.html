@@ -29,10 +29,8 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 #startScreen p{line-height:1.8;color:#d9e9e3;font-size:15px}
 #startButton{margin-top:14px;border:0;border-radius:30px;padding:14px 34px;background:#00bf82;color:#062c25;font-weight:900;font-size:17px;cursor:pointer}
 #startScreen.hidden{display:none}
-@media (max-width:900px) and (orientation:portrait){
-  #world{width:100dvh;height:100vw;left:50%;top:50%;right:auto;bottom:auto;inset:auto;transform:translate(-50%,-50%) rotate(90deg);transform-origin:center center}
-}
-#world.force-landscape{width:100dvh;height:100vw;left:50%;top:50%;right:auto;bottom:auto;inset:auto;transform:translate(-50%,-50%) rotate(90deg);transform-origin:center center}
+/* Phone landscape is applied by JavaScript using the actual viewport dimensions. */
+#world.mobile-landscape{transform:translate(-50%,-50%) rotate(90deg);transform-origin:center center}
 
 
 
@@ -62,8 +60,38 @@ const isMobile = matchMedia('(max-width: 900px)').matches || /Android|iPhone|iPa
 const renderer = new THREE.WebGLRenderer({antialias:!isMobile, powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(devicePixelRatio, isMobile ? 1.35 : 1.8));
 function gameViewport(){
-  const portraitMobile=isMobile && innerHeight>innerWidth;
-  return portraitMobile ? {width:innerHeight,height:innerWidth} : {width:innerWidth,height:innerHeight};
+  const portraitMobile=isMobile && window.innerHeight>window.innerWidth;
+  return portraitMobile ? {width:window.innerHeight,height:window.innerWidth} : {width:window.innerWidth,height:window.innerHeight};
+}
+function applyGameLayout(){
+  const worldElement=document.getElementById('world');
+  const portraitMobile=isMobile && window.innerHeight>window.innerWidth;
+  if(portraitMobile){
+    worldElement.classList.add('mobile-landscape');
+    worldElement.style.position='fixed';
+    worldElement.style.width=window.innerHeight+'px';
+    worldElement.style.height=window.innerWidth+'px';
+    worldElement.style.left='50%';
+    worldElement.style.top='50%';
+    worldElement.style.right='auto';
+    worldElement.style.bottom='auto';
+    worldElement.style.inset='auto';
+  }else{
+    worldElement.classList.remove('mobile-landscape');
+    worldElement.style.width='100%';
+    worldElement.style.height='100dvh';
+    worldElement.style.left='0';
+    worldElement.style.top='0';
+    worldElement.style.right='0';
+    worldElement.style.bottom='0';
+    worldElement.style.inset='0';
+    worldElement.style.transform='none';
+  }
+  const viewport=gameViewport();
+  camera.aspect=viewport.width/viewport.height;
+  camera.updateProjectionMatrix();
+  renderer.setSize(viewport.width,viewport.height,false);
+  renderer.setPixelRatio(Math.min(devicePixelRatio,isMobile?1.35:1.8));
 }
 const initialViewport=gameViewport();
 renderer.setSize(initialViewport.width,initialViewport.height,false);
@@ -557,9 +585,7 @@ function animate(){
 const startScreen=document.getElementById('startScreen');
 document.getElementById('startButton').addEventListener('click',()=>{
   startScreen.classList.add('hidden');
-  if(isMobile && innerHeight>innerWidth){
-    document.getElementById('world').classList.add('force-landscape');
-  }
+  applyGameLayout();
   const fullscreenRequest=document.documentElement.requestFullscreen?.();
   if(fullscreenRequest && screen.orientation?.lock){
     fullscreenRequest.then(()=>screen.orientation.lock('landscape')).catch(()=>{});
@@ -568,18 +594,8 @@ document.getElementById('startButton').addEventListener('click',()=>{
   }
 });
 animate();
-addEventListener('resize',()=>{
-  if(isMobile){
-    const worldElement=document.getElementById('world');
-    if(innerHeight>innerWidth) worldElement.classList.add('force-landscape');
-    else worldElement.classList.remove('force-landscape');
-  }
-  const viewport=gameViewport();
-  camera.aspect=viewport.width/viewport.height;
-  camera.updateProjectionMatrix();
-  renderer.setSize(viewport.width,viewport.height,false);
-  renderer.setPixelRatio(Math.min(devicePixelRatio,isMobile?1.35:1.8));
-});
+addEventListener('resize',applyGameLayout);
+addEventListener('orientationchange',()=>setTimeout(applyGameLayout,150));
 document.getElementById('loading').classList.add('hide');
 setTimeout(()=>document.getElementById('loading')?.remove(),700);
 </script>
