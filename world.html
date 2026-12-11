@@ -136,12 +136,13 @@ const barkMaterials=[
 ];
 const leafPalette=[0x174f37,0x216342,0x2c7548,0x397f4e,0x4c8950,0x245b48,0x638d4b];
 const leafMaterials=leafPalette.map(color=>new THREE.MeshStandardMaterial({color,roughness:1,flatShading:true}));
-const leafGeo=new THREE.IcosahedronGeometry(1,1);
+// Smooth, softly irregular leaf masses: avoid the sharp faceted crystal look.
+const leafGeo=new THREE.SphereGeometry(1,14,11);
 {
   const p=leafGeo.attributes.position;
   for(let i=0;i<p.count;i++){
     const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
-    const n=1+Math.sin(x*8.1+y*3.2)*.09+Math.cos(z*7.4-x*2.1)*.07;
+    const n=1+Math.sin(x*5.1+y*2.7)*.035+Math.cos(z*4.7-x*1.8)*.028;
     p.setXYZ(i,x*n,y*n,z*n);
   }
   leafGeo.computeVertexNormals();
@@ -186,36 +187,35 @@ function makeTree(x,z,scale=1){
   const groundY=terrainHeight(x,z);
   const tree=new THREE.Group();
   const type=Math.floor(rand()*5);
-  const height=[8,11,13,9,15][type]*(.82+rand()*.36);
-  const bend=(rand()-.5)*([.15,1.8,3.2,2.5,1.1][type]);
-  const bendZ=(rand()-.5)*([.12,1.4,2.4,1.1,2.0][type]);
-  const lean=type===0?0.02:0.08+rand()*.18;
+  // Taller woodland silhouettes with noticeably longer trunks.
+  const height=[17,21,25,19,28][type]*(.88+rand()*.22);
+  const bend=(rand()-.5)*([.25,2.2,3.8,3.0,1.5][type]);
+  const bendZ=(rand()-.5)*([.2,1.8,2.8,1.5,2.4][type]);
   const trunkPath=[
     [0,0,0],
-    [bend*.12,height*.24,bendZ*.12],
+    [bend*.12,height*.25,bendZ*.12],
     [bend*.42,height*.52,bendZ*.38],
     [bend*.78,height*.78,bendZ*.72],
     [bend,height,bendZ]
   ];
-  const trunkR=[.68,.52,.38,.27,.16].map(v=>v*(.85+rand()*.3));
+  const trunkR=[.82,.65,.46,.31,.17].map(v=>v*(.88+rand()*.22));
   const woodParts=[taperedWood(trunkPath,trunkR)];
-  const branchCount=4+Math.floor(rand()*5);
-  const crownY=height*(.66+rand()*.12);
+  const branchCount=5+Math.floor(rand()*5);
+  const crownY=height*(.65+rand()*.07);
   for(let k=0;k<branchCount;k++){
     const angle=(k/branchCount)*Math.PI*2+rand()*.8;
-    const startY=height*(.42+rand()*.32);
-    const len=2.5+rand()*4.2;
+    const startY=height*(.43+rand()*.27);
+    const len=3.2+rand()*4.8;
     const startX=bend*(startY/height),startZ=bendZ*(startY/height);
     const endX=startX+Math.cos(angle)*len;
     const endZ=startZ+Math.sin(angle)*len;
-    const endY=startY+1.2+rand()*2.8;
+    const endY=startY+1.5+rand()*3.5;
     woodParts.push(taperedWood([
       [startX,startY,startZ],
-      [startX+Math.cos(angle)*len*.42,startY+1.1,startZ+Math.sin(angle)*len*.42],
+      [startX+Math.cos(angle)*len*.42,startY+1.3,startZ+Math.sin(angle)*len*.42],
       [endX,endY,endZ]
-    ],[.27,.16,.035]));
+    ],[.31,.18,.035]));
   }
-  // Combine trunk and branches into one draw call per tree.
   const allPos=[],allColor=[],allIndex=[];let offset=0;
   for(const g of woodParts){
     const p=g.attributes.position.array,c=g.attributes.color.array,idx=g.index.array;
@@ -229,44 +229,54 @@ function makeTree(x,z,scale=1){
   const wood=new THREE.Mesh(woodGeo,woodMaterial);
   wood.castShadow=true;wood.receiveShadow=true;tree.add(wood);
 
-  // Canopy silhouette varies by species: tall, spreading, leaning, or irregular.
-  const spread=[3.2,5.8,4.5,6.8,3.8][type]*(.85+rand()*.35);
-  const clusters=7+Math.floor(rand()*7);
+  // Overlapping soft foliage masses form one broad, irregular leafy crown.
+  const spread=[4.2,7.2,5.5,8.2,4.8][type]*(.9+rand()*.22);
+  const clusters=13+Math.floor(rand()*7);
   for(let j=0;j<clusters;j++){
-    const angle=j/clusters*Math.PI*2+rand()*.7;
-    const ring=(.35+rand()*.85)*spread;
-    const size=(1.65+rand()*2.0)*(type===1||type===3?1.2:1);
+    const angle=j/clusters*Math.PI*2+rand()*.65;
+    const ring=(.18+rand()*.82)*spread;
+    const crownWidth=1.9+rand()*1.45;
     const localX=bend*(.65+rand()*.35)+Math.cos(angle)*ring;
     const localZ=bendZ*(.65+rand()*.35)+Math.sin(angle)*ring;
-    const localY=crownY+(rand()-.4)*height*.28;
+    const localY=crownY+(rand()-.38)*height*.20;
     const materialIndex=Math.floor(rand()*leafMaterials.length);
     treeDummy.position.set(x+localX*scale,groundY+localY*scale,z+localZ*scale);
-    treeDummy.rotation.set((rand()-.5)*.5,rand()*Math.PI*2,(rand()-.5)*.5);
-    treeDummy.scale.set(size*scale*(.8+rand()*.6),size*scale*(.65+rand()*.65),size*scale*(.8+rand()*.6));
+    treeDummy.rotation.set((rand()-.5)*.22,rand()*Math.PI*2,(rand()-.5)*.22);
+    treeDummy.scale.set(
+      crownWidth*scale*(.9+rand()*.42),
+      crownWidth*scale*(.72+rand()*.35),
+      crownWidth*scale*(.9+rand()*.42)
+    );
     treeDummy.updateMatrix();
-    const mesh=canopyMeshes[materialIndex];
-    mesh.setMatrixAt(canopyCounts[materialIndex]++,treeDummy.matrix);
+    canopyMeshes[materialIndex].setMatrixAt(canopyCounts[materialIndex]++,treeDummy.matrix);
   }
-  // Extra crown top is offset differently on every tree, avoiding identical round silhouettes.
-  const topMat=Math.floor(rand()*leafMaterials.length);
-  treeDummy.position.set(x+(bend+(rand()-.5)*spread*.5)*scale,groundY+(height+1.5+rand()*2)*scale,z+(bendZ+(rand()-.5)*spread*.5)*scale);
-  treeDummy.rotation.set((rand()-.5)*.4,rand()*Math.PI*2,(rand()-.5)*.4);
-  treeDummy.scale.set(spread*scale*(.55+rand()*.35),spread*scale*(.5+rand()*.35),spread*scale*(.55+rand()*.35));
-  treeDummy.updateMatrix();
-  canopyMeshes[topMat].setMatrixAt(canopyCounts[topMat]++,treeDummy.matrix);
+  // Several smaller overlapping top masses break the outline naturally.
+  for(let j=0;j<3;j++){
+    const a=rand()*Math.PI*2, r=rand()*spread*.28;
+    const materialIndex=Math.floor(rand()*leafMaterials.length);
+    treeDummy.position.set(
+      x+(bend+Math.cos(a)*r)*scale,
+      groundY+(height+rand()*2.1)*scale,
+      z+(bendZ+Math.sin(a)*r)*scale
+    );
+    treeDummy.rotation.set(0,rand()*Math.PI*2,0);
+    const s=2.0+rand()*1.1;
+    treeDummy.scale.set(s*scale,s*.9*scale,s*scale);
+    treeDummy.updateMatrix();
+    canopyMeshes[materialIndex].setMatrixAt(canopyCounts[materialIndex]++,treeDummy.matrix);
+  }
 
   tree.position.set(x,groundY,z);
   tree.scale.setScalar(scale);
   tree.rotation.y=0;
-  // Canopy instances use world coordinates; keep this trunk aligned with its branches.
   scene.add(tree);
 }
-// Deliberate groves with clear gaps; keep the central landing valley open.
-for(let i=0;i<190;i++){
-  const angle=rand()*Math.PI*2, radius=48+rand()*112;
+// A lighter forest: fewer trees, wider gaps, and varied mature heights.
+for(let i=0;i<82;i++){
+  const angle=rand()*Math.PI*2, radius=62+rand()*108;
   const x=Math.cos(angle)*radius,z=Math.sin(angle)*radius;
-  if(x*x+z*z<1850) continue;
-  makeTree(x,z,0.95+rand()*.55);
+  if(x*x+z*z<2600) continue;
+  makeTree(x,z,0.92+rand()*.30);
 }
 
 // Weathered boulders: individually varied, rounded silhouettes with subtle surface irregularity.
