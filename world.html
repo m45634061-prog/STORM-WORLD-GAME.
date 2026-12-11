@@ -58,7 +58,7 @@ camera.position.set(78, 54, 92);
 // Give the mobile view a wider, more distant framing; desktop camera stays unchanged.
 
 const isMobile = matchMedia('(max-width: 900px)').matches || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-if(isMobile){ camera.position.set(118, 82, 140); camera.fov=66; camera.updateProjectionMatrix(); }
+if(isMobile){ camera.position.set(118, 82, 140); camera.fov=58; camera.updateProjectionMatrix(); }
 const renderer = new THREE.WebGLRenderer({antialias:!isMobile, powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(devicePixelRatio, isMobile ? 1.35 : 1.8));
 function gameViewport(){
