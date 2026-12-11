@@ -523,6 +523,87 @@ body[dir="ltr"] .equations.right{right:auto;left:4%}
   .page#play .world-panel button{top:12px;left:12px}
 }
 
+
+/* MOBILE RESPONSIVE LAYOUT — keep the home page inside the phone viewport */
+@media (max-width:650px){
+  html,body{width:100%;max-width:100%;overflow-x:hidden}
+  body{min-height:100svh}
+  #app{width:100%;max-width:100%;min-height:100svh;overflow:hidden}
+  header{
+    top:calc(env(safe-area-inset-top, 0px) + 10px) !important;
+    right:10px !important;left:10px !important;
+    bottom:auto !important;width:auto !important;height:auto !important;
+    transform:none !important;
+    display:flex !important;flex-direction:row !important;
+    align-items:center !important;justify-content:center !important;
+    padding:0 !important;margin:0 !important;z-index:9999;
+  }
+  body[dir="ltr"] header{left:10px !important;right:10px !important}
+  .header-actions{
+    width:100%;display:grid !important;
+    grid-template-columns:repeat(4,minmax(0,1fr));
+    gap:5px !important;align-items:stretch;
+  }
+  .small-btn{
+    display:block;min-width:0 !important;width:100%;
+    padding:8px 3px !important;font-size:clamp(8px,2.5vw,10px) !important;
+    line-height:1.25;white-space:normal;overflow-wrap:anywhere;
+    border-radius:7px;
+  }
+  .page{
+    width:100%;max-width:100%;
+    min-height:100svh !important;height:auto;
+    padding:125px 18px 35px !important;
+    margin:0 auto;overflow:hidden;
+  }
+  .page.active{justify-content:center;align-items:center}
+  .hero{
+    display:flex;flex-direction:column;align-items:center;
+    width:100%;max-width:100%;min-width:0;
+    margin:0 auto;text-align:center;
+  }
+  .hero h2{
+    max-width:100%;font-size:clamp(12px,3.8vw,16px);
+    letter-spacing:2px;margin-bottom:12px;
+  }
+  .hero h1{
+    width:100%;max-width:100%;
+    font-size:clamp(29px,8.5vw,43px);
+    letter-spacing:1px;line-height:1.15;
+    white-space:normal;overflow-wrap:anywhere;
+    margin-bottom:14px;
+  }
+  .hero p{
+    width:100%;max-width:100%;
+    font-size:13px;line-height:1.85;
+    margin:0 auto 20px;overflow-wrap:break-word;
+  }
+  .hero-buttons{
+    width:100%;max-width:360px;
+    display:flex;flex-direction:column;
+    align-items:stretch;gap:9px;
+  }
+  .hero-buttons button{
+    width:100%;min-width:0;padding:11px 14px;
+    font-size:12px;
+  }
+  .lantern{width:78px;height:220px}
+  .lantern.one{left:2%;--lantern-scale:.48}
+  .lantern.two{display:none}
+  .lantern.three{right:2%;--lantern-scale:.48}
+  .equations{font-size:10px;line-height:2.2;letter-spacing:0;opacity:.18}
+  .equations.left{left:3%;top:42%}
+  .equations.right{right:3%;top:60%}
+  .floor-candle-holder{transform:translateX(-50%) scale(.72);transform-origin:bottom center}
+}
+@media (max-width:380px){
+  .page{padding-left:13px !important;padding-right:13px !important}
+  .header-actions{gap:3px !important}
+  .small-btn{padding:7px 2px !important;font-size:8px !important}
+  .hero h1{font-size:clamp(27px,8vw,34px);letter-spacing:0}
+  .hero p{font-size:12px}
+}
+
 </style>
 </head>
 
