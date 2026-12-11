@@ -582,9 +582,89 @@ alienFruitMeshes.forEach((m,i)=>{
   scene.add(m);
 });
 scene.add(fallingLeaves);
+
+// Playable explorer character with simple procedural walking animation.
+const player=new THREE.Group();
+const playerMaterials={
+  suit:new THREE.MeshStandardMaterial({color:0x1769aa,roughness:.72}),
+  dark:new THREE.MeshStandardMaterial({color:0x172b3a,roughness:.8}),
+  skin:new THREE.MeshStandardMaterial({color:0xe2ae83,roughness:.85}),
+  gold:new THREE.MeshStandardMaterial({color:0xffc857,metalness:.25,roughness:.45}),
+  visor:new THREE.MeshStandardMaterial({color:0x182c3c,metalness:.45,roughness:.25})
+};
+function playerPart(geometry,material,parent,x,y,z,sx=1,sy=1,sz=1){
+  const mesh=new THREE.Mesh(geometry,material);
+  mesh.position.set(x,y,z);mesh.scale.set(sx,sy,sz);
+  mesh.castShadow=true;mesh.receiveShadow=true;parent.add(mesh);return mesh;
+}
+const body=playerPart(new THREE.CapsuleGeometry(1.05,2.1,5,10),playerMaterials.suit,player,0,3.25,0,.82,1,.55);
+playerPart(new THREE.SphereGeometry(1,18,14),playerMaterials.skin,player,0,5.65,0,.72,.78,.68);
+playerPart(new THREE.SphereGeometry(.76,18,14),playerMaterials.visor,player,0,5.78,-.43,.83,.53,.28);
+playerPart(new THREE.BoxGeometry(.34,.12,.08),playerMaterials.gold,player,0,5.68,-.7,1,1,1);
+playerPart(new THREE.BoxGeometry(1.5,.38,.72),playerMaterials.dark,player,0,4.25,.02,1,1,1);
+playerPart(new THREE.BoxGeometry(.22,.48,.16),playerMaterials.gold,player,0,4.25,-.39,1,1,1);
+const leftArm=new THREE.Group();leftArm.position.set(-1.02,4.15,0);player.add(leftArm);
+const rightArm=new THREE.Group();rightArm.position.set(1.02,4.15,0);player.add(rightArm);
+for(const arm of [leftArm,rightArm]){
+  playerPart(new THREE.CapsuleGeometry(.28,.95,4,8),playerMaterials.suit,arm,0,-.65,0,1,1,1);
+  playerPart(new THREE.SphereGeometry(.3,12,10),playerMaterials.skin,arm,0,-1.32,-.02,1,1,1);
+  playerPart(new THREE.BoxGeometry(.5,.16,.48),playerMaterials.gold,arm,0,-.24,0,1,1,1);
+}
+const leftLeg=new THREE.Group();leftLeg.position.set(-.48,2.15,0);player.add(leftLeg);
+const rightLeg=new THREE.Group();rightLeg.position.set(.48,2.15,0);player.add(rightLeg);
+for(const leg of [leftLeg,rightLeg]){
+  playerPart(new THREE.CapsuleGeometry(.34,.95,4,8),playerMaterials.dark,leg,0,-.83,0,1,1,1);
+  playerPart(new THREE.BoxGeometry(.66,.32,1.05),playerMaterials.gold,leg,0,-1.65,-.2,1,1,1);
+}
+player.position.set(0,terrainHeight(0,0),0);
+scene.add(player);
+const pressedKeys=new Set();
+addEventListener('keydown',event=>{
+  if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(event.key)){
+    event.preventDefault();pressedKeys.add(event.key);
+  }
+});
+addEventListener('keyup',event=>pressedKeys.delete(event.key));
+addEventListener('blur',()=>pressedKeys.clear());
+let walkPhase=0;
+let cameraReady=false;
+function updatePlayer(delta){
+  let dx=0,dz=0;
+  if(pressedKeys.has('ArrowLeft')) dx-=1;
+  if(pressedKeys.has('ArrowRight')) dx+=1;
+  if(pressedKeys.has('ArrowUp')) dz-=1;
+  if(pressedKeys.has('ArrowDown')) dz+=1;
+  const moving=dx!==0||dz!==0;
+  if(moving){
+    const length=Math.hypot(dx,dz);dx/=length;dz/=length;
+    const speed=22;
+    player.position.x=THREE.MathUtils.clamp(player.position.x+dx*speed*delta,-205,205);
+    player.position.z=THREE.MathUtils.clamp(player.position.z+dz*speed*delta,-205,205);
+    player.rotation.y=Math.atan2(-dx,-dz);
+    walkPhase+=delta*10;
+  }
+  const groundY=terrainHeight(player.position.x,player.position.z);
+  player.position.y=THREE.MathUtils.lerp(player.position.y,groundY,.35);
+  const swing=moving?Math.sin(walkPhase)*.62:0;
+  leftLeg.rotation.x=swing;rightLeg.rotation.x=-swing;
+  leftArm.rotation.x=-swing*.8;rightArm.rotation.x=swing*.8;
+  body.position.y=3.25+(moving?Math.abs(Math.sin(walkPhase*2))*.08:0);
+  const target=new THREE.Vector3(player.position.x,player.position.y+3.2,player.position.z);
+  if(!cameraReady){
+    camera.position.set(target.x,target.y+17,target.z+31);
+    controls.target.copy(target);controls.update();cameraReady=true;
+  }else{
+    const shift=target.clone().sub(controls.target);
+    camera.position.add(shift);
+    controls.target.copy(target);
+  }
+}
+
 function animate(){
   requestAnimationFrame(animate);
-  const t=clock.getElapsedTime();
+  const delta=Math.min(clock.getDelta(),0.05);
+  const t=clock.elapsedTime;
+  updatePlayer(delta);
   grassWindUniforms.forEach((wind,i)=>{wind.value=t+i*.37;});
   for(let i=0;i<leafMotion.length;i++){
     const leaf=leafMotion[i];
