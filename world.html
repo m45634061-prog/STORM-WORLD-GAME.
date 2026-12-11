@@ -257,8 +257,8 @@ function makeTree(x,z,scale=1){
 
   tree.position.set(x,groundY,z);
   tree.scale.setScalar(scale);
-  tree.rotation.y=rand()*Math.PI*2;
-  // Keep canopy world transforms varied while the trunk remains rooted to terrain.
+  tree.rotation.y=0;
+  // Canopy instances use world coordinates; keep this trunk aligned with its branches.
   scene.add(tree);
 }
 // Deliberate groves with clear gaps; keep the central landing valley open.
