@@ -51,8 +51,9 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x79b9dc);
 scene.fog = new THREE.FogExp2(0xa8d0cf, 0.00155);
 
-const initialGameWidth=(/Android|iPhone|iPad|iPod/i.test(navigator.userAgent) && innerHeight>innerWidth)?innerHeight:innerWidth;
-const initialGameHeight=(/Android|iPhone|iPad|iPod/i.test(navigator.userAgent) && innerHeight>innerWidth)?innerWidth:innerHeight;
+// Renderer uses the real, unrotated viewport dimensions. CSS rotates the whole phone view afterward.
+const initialGameWidth=window.innerWidth;
+const initialGameHeight=window.innerHeight;
 const camera = new THREE.PerspectiveCamera(58, initialGameWidth/initialGameHeight, 0.1, 650);
 camera.position.set(78, 54, 92);
 // Give the mobile view a wider, more distant framing; desktop camera stays unchanged.
@@ -62,8 +63,9 @@ if(isMobile){ camera.position.set(118, 82, 140); camera.fov=58; camera.updatePro
 const renderer = new THREE.WebGLRenderer({antialias:!isMobile, powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(devicePixelRatio, isMobile ? 1.35 : 1.8));
 function gameViewport(){
-  const portraitMobile=isMobile && window.innerHeight>window.innerWidth;
-  return portraitMobile ? {width:window.innerHeight,height:window.innerWidth} : {width:window.innerWidth,height:window.innerHeight};
+  // Keep the drawing buffer in the same portrait dimensions as its element;
+  // rotating both together produces a natural landscape image without stretching.
+  return {width:window.innerWidth,height:window.innerHeight};
 }
 function applyGameLayout(){
   const worldElement=document.getElementById('world');
@@ -71,8 +73,8 @@ function applyGameLayout(){
   if(portraitMobile){
     worldElement.classList.add('mobile-landscape');
     worldElement.style.position='fixed';
-    worldElement.style.width=window.innerHeight+'px';
-    worldElement.style.height=window.innerWidth+'px';
+    worldElement.style.width=window.innerWidth+'px';
+    worldElement.style.height=window.innerHeight+'px';
     worldElement.style.left='50%';
     worldElement.style.top='50%';
     worldElement.style.right='auto';
