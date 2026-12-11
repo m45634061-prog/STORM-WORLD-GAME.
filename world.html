@@ -128,51 +128,50 @@ for(let i=0;i<grassCount;i++){
 }
 grassMeshes.forEach((m,i)=>{m.count=counts[i];m.instanceMatrix.needsUpdate=true;scene.add(m);});
 
-// Silicon trees: each tree is one continuous, unified mesh silhouette.
-const treeMaterial=new THREE.MeshStandardMaterial({
-  vertexColors:true,roughness:.9,flatShading:true
-});
+// Natural trees: varied trunks and irregular multi-lobed crowns instead of repeated geometric silhouettes.
+function makeCanopyGeometry(seedOffset){
+  const g=new THREE.SphereGeometry(1,18,14);
+  const p=g.attributes.position;
+  for(let i=0;i<p.count;i++){
+    const x=p.getX(i), y=p.getY(i), z=p.getZ(i);
+    const wave=Math.sin(x*5.7+seedOffset)*Math.cos(z*4.9-seedOffset)*0.055;
+    const lobes=Math.sin((x+z)*8.0+seedOffset)*0.025;
+    const k=1+wave+lobes;
+    p.setXYZ(i,x*k,y*(1+wave*.7),z*k);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+const canopyPalette=[0x286b4e,0x397e58,0x548c5d,0x6f9b63,0x3c725c];
 function makeTree(x,z,scale=1){
   const y=terrainHeight(x,z);
-  // One lathed profile blends the trunk directly into a broad organic crown.
-  const profile=[
-    new THREE.Vector2(.52,0),
-    new THREE.Vector2(.46,1.2),
-    new THREE.Vector2(.34,3.2),
-    new THREE.Vector2(.23,5.4),
-    new THREE.Vector2(.28,6.7),
-    new THREE.Vector2(.72,7.25),
-    new THREE.Vector2(1.25,8.0),
-    new THREE.Vector2(1.72,9.0),
-    new THREE.Vector2(1.92,10.1),
-    new THREE.Vector2(1.72,11.2),
-    new THREE.Vector2(1.28,12.15),
-    new THREE.Vector2(.72,12.9),
-    new THREE.Vector2(.22,13.35),
-    new THREE.Vector2(0,13.5)
-  ];
-  const geometry=new THREE.LatheGeometry(profile,10);
-  const positions=geometry.attributes.position;
-  const colors=[];
-  const bark=new THREE.Color(0x665044);
-  const greens=[0x276b55,0x398568,0x5a9b70,0x79ad78].map(c=>new THREE.Color(c));
-  const crown=greens[Math.floor(rand()*greens.length)];
-  for(let i=0;i<positions.count;i++){
-    const h=positions.getY(i);
-    const blend=THREE.MathUtils.smoothstep(h,6.1,7.6);
-    const color=bark.clone().lerp(crown,blend);
-    const shade=.91+rand()*.12;
-    colors.push(color.r*shade,color.g*shade,color.b*shade);
+  const group=new THREE.Group();
+  const leanX=(rand()-.5)*.18, leanZ=(rand()-.5)*.18;
+  const trunkHeight=5.8+rand()*2.8;
+  const bark=new THREE.MeshStandardMaterial({color:[0x594335,0x70513b,0x806044][Math.floor(rand()*3)],roughness:1});
+  const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.16,.48,trunkHeight,11,4),bark);
+  trunk.position.y=trunkHeight*.5;
+  trunk.rotation.z=leanX; trunk.rotation.x=leanZ;
+  trunk.castShadow=true; trunk.receiveShadow=true; group.add(trunk);
+  const crownCount=3+Math.floor(rand()*4);
+  for(let j=0;j<crownCount;j++){
+    const crownScale=1.7+rand()*1.35;
+    const crownMat=new THREE.MeshStandardMaterial({
+      color:canopyPalette[Math.floor(rand()*canopyPalette.length)],
+      roughness:.96
+    });
+    const crown=new THREE.Mesh(makeCanopyGeometry(rand()*20),crownMat);
+    const angle=(j/crownCount)*Math.PI*2+rand()*.6;
+    const spread=j===0?0:1.0+rand()*1.3;
+    crown.position.set(Math.cos(angle)*spread,trunkHeight*.68+rand()*2.0,Math.sin(angle)*spread);
+    crown.scale.set(crownScale*(.85+rand()*.35),crownScale*(.72+rand()*.35),crownScale*(.85+rand()*.35));
+    crown.rotation.y=rand()*Math.PI*2;
+    crown.castShadow=true; crown.receiveShadow=true; group.add(crown);
   }
-  geometry.setAttribute("color",new THREE.Float32BufferAttribute(colors,3));
-  geometry.computeVertexNormals();
-  const tree=new THREE.Mesh(geometry,treeMaterial);
-  tree.position.set(x,y,z);
-  tree.scale.setScalar(scale);
-  tree.rotation.y=rand()*Math.PI*2;
-  tree.castShadow=true;
-  tree.receiveShadow=true;
-  scene.add(tree);
+  group.position.set(x,y,z);
+  group.scale.setScalar(scale);
+  group.rotation.y=rand()*Math.PI*2;
+  scene.add(group);
 }
 // Deliberate groves with clear gaps; keep the central landing valley open.
 for(let i=0;i<115;i++){
@@ -182,34 +181,70 @@ for(let i=0;i<115;i++){
   makeTree(x,z,0.8+rand()*.8);
 }
 
-// Scattered volcanic boulders.
-// Scattered volcanic boulders.
-const rockGeo=new THREE.DodecahedronGeometry(1,0);
-const rockMat=new THREE.MeshStandardMaterial({color:0x665b67,roughness:1,flatShading:true});
-const rocks=new THREE.InstancedMesh(rockGeo,rockMat,260);
+// Weathered boulders: individually varied, rounded silhouettes with subtle surface irregularity.
+const rockMaterials=[0x625c60,0x77716b,0x555e60,0x82796e,0x68666b].map(color=>new THREE.MeshStandardMaterial({color,roughness:.98,flatShading:false}));
+const rockGeometries=[];
+for(let v=0;v<9;v++){
+  const geo=new THREE.IcosahedronGeometry(1,2);
+  const p=geo.attributes.position;
+  for(let j=0;j<p.count;j++){
+    const x=p.getX(j),y=p.getY(j),z=p.getZ(j);
+    const n=1+Math.sin(x*7.1+v*2.3)*.075+Math.cos(z*8.4-v)*.055+Math.sin(y*9+v)*.035;
+    p.setXYZ(j,x*n,y*n*(.82+((v%3)*.09)),z*n);
+  }
+  geo.computeVertexNormals();
+  rockGeometries.push(geo);
+}
+const rockMeshes=rockGeometries.map((geo,i)=>new THREE.InstancedMesh(geo,rockMaterials[i%rockMaterials.length],38));
+const rockCounts=rockMeshes.map(()=>0);
 for(let i=0;i<260;i++){
   const x=(rand()-.5)*size*.9,z=(rand()-.5)*size*.9;
-  dummy.position.set(x,terrainHeight(x,z)+.35,z);
-  dummy.rotation.set(rand()*1.2,rand()*Math.PI,rand()*1.2);
-  const s=.35+rand()*2.3; dummy.scale.set(s,s*(.45+rand()*.55),s*.8);
-  dummy.updateMatrix(); rocks.setMatrixAt(i,dummy.matrix);
+  const y=terrainHeight(x,z);
+  dummy.position.set(x,y+.22,z);
+  dummy.rotation.set(rand()*.45,rand()*Math.PI*2,rand()*.45);
+  const sx=.45+rand()*2.0, sy=.35+rand()*1.15, sz=.4+rand()*1.8;
+  dummy.scale.set(sx,sy,sz);
+  dummy.updateMatrix();
+  const variant=Math.floor(rand()*rockMeshes.length);
+  rockMeshes[variant].setMatrixAt(rockCounts[variant]++,dummy.matrix);
 }
-rocks.castShadow=true; rocks.receiveShadow=true; scene.add(rocks);
+rockMeshes.forEach((mesh,i)=>{
+  mesh.count=rockCounts[i];
+  mesh.instanceMatrix.needsUpdate=true;
+  mesh.castShadow=true; mesh.receiveShadow=true;
+  scene.add(mesh);
+});
 
-// Large overlapping mountain massifs create a continuous distant skyline, not tiny cone spikes.
-const mountainMats=[0x665b70,0x786b79,0x526b72,0x8a796f].map(color=>new THREE.MeshStandardMaterial({color,roughness:1,flatShading:true}));
-for(let i=0;i<34;i++){
-  const a=(i/34)*Math.PI*2, r=220+rand()*28;
-  const h=62+rand()*78, radius=34+rand()*34;
-  const mountain=new THREE.Mesh(new THREE.ConeGeometry(radius,h,7+Math.floor(rand()*4),2),mountainMats[i%mountainMats.length]);
-  mountain.position.set(Math.cos(a)*r,h*.43-3,Math.sin(a)*r);
-  mountain.rotation.y=rand()*Math.PI; mountain.scale.set(1.25,1,.82);
-  mountain.castShadow=true; scene.add(mountain);
-  const shoulder=new THREE.Mesh(new THREE.ConeGeometry(radius*1.2,h*.68,8,2),mountainMats[(i+1)%mountainMats.length]);
-  shoulder.position.set(Math.cos(a)*r+Math.cos(a+1.0)*20,h*.29-5,Math.sin(a)*r+Math.sin(a+1.0)*20);
-  shoulder.rotation.y=rand()*Math.PI; shoulder.scale.set(1.4,1,.9); shoulder.castShadow=true; scene.add(shoulder);
+// Distant mountain range: custom eroded massifs with varied ridgelines, not repeated cones.
+const mountainPalette=[0x665b70,0x786b79,0x526b72,0x8a796f,0x596b70].map(color=>new THREE.MeshStandardMaterial({color,roughness:1,flatShading:false}));
+for(let i=0;i<38;i++){
+  const angle=(i/38)*Math.PI*2+(rand()-.5)*.09;
+  const distance=211+rand()*38;
+  const height=58+rand()*83;
+  const radius=29+rand()*43;
+  const geo=new THREE.IcosahedronGeometry(1,4);
+  const p=geo.attributes.position;
+  const phase=rand()*Math.PI*2;
+  for(let j=0;j<p.count;j++){
+    let x=p.getX(j), y=p.getY(j), z=p.getZ(j);
+    const a=Math.atan2(z,x);
+    const ridges=.78+.22*Math.pow(Math.max(0,Math.sin(a*3+phase)),1.7);
+    const erosion=1+Math.sin(a*7+phase)*.045+Math.cos(y*11+phase)*.035;
+    const shoulder=1-.16*Math.pow(Math.max(0,-y),2);
+    x*=ridges*erosion*shoulder;
+    z*=ridges*erosion*shoulder;
+    y*=1+Math.sin(a*3+phase)*.15;
+    if(y>0) y*=.84+.16*ridges;
+    p.setXYZ(j,x,y,z);
+  }
+  geo.computeVertexNormals();
+  const mountain=new THREE.Mesh(geo,mountainPalette[i%mountainPalette.length]);
+  mountain.position.set(Math.cos(angle)*distance,height*.48-5,Math.sin(angle)*distance);
+  mountain.scale.set(radius*1.45,height*.95,radius*(.9+rand()*.5));
+  mountain.rotation.y=rand()*Math.PI*2;
+  mountain.castShadow=true; mountain.receiveShadow=true;
+  scene.add(mountain);
 }
-
 // A small mineral pond in the low ground.
 // A small mineral pond in the low ground.
 const pond=new THREE.Mesh(new THREE.CircleGeometry(10,40),new THREE.MeshStandardMaterial({color:0x35a7a0,roughness:.28,metalness:.15,transparent:true,opacity:.9}));
