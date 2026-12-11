@@ -131,6 +131,10 @@ scene.add(sun);
 // Deterministic pseudo-random values keep the landscape stable on every load.
 let seed = 91731;
 function rand(){ seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }
+const rainforestCenter={x:-145,z:-135};
+function inRainforest(x,z,rx=56,rz=60){
+  return ((x-rainforestCenter.x)/rx)**2+((z-rainforestCenter.z)/rz)**2<1;
+}
 function terrainHeight(x,z){
   const rolling = Math.sin(x*0.035)*2.5 + Math.cos(z*0.041)*2.1 + Math.sin((x+z)*0.022)*3.2;
   const ridge = Math.pow(Math.max(0, Math.sin(x*0.012 + z*0.009)), 2)*7;
@@ -153,7 +157,7 @@ for(let i=0;i<pos.count;i++){
   const col = c1.clone().lerp(c2, THREE.MathUtils.clamp((y+2)/17,0,0.65));
   col.lerp(c3, n*0.13);
   // A broad, unmistakable deep-green rainforest floor, blended into the steppes.
-  const forestDistance=Math.sqrt(((x+65)/1.0)**2+((z+78)/1.0)**2);
+  const forestDistance=Math.sqrt(((x-rainforestCenter.x)/1.0)**2+((z-rainforestCenter.z)/1.0)**2);
   const forestBlend=THREE.MathUtils.smoothstep(58-forestDistance,0,18)*0.92;
   col.lerp(new THREE.Color(0x315d3b),forestBlend);
   colors.push(col.r,col.g,col.b);
@@ -453,7 +457,7 @@ while(forestPositions.length<54 && forestAttempts<1800){
   forestAttempts++;
   const angle=rand()*Math.PI*2, radius=66+rand()*100;
   const x=Math.cos(angle)*radius,z=Math.sin(angle)*radius;
-  if(x*x+z*z<3000) continue;
+  if(x*x+z*z<3000 || inRainforest(x,z)) continue;
   const minGap=29;
   if(forestPositions.some(p=>(p.x-x)**2+(p.z-z)**2<minGap*minGap)) continue;
   forestPositions.push({x,z});
@@ -462,7 +466,6 @@ for(const p of forestPositions) makeTree(p.x,p.z,0.88+rand()*.20);
 
 // Region 2: unmistakably dense rainforest, close to the initial view.
 const rainforestPositions=[];
-const rainforestCenter={x:-65,z:-78};
 let rainforestAttempts=0;
 while(rainforestPositions.length<112 && rainforestAttempts<18000){
   rainforestAttempts++;
@@ -481,7 +484,7 @@ const shrubGeometry=new THREE.SphereGeometry(1,12,9);
 const shrubMaterials=[0x174b31,0x23643c,0x397b43,0x4d8747].map(color=>
   new THREE.MeshStandardMaterial({color,roughness:1})
 );
-const shrubMeshes=shrubMaterials.map(m=>new THREE.InstancedMesh(shrubGeometry,m,260));
+const shrubMeshes=shrubMaterials.map(m=>new THREE.InstancedMesh(shrubGeometry,m,300));
 const shrubCounts=shrubMeshes.map(()=>0);
 for(let i=0;i<900;i++){
   const a=rand()*Math.PI*2, r=Math.sqrt(rand());
