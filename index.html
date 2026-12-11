@@ -458,9 +458,6 @@ button{cursor:pointer}
 }
 .equations.left{left:4%;top:33%;transform:rotate(-8deg)}
 .equations.right{right:4%;top:55%;transform:rotate(7deg)}
-  content:"";position:absolute;width:8px;height:8px;
-  border-radius:50%;background:var(--orange);
-  top:15px;left:50px;box-shadow:0 0 12px var(--orange)
 }
 
 /* HEADER */
@@ -653,7 +650,7 @@ body[dir="ltr"] .equations.right{right:auto;left:4%}
   <div class="logo">STORM WORLD</div>
   <div class="header-actions">
     <button class="small-btn" onclick="toggleLanguage()" id="languageButton">EN</button>
-    <button class="small-btn" onclick="showPage('login')" data-ar="تسجيل الدخول" data-en="LOGIN">تسجيل الدخول</button>
+    <button class="small-btn" id="loginHeaderButton" onclick="showPage('login')" data-ar="تسجيل الدخول" data-en="LOGIN">تسجيل الدخول</button>
   </div>
 </header>
 
@@ -792,94 +789,84 @@ body[dir="ltr"] .equations.right{right:auto;left:4%}
 <footer>STORM WORLD · THE NEXUS PROJECT</footer>
 </div>
 
-<script>
-let currentLanguage="ar";
-
-function showPage(id){
-  document.querySelectorAll(".page").forEach(p=>p.classList.remove("active"));
-  const page=document.getElementById(id);
-  if(page)page.classList.add("active");
+<script type="module">
+import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+const supabase = createClient("https://hvrlkukgdewbtuiuapgu.supabase.co", "sb_publishable_MHUBlATx6MuvBK_Ymx-b_g_X0UiezWZ");
+let currentLanguage = "ar", currentUser = null, currentProfile = null;
+const internalEmail = u => u.trim().toLowerCase() + "@stormworld.invalid";
+const msg = (ar,en) => currentLanguage === "ar" ? ar : en;
+function showPage(id) {
+  if (id === "gameMenu" && !currentUser) id = "login";
+  document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
+  document.getElementById(id)?.classList.add("active");
 }
-
-function toggleLanguage(){
-  currentLanguage=currentLanguage==="ar"?"en":"ar";
-  document.documentElement.lang=currentLanguage;
-  document.documentElement.dir=currentLanguage==="ar"?"rtl":"ltr";
-  document.body.dir=currentLanguage==="ar"?"rtl":"ltr";
-
-  document.querySelectorAll("[data-ar][data-en]").forEach(el=>{
-    el.textContent=el.getAttribute("data-"+currentLanguage);
-  });
-
-  document.getElementById("languageButton").textContent=
-    currentLanguage==="ar"?"EN":"AR";
-
-  document.getElementById("loginUsername").placeholder=
-    currentLanguage==="ar"?"اسم المستخدم":"Username";
-  document.getElementById("loginPassword").placeholder=
-    currentLanguage==="ar"?"كلمة المرور":"Password";
-  document.getElementById("registerUsername").placeholder=
-    currentLanguage==="ar"?"اختر اسم المستخدم":"Choose username";
-  document.getElementById("registerPassword").placeholder=
-    currentLanguage==="ar"?"اختر كلمة المرور":"Choose password";
-  document.getElementById("confirmPassword").placeholder=
-    currentLanguage==="ar"?"تأكيد كلمة المرور":"Confirm password";
+function updateHeader() {
+  const b = document.getElementById("loginHeaderButton");
+  if (b) b.style.display = currentUser ? "none" : "";
+  const w = document.getElementById("welcomeText");
+  if (w && currentUser) w.textContent = msg("مرحباً، ","Welcome, ") + (currentProfile?.display_name || currentProfile?.username || "") + msg(" — استعد لبدء رحلتك"," — get ready for your journey");
 }
-
-/* DEMO ONLY: REAL AUTHENTICATION NEEDS A SECURE BACKEND */
-function registerUser(event){
+function toggleLanguage() {
+  currentLanguage = currentLanguage === "ar" ? "en" : "ar";
+  document.documentElement.lang = currentLanguage;
+  document.documentElement.dir = currentLanguage === "ar" ? "rtl" : "ltr";
+  document.body.dir = document.documentElement.dir;
+  document.querySelectorAll("[data-ar][data-en]").forEach(el => el.textContent = el.getAttribute("data-" + currentLanguage));
+  const lb = document.getElementById("languageButton");
+  if (lb) lb.textContent = currentLanguage === "ar" ? "EN" : "AR";
+  [["loginUsername","اسم المستخدم","Username"],["loginPassword","كلمة المرور","Password"],["registerUsername","اختر اسم المستخدم","Choose username"],["registerPassword","اختر كلمة المرور","Choose password"],["confirmPassword","تأكيد كلمة المرور","Confirm password"]].forEach(([id,ar,en]) => { const el=document.getElementById(id); if(el) el.placeholder=currentLanguage==="ar"?ar:en; });
+}
+async function registerUser(event) {
   event.preventDefault();
-  const username=document.getElementById("registerUsername").value.trim();
-  const password=document.getElementById("registerPassword").value;
-  const confirm=document.getElementById("confirmPassword").value;
-  const msg=document.getElementById("registerMessage");
-
-  if(username.length<3||password.length<6){
-    msg.textContent=currentLanguage==="ar"?
-      "اسم المستخدم 3 أحرف على الأقل وكلمة المرور 6 أحرف.":
-      "Username must have 3 characters and password 6 characters.";
-    return;
-  }
-  if(password!==confirm){
-    msg.textContent=currentLanguage==="ar"?"كلمتا المرور غير متطابقتين.":"Passwords do not match.";
-    return;
-  }
-  msg.textContent=currentLanguage==="ar"?
-    "واجهة التسجيل جاهزة، لكن الحسابات الحقيقية تحتاج قاعدة بيانات آمنة.":
-    "Registration interface is ready, but real accounts need a secure database.";
+  const username=document.getElementById("registerUsername").value.trim(), password=document.getElementById("registerPassword").value, confirm=document.getElementById("confirmPassword").value, out=document.getElementById("registerMessage");
+  out.textContent="";
+  if (!/^[a-zA-Z0-9_.-]{3,24}$/.test(username)) { out.textContent=msg("اسم المستخدم يجب أن يكون 3–24 حرفاً إنجليزياً أو أرقاماً أو . _ -","Username must be 3–24 characters using English letters, numbers, ., _ or -"); return; }
+  if (password.length<6) { out.textContent=msg("كلمة المرور يجب أن تكون 6 أحرف على الأقل","Password must be at least 6 characters"); return; }
+  if (password!==confirm) { out.textContent=msg("كلمتا المرور غير متطابقتين","Passwords do not match"); return; }
+  const button=document.querySelector("#register form button[type=submit]"); button.disabled=true;
+  try {
+    const {data,error}=await supabase.auth.signUp({email:internalEmail(username),password,options:{data:{username,display_name:username}}});
+    if(error) throw error;
+    if(!data.session) { out.textContent=msg("الحساب أُنشئ، لكن يلزم تعطيل تأكيد البريد في Supabase للدخول مباشرة.","Account created. Disable email confirmation in Supabase for immediate sign-in."); return; }
+    const {error:pe}=await supabase.from("player_profiles").upsert({id:data.user.id,username:username.toLowerCase(),display_name:username},{onConflict:"id"});
+    if(pe) throw pe;
+    currentUser=data.user; currentProfile={username:username.toLowerCase(),display_name:username}; updateHeader(); showPage("gameMenu");
+    out.textContent=msg("تم إنشاء الحساب بنجاح!","Account created successfully!");
+  } catch(error) { out.textContent=msg("تعذر إنشاء الحساب: ","Could not create account: ")+error.message; }
+  finally { button.disabled=false; }
 }
-
-function loginUser(event){
+async function loginUser(event) {
   event.preventDefault();
-  document.getElementById("loginMessage").textContent=
-    currentLanguage==="ar"?
-    "واجهة الدخول جاهزة، لكن تسجيل الدخول الحقيقي لم يتم ربطه بعد.":
-    "Login interface is ready, but real authentication is not connected yet.";
+  const username=document.getElementById("loginUsername").value.trim(), password=document.getElementById("loginPassword").value, out=document.getElementById("loginMessage");
+  out.textContent="";
+  if(!/^[a-zA-Z0-9_.-]{3,24}$/.test(username)) { out.textContent=msg("تحقق من اسم المستخدم","Please check your username"); return; }
+  const button=document.querySelector("#login form button[type=submit]"); button.disabled=true;
+  try {
+    const {data,error}=await supabase.auth.signInWithPassword({email:internalEmail(username),password});
+    if(error) throw error;
+    currentUser=data.user;
+    const {data:profile,error:pe}=await supabase.from("player_profiles").select("username,display_name,avatar_url").eq("id",data.user.id).maybeSingle();
+    if(pe) throw pe;
+    currentProfile=profile||{username,display_name:username}; updateHeader(); showPage("gameMenu");
+  } catch(error) { out.textContent=msg("فشل الدخول. تحقق من اسم المستخدم وكلمة المرور. ","Login failed. Check username and password. ")+error.message; }
+  finally { button.disabled=false; }
 }
-
-function saveCharacter(){
-  const value=document.getElementById("characterType").value;
-  const names={
-    human:currentLanguage==="ar"?"إنسان":"Human",
-    robot:currentLanguage==="ar"?"روبوت":"Robot",
-    alien:currentLanguage==="ar"?"كائن فضائي":"Alien"
-  };
-  document.getElementById("characterMessage").textContent=
-    (currentLanguage==="ar"?"اختيارك: ":"Your choice: ")+names[value];
+async function logoutUser() {
+  const {error}=await supabase.auth.signOut();
+  if(error) { alert(error.message); return; }
+  currentUser=null; currentProfile=null; updateHeader(); showPage("home");
 }
-
-function logoutUser(){showPage("home")}
-
-
-    /* Safety fallback */
-    setTimeout(()=>{
-      if(falling.isConnected)finishFall();
-    },5500);
-  }
-
-  /* First fall after 12 seconds */
-  setTimeout(dropRandomLantern,12000);
-})();
+function saveCharacter() {
+  const v=document.getElementById("characterType").value, names={human:msg("إنسان","Human"),robot:msg("روبوت","Robot"),alien:msg("كائن فضائي","Alien")};
+  document.getElementById("characterMessage").textContent=msg("اختيارك: ","Your choice: ")+names[v];
+}
+window.showPage=showPage; window.toggleLanguage=toggleLanguage; window.registerUser=registerUser; window.loginUser=loginUser; window.logoutUser=logoutUser; window.saveCharacter=saveCharacter;
+supabase.auth.onAuthStateChange(async (_event,session) => {
+  currentUser=session?.user||null;
+  if(currentUser) { const {data}=await supabase.from("player_profiles").select("username,display_name,avatar_url").eq("id",currentUser.id).maybeSingle(); currentProfile=data||null; }
+  else currentProfile=null;
+  updateHeader();
+});
 </script>
 </body>
 </html>
