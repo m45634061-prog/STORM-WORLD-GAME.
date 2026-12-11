@@ -456,6 +456,25 @@ while(forestPositions.length<54 && forestAttempts<1800){
 }
 for(const p of forestPositions) makeTree(p.x,p.z,0.88+rand()*.20);
 
+// Region 2: a distinct dense rainforest grove to the right of the original steppes.
+// Keep the original steppes and every existing tree untouched.
+const rainforestPositions=[];
+const rainforestCenter={x:118,z:-100};
+let rainforestAttempts=0;
+while(rainforestPositions.length<38 && rainforestAttempts<5000){
+  rainforestAttempts++;
+  const angle=rand()*Math.PI*2;
+  const radius=Math.sqrt(rand());
+  const x=rainforestCenter.x+Math.cos(angle)*radius*55;
+  const z=rainforestCenter.z+Math.sin(angle)*radius*65;
+  // Keep the grove inside the terrain and leave a natural gap around each tree.
+  if(Math.abs(x)>size*.43 || Math.abs(z)>size*.43) continue;
+  if(forestPositions.some(p=>(p.x-x)**2+(p.z-z)**2<23*23)) continue;
+  if(rainforestPositions.some(p=>(p.x-x)**2+(p.z-z)**2<23*23)) continue;
+  rainforestPositions.push({x,z});
+}
+for(const p of rainforestPositions) makeTree(p.x,p.z,0.92+rand()*.16);
+
 // Weathered boulders: individually varied, rounded silhouettes with subtle surface irregularity.
 const rockMaterials=[0x625c60,0x77716b,0x555e60,0x82796e,0x68666b].map(color=>new THREE.MeshStandardMaterial({color,roughness:.98,flatShading:false}));
 const rockGeometries=[];
