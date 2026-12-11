@@ -227,7 +227,7 @@ function makeTerrainChunk(chunkX, chunkZ) {
   for (let i=0; i<positions.count; i++) {
     const x = positions.getX(i) + startX + TERRAIN_CHUNK_SIZE/2;
     const z = positions.getZ(i) + startZ + TERRAIN_CHUNK_SIZE/2;
-    const y = Math.sin(x*.0035)*2.5 + Math.cos(z*.0041)*2.1 + Math.sin((x+z)*.0022)*3.2;
+    const y = terrainHeight(x,z);
     positions.setY(i, y);
     const biomeNoise = Math.sin(x*.00019+z*.00013)*.5 + .5;
     const color = steppe.clone().lerp(dry, biomeNoise*.28);
@@ -829,7 +829,6 @@ function updatePlayer(delta){
     const speed=22;
     player.position.x=THREE.MathUtils.clamp(player.position.x+dx*speed*delta,-WORLD_LIMIT,WORLD_LIMIT);
     player.position.z=THREE.MathUtils.clamp(player.position.z+dz*speed*delta,-WORLD_LIMIT,WORLD_LIMIT);
-    player.position.x=THREE.MathUtils.clamp(player.position.x,-WORLD_LIMIT,WORLD_LIMIT);
     updateTerrainChunks();
     player.rotation.y=Math.atan2(-dx,-dz);
     walkPhase+=delta*10;
