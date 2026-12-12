@@ -49,16 +49,19 @@ const M={
 const rand=(a,b)=>a+Math.random()*(b-a);
 const pick=a=>a[Math.floor(Math.random()*a.length)];
 const terrainY=(x,z)=>{
- const rolling=2.2*Math.sin(x*.035)+2.0*Math.cos(z*.042)+1.25*Math.sin((x+z)*.055)+.8*Math.cos((x-z)*.09);
- const ridge=4.5*Math.exp(-((x+42)**2)/520)*Math.pow(Math.sin(z*.035),2);
- const plateau1=8.5*Math.exp(-((x+48)**2+(z+38)**2)/1050);
- const plateau2=6.5*Math.exp(-((x-46)**2+(z-38)**2)/820);
- const hill=5.5*Math.exp(-((x+5)**2+(z-72)**2)/520);
- return -1.2+rolling+ridge+plateau1+plateau2+hill;
+ const rolling=4.2*Math.sin(x*.026)+3.5*Math.cos(z*.031)+2.4*Math.sin((x+z)*.043)+1.4*Math.cos((x-z)*.067);
+ const plateau=(cx,cz,rx,rz,h)=>h*Math.pow(Math.max(0,1-((x-cx)**2/(rx*rx)+(z-cz)**2/(rz*rz))),.42);
+ const mesaA=plateau(-58,-38,34,28,17);
+ const mesaB=plateau(48,42,31,25,14);
+ const mesaC=plateau(-6,82,25,20,11);
+ const valley=-5.5*Math.exp(-((x-4)**2+(z+48)**2)/780);
+ const ridge=8*Math.exp(-((x+92)**2)/240)*(.35+.65*Math.pow(Math.sin(z*.025),2));
+ const foothills=3.2*Math.sin(x*.075+Math.sin(z*.04))*Math.cos(z*.052);
+ return -2+rolling+mesaA+mesaB+mesaC+valley+ridge+foothills;
 };
 // Continuous height-mapped ground: rolling steppe, broad plateaus and shallow valleys.
 const terrainGeo=new THREE.BufferGeometry(),terrainVertices=[],terrainIndices=[];
-const terrainSegments=150,terrainSize=300;
+const terrainSegments=220,terrainSize=420;
 for(let iz=0;iz<=terrainSegments;iz++){for(let ix=0;ix<=terrainSegments;ix++){
  const x=-terrainSize/2+terrainSize*ix/terrainSegments,z=-terrainSize/2+terrainSize*iz/terrainSegments;
  terrainVertices.push(x,terrainY(x,z)-.18,z);
@@ -112,13 +115,44 @@ for(let i=0;i<30;i++)crystal(rand(-44,-25),rand(-75,0),rand(.3,.8));
 // The Yellow Shell outpost: detailed hexagonal habitat and perimeter machinery
 const hx=70,hz=8,hy=terrainY(hx,hz);
 const foundation=new THREE.Mesh(new THREE.CylinderGeometry(27,30,3.4,12),M.metal);foundation.position.set(hx,hy+1.7,hz);foundation.castShadow=true;world.add(foundation);
-// Dark pressure-frame beneath the interlocking hexagonal ALON armor shell.
-const dome=new THREE.Mesh(new THREE.SphereGeometry(24,32,20,0,Math.PI*2,0,Math.PI/2),new THREE.MeshStandardMaterial({color:0x343a36,roughness:.48,metalness:.72}));dome.position.set(hx,hy+3.4,hz);dome.castShadow=true;world.add(dome);
-// Interlocking golden pentagonal armor plates cover the hemisphere like a protective shell.
-const pentGeo=new THREE.CircleGeometry(3.05,5);
-const pentMat=new THREE.MeshStandardMaterial({color:0xd6b84d,roughness:.34,metalness:.48,side:THREE.DoubleSide});
-const pentEdgeMat=new THREE.MeshStandardMaterial({color:0x66562c,roughness:.5,metalness:.65});
-for(let lat=.10;lat<Math.PI/2-.025;lat+=.205){const ringRadius=24*Math.sin(lat),count=Math.max(7,Math.round(2*Math.PI*ringRadius/5.45));for(let j=0;j<count;j++){const lon=(j/count)*Math.PI*2+(Math.round(lat/.205)%2)*Math.PI/count;const normal=new THREE.Vector3(Math.sin(lat)*Math.cos(lon),Math.cos(lat),Math.sin(lat)*Math.sin(lon));const plate=new THREE.Mesh(pentGeo,pentMat);plate.position.set(hx+normal.x*24.25,hy+3.4+normal.y*24.25,hz+normal.z*24.25);plate.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),normal);plate.castShadow=true;plate.receiveShadow=true;world.add(plate);const rim=new THREE.Mesh(new THREE.TorusGeometry(2.66,.075,4,5),pentEdgeMat);rim.position.copy(plate.position);rim.quaternion.copy(plate.quaternion);world.add(rim);}}
+// Dark pressure-frame beneath the curved, interlocking pentagonal ALON armor.
+const shellRadius=24;
+const dome=new THREE.Mesh(new THREE.SphereGeometry(shellRadius,64,40,0,Math.PI*2,0,Math.PI/2),
+ new THREE.MeshStandardMaterial({color:0x343a36,roughness:.48,metalness:.72}));
+dome.position.set(hx,hy+3.4,hz);dome.castShadow=true;world.add(dome);
+const panelMat=new THREE.MeshStandardMaterial({color:0xd6b84d,roughness:.38,metalness:.42,side:THREE.DoubleSide});
+const seamMat=new THREE.MeshStandardMaterial({color:0x302d22,roughness:.58,metalness:.55});
+const panelRadius=2.92, panelStep=.205;
+for(let lat=.105;lat<Math.PI/2-.035;lat+=panelStep){
+ const ringRadius=shellRadius*Math.sin(lat);
+ const count=Math.max(7,Math.round(2*Math.PI*ringRadius/5.15));
+ for(let j=0;j<count;j++){
+  const lon=(j/count)*Math.PI*2+(Math.round(lat/panelStep)%2)*Math.PI/count;
+  const n=new THREE.Vector3(Math.sin(lat)*Math.cos(lon),Math.cos(lat),Math.sin(lat)*Math.sin(lon));
+  const tangentU=new THREE.Vector3(-Math.sin(lon),0,Math.cos(lon)).normalize();
+  const tangentV=new THREE.Vector3().crossVectors(n,tangentU).normalize();
+  const center=new THREE.Vector3(hx,hy+3.4,hz).addScaledVector(n,shellRadius+.035);
+  const verts=[center.clone()];
+  const boundary=[];
+  for(let k=0;k<5;k++){
+   const a=(k/5)*Math.PI*2+Math.PI/2;
+   const dir=n.clone().addScaledVector(tangentU,Math.cos(a)*panelRadius/shellRadius)
+                   .addScaledVector(tangentV,Math.sin(a)*panelRadius/shellRadius).normalize();
+   const p=new THREE.Vector3(hx,hy+3.4,hz).addScaledVector(dir,shellRadius+.045);
+   verts.push(p);boundary.push(p);
+  }
+  const positions=[];
+  for(let k=0;k<5;k++){
+   const a=verts[0],b=verts[k+1],c=verts[(k+1)%5+1];
+   positions.push(a.x,a.y,a.z,b.x,b.y,b.z,c.x,c.y,c.z);
+  }
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geo.computeVertexNormals();
+  const panel=new THREE.Mesh(geo,panelMat);panel.castShadow=true;panel.receiveShadow=true;world.add(panel);
+  const edgeCurve=new THREE.CatmullRomCurve3([...boundary,boundary[0]]);
+  const edge=new THREE.Mesh(new THREE.TubeGeometry(edgeCurve,20,.075,5,false),seamMat);world.add(edge);
+ }
+}
 // Reinforced crown hatch at the apex.
 const crown=new THREE.Mesh(new THREE.CylinderGeometry(2.6,3.1,1.1,6),M.yellow);crown.position.set(hx,hy+27.1,hz);crown.castShadow=true;world.add(crown);
 const ring=new THREE.Mesh(new THREE.TorusGeometry(30,.95,8,64),M.yellow);ring.rotation.x=Math.PI/2;ring.position.set(hx,hy+3.6,hz);world.add(ring);
