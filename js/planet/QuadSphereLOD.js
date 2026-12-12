@@ -80,6 +80,8 @@ export class PlanetLODManager {
       this.material
     );
     mesh.frustumCulled = true;
+    mesh.castShadow = false;
+    mesh.receiveShadow = false;
     mesh.userData.patch = { face, u, v, size, depth };
     mesh.userData.children = null;
     return { mesh, face, u, v, size, depth, children: null };
