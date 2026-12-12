@@ -2,6 +2,7 @@ import * as THREE from 'three';
 
 export const planetTerrainVertexShader = `
   varying vec3 vPlanetDirection;
+  varying float vLandMask;
   varying float vHeight;
   varying vec3 vWorldPosition;
   varying float vMoisture;
@@ -116,6 +117,7 @@ export const planetTerrainVertexShader = `
     vec3 displaced=direction*(uRadius+height);
     vec4 worldPosition=modelMatrix*vec4(displaced,1.0);
     vPlanetDirection=direction;
+    vLandMask=landMask;
     vHeight=height;
     vWorldPosition=worldPosition.xyz;
     gl_Position=projectionMatrix*viewMatrix*worldPosition;
@@ -143,12 +145,11 @@ export const planetTerrainFragmentShader = `
     vec3 radial=normalize(vWorldPosition);
     float slope=1.0-abs(dot(surfaceNormal,radial));
 
-    // Sample the geographic mask per pixel: this removes the square, vertex-grid coastline.
-    vec2 geographicUV=vec2(atan(vPlanetDirection.z,vPlanetDirection.x)/6.2831853+0.5,
-                           asin(clamp(vPlanetDirection.y,-1.0,1.0))/3.14159265+0.5);
-    float coastMask=uUseGeographyMask?texture2D(uGeographyMask,geographicUV).r:1.0;
+    // Clip with the same interpolated mask used to lower the terrain vertices.
+    // This keeps the visible shoreline aligned with the actual displaced mesh.
+    float coastMask=vLandMask;
     float landCoverage=smoothstep(0.38,0.62,coastMask);
-    if(landCoverage<0.015) discard;
+    if(coastMask<0.40) discard;
 
     float beach=1.0-smoothstep(5.0,42.0,vHeight);
     float plains=smoothstep(12.0,65.0,vHeight)*(1.0-smoothstep(150.0,245.0,vHeight));
