@@ -31,16 +31,16 @@ import {OrbitControls} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples
 
 const host=document.getElementById('world');
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x9aa09a);scene.fog=null;
-const camera=new THREE.PerspectiveCamera(45,innerWidth/innerHeight,.1,900);
-camera.position.set(205,245,205);
+const camera=new THREE.PerspectiveCamera(48,innerWidth/innerHeight,.1,1800);
+camera.position.set(510,590,510);
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight);
 renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;host.appendChild(renderer.domElement);
-const controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,0,0);controls.enableDamping=true;controls.dampingFactor=.06;controls.minDistance=105;controls.maxDistance=420;controls.maxPolarAngle=1.28;controls.minPolarAngle=.38;controls.maxAzimuthAngle=1.4;controls.minAzimuthAngle=-1.4;
+const controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,0,0);controls.enableDamping=true;controls.dampingFactor=.06;controls.minDistance=220;controls.maxDistance=1050;controls.maxPolarAngle=1.28;controls.minPolarAngle=.38;controls.maxAzimuthAngle=1.4;controls.minAzimuthAngle=-1.4;
 scene.add(new THREE.HemisphereLight(0xe1e7dc,0x4c4a40,2.0));
 const sun=new THREE.DirectionalLight(0xffe2b5,3.0);sun.position.set(-75,125,65);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-100;sun.shadow.camera.right=100;sun.shadow.camera.top=100;sun.shadow.camera.bottom=-100;sun.shadow.bias=-.0003;scene.add(sun);
 const fill=new THREE.DirectionalLight(0x9bb6c3,.75);fill.position.set(80,45,-80);scene.add(fill);
-const world=new THREE.Group();scene.add(world);
+const world=new THREE.Group();world.scale.setScalar(3.2);scene.add(world);
 const mat=(c,r=.9,m=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m});
 const M={
  soil:mat(0x655b4a),soil2:mat(0x77684f),mud:mat(0x474940),darkRock:mat(0x292d2c,.92,.18),rock:mat(0x55534a,.94,.08),
@@ -93,8 +93,16 @@ for(let i=0;i<30;i++)crystal(rand(-44,-25),rand(-75,0),rand(.3,.8));
 // The Yellow Shell outpost: detailed hexagonal habitat and perimeter machinery
 const hx=70,hz=8,hy=terrainY(hx,hz);
 const foundation=new THREE.Mesh(new THREE.CylinderGeometry(27,30,3.4,12),M.metal);foundation.position.set(hx,hy+1.7,hz);foundation.castShadow=true;world.add(foundation);
-const dome=new THREE.Mesh(new THREE.SphereGeometry(24,24,16,0,Math.PI*2,0,Math.PI/2),new THREE.MeshStandardMaterial({color:0xd4b63e,roughness:.36,metalness:.3,transparent:true,opacity:.96}));dome.position.set(hx,hy+3.4,hz);dome.castShadow=true;world.add(dome);
-const ring=new THREE.Mesh(new THREE.TorusGeometry(28,.95,8,64),M.yellow);ring.rotation.x=Math.PI/2;ring.position.set(hx,hy+3.6,hz);world.add(ring);
+// Dark pressure-frame beneath the interlocking hexagonal ALON armor shell.
+const dome=new THREE.Mesh(new THREE.SphereGeometry(24,32,20,0,Math.PI*2,0,Math.PI/2),new THREE.MeshStandardMaterial({color:0x343a36,roughness:.48,metalness:.72}));dome.position.set(hx,hy+3.4,hz);dome.castShadow=true;world.add(dome);
+// Individual golden hexagonal armor plates tile the hemisphere like a protective shell.
+const hexGeo=new THREE.CircleGeometry(2.95,6);
+const hexMat=new THREE.MeshStandardMaterial({color:0xd6b84d,roughness:.34,metalness:.48,side:THREE.DoubleSide});
+const hexEdgeMat=new THREE.MeshStandardMaterial({color:0x66562c,roughness:.5,metalness:.65});
+for(let lat=.10;lat<Math.PI/2-.025;lat+=.205){const ringRadius=24*Math.sin(lat),count=Math.max(7,Math.round(2*Math.PI*ringRadius/5.45));for(let j=0;j<count;j++){const lon=(j/count)*Math.PI*2+(Math.round(lat/.205)%2)*Math.PI/count;const normal=new THREE.Vector3(Math.sin(lat)*Math.cos(lon),Math.cos(lat),Math.sin(lat)*Math.sin(lon));const plate=new THREE.Mesh(hexGeo,hexMat);plate.position.set(hx+normal.x*24.25,hy+3.4+normal.y*24.25,hz+normal.z*24.25);plate.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),normal);plate.castShadow=true;plate.receiveShadow=true;world.add(plate);const rim=new THREE.Mesh(new THREE.TorusGeometry(2.55,.075,4,6),hexEdgeMat);rim.position.copy(plate.position);rim.quaternion.copy(plate.quaternion);world.add(rim);}}
+// Reinforced crown hatch at the apex.
+const crown=new THREE.Mesh(new THREE.CylinderGeometry(2.6,3.1,1.1,6),M.yellow);crown.position.set(hx,hy+27.1,hz);crown.castShadow=true;world.add(crown);
+const ring=new THREE.Mesh(new THREE.TorusGeometry(30,.95,8,64),M.yellow);ring.rotation.x=Math.PI/2;ring.position.set(hx,hy+3.6,hz);world.add(ring);
 for(let i=0;i<12;i++){const a=i*Math.PI/6,x=hx+Math.cos(a)*28,z=hz+Math.sin(a)*28;const post=new THREE.Mesh(new THREE.CylinderGeometry(.42,.58,6.2,6),M.rust);post.position.set(x,hy+3.1,z);post.castShadow=true;world.add(post);const lamp=new THREE.Mesh(new THREE.SphereGeometry(.42,8,8),M.yellow);lamp.position.set(x,hy+6.4,z);world.add(lamp)}
 // connected research modules
 for(let i=0;i<3;i++){const a=i*2.1,x=hx+Math.cos(a)*42,z=hz+Math.sin(a)*36;const module=box(x,terrainY(x,z)+3,z,13,6,11,M.metal,a);const roof=box(x,terrainY(x,z)+6.2,z,13.8,.8,11.8,M.yellow,a);for(let k=-1;k<=1;k++){const win=box(x+k*3.2,terrainY(x,z)+3.2,z+5.55,2,2,.16,M.glass,a)}}
