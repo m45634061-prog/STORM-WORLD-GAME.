@@ -86,8 +86,8 @@ const geography=(x,z)=>{
  const faradayCut=-72*gauss(x,-950,190)*gauss(z,-760,490)-38*gauss(x,-700,300)*gauss(z,-520,180);
  const magneticDunes=12*Math.sin(x*.018+Math.sin(z*.009)*2)*Math.sin(z*.012);
  const coastShelf=0;
- const oceanFloor=-90-12*Math.cos((2*Math.PI*x)/3300)*Math.cos((2*Math.PI*z)/3300);
- const ridgeTrench=-42*gauss(z,0,115);
+ const oceanFloor=-520-80*Math.cos((2*Math.PI*x)/3300)*Math.cos((2*Math.PI*z)/3300);
+ const ridgeTrench=-120*gauss(z,0,115);
  const landRelief=broad+hills+northPlateau*north+southHighlands*south+magneticDunes*north+faradayCut*north;
  let y=oceanFloor*(1-land)+Math.max(10,landRelief+20)*land;
  // A raised, fractured volcanic chain sits along the central spreading ridge.
@@ -172,37 +172,31 @@ function resize(){
 }
 addEventListener('resize',resize);
 document.getElementById('startButton').addEventListener('click',()=>document.getElementById('startScreen').style.display='none');
-// Camera-world navigation: horizontal wrapping and lethal polar ice boundaries.
+// Planet-style seamless wrapping on all four horizontal directions.
 const HALF_WORLD=1650;
 const WORLD_WIDTH=3300;
-const POLAR_LIMIT=1510;
-function enforceWorldBoundaries(){
+function wrapAxis(value,half){
+ if(value>half)return value-WORLD_WIDTH;
+ if(value< -half)return value+WORLD_WIDTH;
+ return value;
+}
+function enforceWorldWrapping(){
  const target=controls.target;
- if(target.x>HALF_WORLD){
-  const shift=WORLD_WIDTH;
-  target.x-=shift;
-  camera.position.x-=shift;
- }else if(target.x< -HALF_WORLD){
-  const shift=WORLD_WIDTH;
-  target.x+=shift;
-  camera.position.x+=shift;
- }
- // Until a physical player is added, clamp the exploration focus at the
- // frozen polar barrier and carry the camera with it.
- if(target.z>POLAR_LIMIT){
-  const shift=target.z-POLAR_LIMIT;
-  target.z=POLAR_LIMIT;
-  camera.position.z-=shift;
- }else if(target.z< -POLAR_LIMIT){
-  const shift=target.z+POLAR_LIMIT;
-  target.z=-POLAR_LIMIT;
-  camera.position.z-=shift;
+ const wrappedX=wrapAxis(target.x,HALF_WORLD);
+ const wrappedZ=wrapAxis(target.z,HALF_WORLD);
+ const shiftX=wrappedX-target.x;
+ const shiftZ=wrappedZ-target.z;
+ if(shiftX!==0||shiftZ!==0){
+  target.x=wrappedX;
+  target.z=wrappedZ;
+  camera.position.x+=shiftX;
+  camera.position.z+=shiftZ;
  }
 }
 function animate(){
  requestAnimationFrame(animate);
  controls.update();
- enforceWorldBoundaries();
+ enforceWorldWrapping();
  renderer.render(scene,camera);
 }
 animate();
