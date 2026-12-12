@@ -171,7 +171,7 @@ const lod = new PlanetLODManager(planet, {
 const ocean = new THREE.Mesh(
   new THREE.SphereGeometry(RADIUS + 0.8, 256, 128),
   new THREE.MeshStandardMaterial({
-    color: 0x105688,
+    color: 0x0c4a7e,
     roughness: 0.3,
     metalness: 0.1
   })
@@ -183,7 +183,7 @@ planet.add(ocean);
 
 const atmosphere = new THREE.Mesh(
   new THREE.SphereGeometry(RADIUS * 1.012, 48, 32),
-  new THREE.MeshBasicMaterial({ color: 0x7897b5, side: THREE.FrontSide, transparent: true, opacity: 0.08, blending: THREE.AdditiveBlending, depthWrite: false })
+  new THREE.MeshBasicMaterial({ color: 0x7897b5, side: THREE.FrontSide, transparent: true, opacity: 0.15, blending: THREE.AdditiveBlending, depthWrite: false })
 );
 planet.add(atmosphere);
 
