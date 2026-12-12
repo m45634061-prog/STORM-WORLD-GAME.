@@ -4,6 +4,9 @@ export const planetTerrainVertexShader = `
   varying vec3 vPlanetDirection;
   varying float vHeight;
   varying vec3 vWorldPosition;
+  varying float vMoisture;
+  varying float vVolcanic;
+  varying float vLatitude;
   uniform float uRadius;
   uniform float uRelief;
   uniform float uNoiseScale;
@@ -80,11 +83,20 @@ export const planetTerrainVertexShader = `
                             asin(clamp(direction.y,-1.0,1.0))/3.14159265+0.5);
     float landMask=uUseGeographyMask?texture2D(uGeographyMask,geographicUV).r:1.0;
     float macro=terrainFbm(direction*uNoiseScale);
-    float detail=noise3(direction*uNoiseScale*32.0)*0.045
-                +noise3(direction*uNoiseScale*64.0)*0.018;
+    float detail=noise3(direction*uNoiseScale*32.0)*0.055
+                +noise3(direction*uNoiseScale*64.0)*0.022;
     float landCoverage=smoothstep(0.18,0.82,landMask);
-    float landHeight=42.0+(macro+detail)*uRelief;
+    // Keep the planned coast above sea level while giving inland terrain room to rise.
+    float continental=max(0.0,macro+0.18);
+    float ridgeNoise=1.0-abs(noise3(direction*uNoiseScale*3.2));
+    ridgeNoise=ridgeNoise*ridgeNoise;
+    float mountainBelts=smoothstep(0.12,0.58,ridgeNoise+macro*0.22);
+    float landHeight=24.0+continental*uRelief*0.68
+                    +mountainBelts*uRelief*0.42+detail*uRelief*0.22;
     float height=mix(-95.0,landHeight,landCoverage);
+    vMoisture=clamp(0.5+0.32*noise3(direction*5.2)+0.18*noise3(direction*13.0),0.0,1.0);
+    vVolcanic=clamp(0.5+0.34*noise3(direction*8.0+vec3(17.0,3.0,9.0)),0.0,1.0);
+    vLatitude=abs(direction.y);
     vec3 displaced=direction*(uRadius+height);
     vec4 worldPosition=modelMatrix*vec4(displaced,1.0);
     vPlanetDirection=direction;
@@ -98,6 +110,9 @@ export const planetTerrainFragmentShader = `
   varying vec3 vPlanetDirection;
   varying float vHeight;
   varying vec3 vWorldPosition;
+  varying float vMoisture;
+  varying float vVolcanic;
+  varying float vLatitude;
   uniform vec3 uOceanColor;
   uniform vec3 uLowlandColor;
   uniform vec3 uHighlandColor;
@@ -113,19 +128,25 @@ export const planetTerrainFragmentShader = `
     float beach=1.0-smoothstep(5.0,42.0,vHeight);
     float plains=smoothstep(12.0,65.0,vHeight)*(1.0-smoothstep(150.0,245.0,vHeight));
     float mountain=smoothstep(125.0,285.0,vHeight);
-    float snow=smoothstep(315.0,430.0,vHeight);
+    float snow=max(smoothstep(345.0,455.0,vHeight),smoothstep(0.82,0.96,vLatitude));
 
-    vec3 sand=vec3(0.48,0.37,0.23);
+    vec3 sand=vec3(0.52,0.34,0.16);
+    vec3 desert=vec3(0.70,0.48,0.22);
     vec3 olive=uLowlandColor;
     vec3 forest=vec3(0.075,0.16,0.105);
-    vec3 volcanic=uHighlandColor;
+    vec3 volcanic=vec3(0.29,0.29,0.31);
+    float dryEquatorial=(1.0-smoothstep(0.30,0.52,vMoisture))
+                       *(1.0-smoothstep(0.38,0.82,vLatitude));
+    float volcanicField=smoothstep(0.57,0.82,vVolcanic);
+    float rockySlope=smoothstep(0.18,0.48,slope);
     vec3 ice=vec3(0.70,0.73,0.72);
 
     vec3 lowColor=mix(olive,forest,smoothstep(0.15,0.78,plains));
     vec3 landColor=mix(sand,lowColor,smoothstep(0.0,1.0,plains));
-    landColor=mix(landColor,volcanic,mountain);
+    landColor=mix(landColor,desert,dryEquatorial*(1.0-smoothstep(0.55,0.88,vHeight/455.0)));
+    landColor=mix(landColor,volcanic,volcanicField*0.62+mountain*0.28);
+    landColor=mix(landColor,volcanic,rockySlope*0.58);
     landColor=mix(landColor,ice,snow);
-    landColor=mix(landColor,vec3(0.16,0.17,0.17),smoothstep(0.22,0.62,slope));
     landColor=mix(landColor,sand,beach*0.78);
     gl_FragColor=vec4(landColor,1.0);
     #include <tonemapping_fragment>
