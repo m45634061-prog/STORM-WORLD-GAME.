@@ -85,7 +85,6 @@ for(let i=0;i<65;i++){const x=rand(-112,-35),z=rand(-82,75);const h=rand(2.5,10)
 for(let i=0;i<42;i++){const x=rand(-105,-30),z=rand(-95,90);crystal(x,z,rand(.45,1.2))}
 // Acid pools with raised cracked rims
 for(let i=0;i<17;i++){const x=rand(-108,-66),z=rand(-75,72),r=rand(2,5);const rim=new THREE.Mesh(new THREE.TorusGeometry(r,.48,6,20),M.soil2);rim.rotation.x=Math.PI/2;rim.position.set(x,terrainY(x,z)+.18,z);rim.castShadow=true;world.add(rim);const pool=new THREE.Mesh(new THREE.CircleGeometry(r*.88,24),new THREE.MeshStandardMaterial({color:0x64694a,roughness:.22,metalness:.25,emissive:0x202b16,emissiveIntensity:.55}));pool.rotation.x=-Math.PI/2;pool.position.set(x,terrainY(x,z)+.22,z);world.add(pool);for(let k=0;k<3;k++)rock(x+rand(-r,r),z+rand(-r,r),rand(.35,.8))}
-}
 // Ravine with steep dark broken walls and luminous mineral seams
 const ravine=box(-35,terrainY(-35,-45)-1,-45,16,7,76,M.darkRock,.24);ravine.scale.y=1;
 for(let i=0;i<18;i++){const x=-43+rand(-3,3),z=-80+i*4;rock(x,z,rand(1,2.5))}
