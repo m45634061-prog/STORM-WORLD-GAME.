@@ -116,9 +116,9 @@ export const planetTerrainFragmentShader = `
     float snow=smoothstep(315.0,430.0,vHeight);
 
     vec3 sand=vec3(0.48,0.37,0.23);
-    vec3 olive=vec3(0.25,0.29,0.13);
+    vec3 olive=uLowlandColor;
     vec3 forest=vec3(0.075,0.16,0.105);
-    vec3 volcanic=vec3(0.20,0.205,0.20);
+    vec3 volcanic=uHighlandColor;
     vec3 ice=vec3(0.70,0.73,0.72);
 
     vec3 lowColor=mix(olive,forest,smoothstep(0.15,0.78,plains));
