@@ -46,7 +46,7 @@ const RADIUS = 5642;
 const GRAVITY = 9.81 * 1.15;
 const host = document.getElementById('view');
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x03050c);
+scene.background = new THREE.Color(0x04060c);
 const camera = new THREE.PerspectiveCamera(48, innerWidth / innerHeight, 10, 80000);
 camera.position.set(0, 9200, 15800);
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -64,10 +64,10 @@ controls.minDistance = RADIUS * 1.12;
 controls.maxDistance = RADIUS * 5.5;
 controls.target.set(0, 0, 0);
 
-scene.add(new THREE.HemisphereLight(0xe4e7f2, 0x292633, 1.5));
-scene.add(new THREE.AmbientLight(0xffffff, 0.6));
-const sun = new THREE.DirectionalLight(0xffdfb0, 2.4);
-sun.position.set(-12000, 9000, 8000);
+scene.add(new THREE.HemisphereLight(0x777184, 0x17151d, 0.82));
+scene.add(new THREE.AmbientLight(0xffffff, 0.28));
+const sun = new THREE.DirectionalLight(0xffc28a, 2.8);
+sun.position.set(-16000, 5200, 10500);
 scene.add(sun);
 
 function createGeographyMask() {
@@ -107,8 +107,15 @@ function createGeographyMask() {
     const t=THREE.MathUtils.clamp((v-a)/(b-a),0,1);
     return t*t*(3-2*t);
   };
+  // Broad domain warping bends the coastlines into coves, peninsulas and broken shelves.
   const coastNoise = (x,y) =>
     0.010*Math.sin(x*37+y*19)+0.007*Math.sin(x*71-y*43)+0.004*Math.cos(y*97+x*23);
+  const rearArchipelago = [
+    [-1.72,0.48,0.095,0.105],[-1.94,0.30,0.12,0.085],
+    [-2.18,0.10,0.105,0.12],[-2.38,-0.12,0.14,0.10],
+    [-2.58,-0.36,0.10,0.13],[-1.88,-0.48,0.085,0.09],
+    [-2.82,0.28,0.075,0.10],[-1.55,-0.12,0.07,0.08]
+  ];
 
   for (let y=0;y<height;y++) {
     const lat=(0.5-y/height)*Math.PI;
@@ -116,16 +123,27 @@ function createGeographyMask() {
       const lon=(x/width-0.5)*Math.PI*2;
       // Keep mask coordinates in the same longitude/latitude space used by the terrain shader.
       const px=lon, py=lat;
-      const jitter=coastNoise(px,py);
-      const north=pointInPolygon(px+jitter,py-jitter*0.4,northContinent);
-      const south=pointInPolygon(px-jitter,py+jitter*0.5,southContinent);
+      const warpX=0.050*Math.sin(px*2.4+Math.sin(py*3.1))*Math.cos(py*1.8);
+      const warpY=0.038*Math.cos(py*2.7-Math.sin(px*2.2))*Math.sin(px*1.5);
+      const wx=px+warpX, wy=py+warpY;
+      const jitter=coastNoise(wx,wy);
+      const north=pointInPolygon(wx+jitter,wy-jitter*0.4,northContinent);
+      const south=pointInPolygon(wx-jitter,wy+jitter*0.5,southContinent);
       // A broken volcanic chain follows the central ocean ridge.
       let islands=0;
       for (let n=0;n<ridgeIslands.length;n++) {
         const p=ridgeIslands[n];
-        const dx=(px-p[0])/(n%2===0?0.045:0.035);
-        const dy=(py-p[1])/0.060;
+        const dx=(wx-p[0])/(n%2===0?0.045:0.035);
+        const dy=(wy-p[1])/0.060;
         islands=Math.max(islands,1-smooth(0.72,1.18,Math.sqrt(dx*dx+dy*dy)));
+      }
+      // A broad volcanic island arc occupies the far hemisphere (negative Z longitudes).
+      for (let n=0;n<rearArchipelago.length;n++) {
+        const p=rearArchipelago[n];
+        const dx=(wx-p[0])/p[2];
+        const dy=(wy-p[1])/p[3];
+        const warpedDistance=Math.sqrt(dx*dx+dy*dy);
+        islands=Math.max(islands,1-smooth(0.68,1.20,warpedDistance));
       }
       const polarNorth=smooth(1.30,1.47,lat);
       const polarSouth=smooth(1.30,1.47,-lat);
@@ -152,9 +170,10 @@ const material = createHybridTerrainMaterial({
   relief: 500,
   noiseScale: 1.25,
   geographyMask: mask,
-  oceanColor: 0x303b4a,
-  lowlandColor: 0x244d21,
-  highlandColor: 0x77766f
+  oceanColor: 0x16242f,
+  lowlandColor: 0x1d4e4e,
+  highlandColor: 0x2b2d30,
+  lightDirection: new THREE.Vector3(-16000,5200,10500)
 });
 const planet = new THREE.Group();
 scene.add(planet);
@@ -167,14 +186,74 @@ const lod = new PlanetLODManager(planet, {
   material
 });
 
-// Ocean and continents are rendered together by the continuous planet terrain shader.
+// Ocean and continents share one surface; a faint burnt-orange rim sits beyond the cloud layer.
 const atmosphere = new THREE.Mesh(
-  new THREE.SphereGeometry(RADIUS * 1.012, 48, 32),
-  new THREE.MeshBasicMaterial({ color: 0x7897b5, side: THREE.FrontSide, transparent: true, opacity: 0.15, blending: THREE.AdditiveBlending, depthWrite: false })
+  new THREE.SphereGeometry(RADIUS * 1.052, 64, 48),
+  new THREE.MeshBasicMaterial({
+    color: 0xb96d43, side: THREE.BackSide, transparent: true,
+    opacity: 0.12, blending: THREE.AdditiveBlending, depthWrite: false
+  })
 );
 atmosphere.castShadow = false;
 atmosphere.receiveShadow = false;
 planet.add(atmosphere);
+
+// Procedural, animated storm-cloud shell. It sits above the maximum terrain height.
+const cloudMaterial = new THREE.ShaderMaterial({
+  uniforms: { uTime: { value: 0 } },
+  vertexShader: `
+    varying vec2 vUv;
+    void main(){
+      vUv=uv;
+      gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);
+    }
+  `,
+  fragmentShader: `
+    varying vec2 vUv;
+    uniform float uTime;
+    float hash(vec2 p){
+      return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);
+    }
+    float noise2(vec2 p){
+      vec2 i=floor(p), f=fract(p);
+      f=f*f*(3.0-2.0*f);
+      return mix(mix(hash(i),hash(i+vec2(1.0,0.0)),f.x),
+                 mix(hash(i+vec2(0.0,1.0)),hash(i+vec2(1.0,1.0)),f.x),f.y);
+    }
+    float fbm(vec2 p){
+      float v=0.0, a=0.5;
+      for(int i=0;i<5;i++){
+        v+=noise2(p)*a;
+        p=p*2.03+vec2(13.7,7.1);
+        a*=0.5;
+      }
+      return v;
+    }
+    void main(){
+      vec2 p=vec2(vUv.x*18.0,vUv.y*9.0);
+      vec2 warp=vec2(fbm(p*0.55+vec2(2.0,uTime*0.012)),
+                     fbm(p*0.55+vec2(8.0,-uTime*0.010)));
+      vec2 flow=p+warp*2.4;
+      float spiral=fbm(flow+vec2(sin(flow.y*0.7+uTime*0.025),
+                                  cos(flow.x*0.6-uTime*0.02))*1.1);
+      float bands=fbm(flow*1.45+vec2(uTime*0.018,-uTime*0.012));
+      float cloud=spiral*0.68+bands*0.32;
+      float alpha=smoothstep(0.57,0.73,cloud)*0.23;
+      gl_FragColor=vec4(vec3(0.48,0.51,0.58),alpha);
+    }
+  `,
+  transparent: true,
+  depthWrite: false,
+  side: THREE.FrontSide
+});
+const stormClouds = new THREE.Mesh(
+  new THREE.SphereGeometry(RADIUS + 225, 96, 64),
+  cloudMaterial
+);
+stormClouds.name = 'Tempestas-4 Animated Storm Clouds';
+stormClouds.castShadow = false;
+stormClouds.receiveShadow = false;
+planet.add(stormClouds);
 
 const clock = new PlanetaryClock({ secondsPerGameHour: 60, startHour: 8 });
 const weather = new PlanetWeatherSystem({ scene, sunLight: sun });
@@ -219,6 +298,9 @@ function animate() {
   const delta = Math.min(timer.getDelta(), 0.05);
   controls.update();
   planet.rotation.y += delta * (Math.PI * 2 / 1440); // One complete planetary rotation per 24 real minutes.
+  cloudMaterial.uniforms.uTime.value += delta;
+  stormClouds.rotation.y += delta * 0.00085;
+  stormClouds.rotation.x = Math.sin(timer.elapsedTime * 0.018) * 0.012;
   const state = clock.update(delta);
   weather.update(state);
   const hour = Math.floor(state.hour);
