@@ -101,17 +101,18 @@ export const planetTerrainVertexShader = `
     float macro=terrainFbm(direction*uNoiseScale);
     float detail=noise3(direction*uNoiseScale*32.0)*0.055
                 +noise3(direction*uNoiseScale*64.0)*0.022;
-    // Keep the planned coast above sea level while giving inland terrain room to rise.
+    // Build a broad, submerged continental shelf and let it rise gradually through the shoreline.
+    // All distances here are metres: the planet radius is 5642 m, so relief stays modest relative to the globe.
     float continental=max(0.0,macro+0.18);
     float ridgeNoise=1.0-abs(noise3(direction*uNoiseScale*3.2));
     ridgeNoise=ridgeNoise*ridgeNoise;
     float mountainBelts=smoothstep(0.12,0.58,ridgeNoise+macro*0.22);
-    float landHeight=24.0+continental*uRelief*0.68
-                    +mountainBelts*uRelief*0.42+detail*uRelief*0.22;
-    // Lift the continental shelf decisively above the sea so the land cannot sit visually beneath the ocean.
-    // The smooth mask transition is retained only at the shoreline; inland terrain gets a clear positive elevation.
-    float coastElevation=smoothstep(0.38,0.86,landMask);
-    float height=0.8+(220.0+landHeight*1.25)*coastElevation;
+    float landHeight=continental*0.68+mountainBelts*0.42+detail*0.22;
+    float coastalSlope=smoothstep(0.45,0.55,landMask);
+    float inlandRelief=clamp(landHeight* uRelief,0.0,180.0);
+    // Shelf: -80 m below sea level; ordinary coast/plains: about +20 m;
+    // highest procedural relief remains below +200 m above sea level.
+    float height=-80.0+coastalSlope*(100.0+inlandRelief);
     vMoisture=clamp(0.5+0.32*noise3(direction*5.2)+0.18*noise3(direction*13.0),0.0,1.0);
     vVolcanic=clamp(0.5+0.34*noise3(direction*8.0+vec3(17.0,3.0,9.0)),0.0,1.0);
     vLatitude=abs(direction.y);
@@ -151,7 +152,7 @@ export const planetTerrainFragmentShader = `
     // This keeps the visible shoreline aligned with the actual displaced mesh.
     float coastMask=vLandMask;
     float landCoverage=smoothstep(0.38,0.62,coastMask);
-    if(coastMask<0.40) discard;
+    if(coastMask<0.02) discard;
 
     float beach=1.0-smoothstep(5.0,42.0,vHeight);
     float plains=smoothstep(12.0,65.0,vHeight)*(1.0-smoothstep(150.0,245.0,vHeight));
