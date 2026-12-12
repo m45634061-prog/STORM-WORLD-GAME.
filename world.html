@@ -116,7 +116,7 @@ const grassGeo=new THREE.ConeGeometry(.095,.8,3);grassGeo.translate(0,.4,0);
 const grass=new THREE.InstancedMesh(grassGeo,grassMat,7200);grass.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
 const grassDummy=new THREE.Object3D();const grassBase=[];
 for(let i=0;i<7200;i++){const x=rand(-119,119),z=rand(-116,116);if(Math.abs(x-hx)<34&&Math.abs(z-hz)<37)continue;const y=terrainY(x,z);grassDummy.position.set(x,y+.04,z);grassDummy.rotation.set(rand(-.08,.08),rand(0,6),rand(-.18,.18));const scale=rand(.45,1.25);grassDummy.scale.set(scale,scale,scale);grassDummy.updateMatrix();grass.setMatrixAt(i,grassDummy.matrix);grassBase.push({x,y,z,scale,phase:rand(0,6)});}
-grass.instanceMatrix.needsUpdate=true;world.add(grass);
+grass.count=grassBase.length;grass.instanceMatrix.needsUpdate=true;world.add(grass);
 // A few taller tufts mark the damp ground around the alien forest.
 for(let i=0;i<95;i++){const x=rand(20,112),z=rand(-88,88);if(Math.abs(x-hx)<34&&Math.abs(z-hz)<37)continue;const tuft=new THREE.Group();for(let j=0;j<4;j++){const blade=new THREE.Mesh(new THREE.ConeGeometry(.13,rand(1,1.8),3),grassMat);blade.position.set(rand(-.3,.3),.55,rand(-.3,.3));blade.rotation.z=rand(-.25,.25);tuft.add(blade);}place(tuft,x,z,.05);}
 // terrain micro-details: pebble clusters and shallow weathering streaks
