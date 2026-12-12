@@ -114,7 +114,10 @@ export const planetTerrainVertexShader = `
     float inlandRelief=clamp(continental*28.0+mountainBelts*48.0+ridgeRelief+fineDetail*2.2,0.0,180.0);
     // A wide, submerged shelf eases into low coastal land; no fixed uplift is applied to the whole continent.
     float coastalSlope=smoothstep(0.34,0.66,landMask);
-    float height=-80.0+coastalSlope*(100.0+inlandRelief);
+    float rawHeight=-80.0+coastalSlope*(100.0+inlandRelief);
+    // Render ocean and land on one continuous surface: submerged shelf stays below sea level,
+    // while the visible mesh is clamped to the exact sea radius until land emerges.
+    float height=max(0.0,rawHeight);
     vMoisture=clamp(0.5+0.32*noise3(direction*5.2)+0.18*noise3(direction*13.0),0.0,1.0);
     vVolcanic=clamp(0.5+0.34*noise3(direction*8.0+vec3(17.0,3.0,9.0)),0.0,1.0);
     vLatitude=abs(direction.y);
@@ -154,7 +157,14 @@ export const planetTerrainFragmentShader = `
     // This keeps the visible shoreline aligned with the actual displaced mesh.
     float coastMask=vLandMask;
     float landCoverage=smoothstep(0.38,0.62,coastMask);
-    if(coastMask<0.02) discard;
+
+    // Ocean is shaded by this same sphere mesh, not by a second overlapping water sphere.
+    if(coastMask<0.38){
+      gl_FragColor=vec4(uOceanColor,1.0);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+      return;
+    }
 
     float beach=1.0-smoothstep(5.0,42.0,vHeight);
     float plains=smoothstep(12.0,65.0,vHeight)*(1.0-smoothstep(150.0,245.0,vHeight));
@@ -179,7 +189,8 @@ export const planetTerrainFragmentShader = `
     landColor=mix(landColor,volcanic,rockySlope*0.58);
     landColor=mix(landColor,ice,snow);
     landColor=mix(landColor,sand,max(beach*0.78,1.0-landCoverage));
-    gl_FragColor=vec4(landColor,1.0);
+    vec3 finalColor=mix(uOceanColor,landColor,landCoverage);
+    gl_FragColor=vec4(finalColor,1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }
