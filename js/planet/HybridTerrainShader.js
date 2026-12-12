@@ -85,7 +85,6 @@ export const planetTerrainVertexShader = `
     float macro=terrainFbm(direction*uNoiseScale);
     float detail=noise3(direction*uNoiseScale*32.0)*0.055
                 +noise3(direction*uNoiseScale*64.0)*0.022;
-    float landCoverage=smoothstep(0.18,0.82,landMask);
     // Keep the planned coast above sea level while giving inland terrain room to rise.
     float continental=max(0.0,macro+0.18);
     float ridgeNoise=1.0-abs(noise3(direction*uNoiseScale*3.2));
@@ -93,7 +92,7 @@ export const planetTerrainVertexShader = `
     float mountainBelts=smoothstep(0.12,0.58,ridgeNoise+macro*0.22);
     float landHeight=24.0+continental*uRelief*0.68
                     +mountainBelts*uRelief*0.42+detail*uRelief*0.22;
-    float height=mix(-95.0,landHeight,landCoverage);
+    float height=landHeight; // Coastline visibility is clipped per pixel in the fragment shader.
     vMoisture=clamp(0.5+0.32*noise3(direction*5.2)+0.18*noise3(direction*13.0),0.0,1.0);
     vVolcanic=clamp(0.5+0.34*noise3(direction*8.0+vec3(17.0,3.0,9.0)),0.0,1.0);
     vLatitude=abs(direction.y);
@@ -117,6 +116,8 @@ export const planetTerrainFragmentShader = `
   uniform vec3 uLowlandColor;
   uniform vec3 uHighlandColor;
   uniform float uSeaLevel;
+  uniform sampler2D uGeographyMask;
+  uniform bool uUseGeographyMask;
   void main(){
     // Derivative-based normal gives per-pixel slope instead of blocky vertex colors.
     vec3 dx=dFdx(vWorldPosition);
@@ -124,6 +125,13 @@ export const planetTerrainFragmentShader = `
     vec3 surfaceNormal=normalize(cross(dx,dy));
     vec3 radial=normalize(vWorldPosition);
     float slope=1.0-abs(dot(surfaceNormal,radial));
+
+    // Sample the geographic mask per pixel: this removes the square, vertex-grid coastline.
+    vec2 geographicUV=vec2(atan(vPlanetDirection.z,vPlanetDirection.x)/6.2831853+0.5,
+                           asin(clamp(vPlanetDirection.y,-1.0,1.0))/3.14159265+0.5);
+    float coastMask=uUseGeographyMask?texture2D(uGeographyMask,geographicUV).r:1.0;
+    float landCoverage=smoothstep(0.38,0.62,coastMask);
+    if(landCoverage<0.015) discard;
 
     float beach=1.0-smoothstep(5.0,42.0,vHeight);
     float plains=smoothstep(12.0,65.0,vHeight)*(1.0-smoothstep(150.0,245.0,vHeight));
@@ -147,7 +155,7 @@ export const planetTerrainFragmentShader = `
     landColor=mix(landColor,volcanic,volcanicField*0.62+mountain*0.28);
     landColor=mix(landColor,volcanic,rockySlope*0.58);
     landColor=mix(landColor,ice,snow);
-    landColor=mix(landColor,sand,beach*0.78);
+    landColor=mix(landColor,sand,max(beach*0.78,1.0-landCoverage));
     gl_FragColor=vec4(landColor,1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
