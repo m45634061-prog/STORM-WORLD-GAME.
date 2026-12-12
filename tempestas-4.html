@@ -25,7 +25,7 @@ button{margin-top:12px;border:0;border-radius:7px;padding:10px 14px;background:#
   <h1>TEMPESTAS-4</h1>
   <p>قارتان عظميان ومحيط رصاصي — نصف القطر 5.642 كم</p>
   <div class="stat"><span>الجغرافيا</span><b>قارتان + جزر بركانية</b></div>
-  <div class="stat"><span>شكل العالم</span><b>Cube-Sphere / LOD 32→512</b></div>
+  <div class="stat"><span>شكل العالم</span><b>Cube-Sphere / LOD 64→2048</b></div>
   <div class="stat"><span>وحدات LOD النشطة</span><b id="lod">6</b></div>
   <div class="stat"><span>الوقت المحلي</span><b id="time">08:00</b></div>
   <div class="stat"><span>الطقس</span><b id="weather">هادئ</b></div>
@@ -159,9 +159,9 @@ const planet = new THREE.Group();
 scene.add(planet);
 const lod = new PlanetLODManager(planet, {
   radius: RADIUS,
-  segments: 48,
-  maxDepth: 4,
-  splitDistance: 14500,
+  segments: 64,
+  maxDepth: 5,
+  splitDistance: 17000,
   mergeFactor: 1.3,
   material
 });
