@@ -2,131 +2,128 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>STORM WORLD — Planet Atlas</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>STORM WORLD — Detailed World</title>
 <style>
-*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#080e19;font-family:Arial,sans-serif;color:#edf5f4}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#111719;font-family:Arial,sans-serif;color:#eef5ed}
 #world{position:fixed;inset:0}canvas{display:block;width:100%;height:100%}
-#loading{position:fixed;inset:0;display:grid;place-items:center;background:#080e19;color:#9df5d1;z-index:5;font-weight:bold}
-#loading.hide{opacity:0;pointer-events:none;transition:opacity .6s}
-#startScreen{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 40%,#183b42,#080e19 72%);text-align:center;padding:24px}
-.card{max-width:440px;padding:32px;border:1px solid #49d7a455;border-radius:22px;background:#07151ddd;box-shadow:0 20px 80px #0009}
-h1{margin:0 0 12px;color:#52e2ac;letter-spacing:4px;font-size:clamp(28px,6vw,44px)}
-p{line-height:1.9;color:#c4d8d5;margin:0}
-button{margin-top:22px;border:0;border-radius:30px;padding:14px 38px;background:#35d99a;color:#06251d;font-size:17px;font-weight:900;cursor:pointer}
-#legend{position:fixed;right:18px;top:18px;max-width:260px;padding:14px 16px;border:1px solid #8ce7c444;border-radius:14px;background:#07131ddd;backdrop-filter:blur(12px);font-size:12px;line-height:1.9;pointer-events:none}
-#legend strong{color:#61e6b0;display:block;font-size:14px;margin-bottom:4px}
-#coords{position:fixed;left:18px;bottom:18px;padding:9px 12px;border-radius:10px;background:#07131ddd;border:1px solid #8ce7c433;color:#b6d8d0;font-size:11px;pointer-events:none}
-@media(max-width:650px){#legend{top:10px;right:10px;max-width:205px;font-size:10px}#coords{left:10px;bottom:10px}}
+#loading{position:fixed;inset:0;display:grid;place-items:center;background:#111719;color:#b9e2c4;z-index:5;font-weight:bold;transition:opacity .5s}
+#loading.hide{opacity:0;pointer-events:none}
+#startScreen{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 40%,#354b3d,#101718 75%);text-align:center;padding:22px}
+.card{max-width:430px;padding:30px;border:1px solid #9eaf8a66;border-radius:18px;background:#101a18ed;box-shadow:0 22px 80px #000a}
+h1{margin:0 0 12px;color:#d5c98e;letter-spacing:4px;font-size:clamp(27px,6vw,42px)}
+p{line-height:1.9;color:#d0d8cb;margin:0}
+button{margin-top:20px;border:0;border-radius:7px;padding:13px 32px;background:#d1bd78;color:#171b16;font-size:16px;font-weight:900;cursor:pointer}
+#hint{position:fixed;left:16px;bottom:15px;padding:9px 12px;border:1px solid #d8d3b044;border-radius:8px;background:#111a19dc;color:#e1e3d5;font-size:11px;pointer-events:none}
+#title{position:fixed;right:16px;top:15px;padding:10px 13px;border:1px solid #d8d3b044;border-radius:8px;background:#111a19dc;color:#e3d7a4;font-size:12px;pointer-events:none;letter-spacing:1px}
+@media(max-width:600px){#title{right:8px;top:8px;font-size:10px}#hint{left:8px;bottom:8px;font-size:10px}}
 </style>
 </head>
 <body>
-<div id="world"></div>
-<div id="loading">يتم تشكيل كوكب STORM WORLD...</div>
-<div id="legend"><strong>STORM WORLD · أطلس الكوكب</strong>
-🌋 الصدع العظيم والجزر البركانية<br>
-🏜️ سهول البازلت الممغنطة<br>
-🧪 المستنقعات الحمضية<br>
-🟣 أخاديد فاراداي<br>
-🌲 غابات الدروع المتآكلة<br>
-🟡 القوقعة الصفراء<br>
-❄️ القطبـان المتجمدان<br><span style="color:#8fa9a8">اسحب للدوران · عجلة الفأرة للتقريب</span>
-</div>
-<div id="coords">الخريطة: 100,000 × 100,000 وحدة · لا توجد شخصية لاعب في هذا الأطلس</div>
-<div id="startScreen"><div class="card"><h1>STORM WORLD</h1><p>أطلس كوكب العاصفة<br>قارتان انفصلتا عن قارة عظمى قديمة، وبينهما المحيط الرصاصي والصدع البركاني العظيم.</p><button id="startButton">استكشاف الكوكب</button></div></div>
+<div id="world"></div><div id="loading">يتم تجهيز عالم STORM WORLD بالتفاصيل...</div>
+<div id="title">STORM WORLD · THE OUTER FRONTIER</div>
+<div id="hint">اسحب للدوران · عجلة الفأرة للتقريب والإبعاد</div>
+<div id="startScreen"><div class="card"><h1>STORM WORLD</h1><p>الحدود الخارجية للقوقعة الصفراء<br>عالم غريب مليء بالتضاريس والصخور وبقايا الحضارات القديمة.</p><button id="startButton">دخول العالم</button></div></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
 <script type="module">
 import * as THREE from 'three';
 import {OrbitControls} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js';
+
 const host=document.getElementById('world');
-const scene=new THREE.Scene();scene.background=new THREE.Color(0x090f19);scene.fog=new THREE.Fog(0x090f19,850,1650);
-const camera=new THREE.PerspectiveCamera(48,innerWidth/innerHeight,.1,2600);camera.position.set(0,650,760);
-const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;host.appendChild(renderer.domElement);
-const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.dampingFactor=.055;controls.minDistance=230;controls.maxDistance=1500;controls.maxPolarAngle=Math.PI*.49;controls.target.set(0,0,0);
-scene.add(new THREE.HemisphereLight(0xb9d9e7,0x28252a,1.65));const sun=new THREE.DirectionalLight(0xffd6a0,2.4);sun.position.set(-380,650,300);scene.add(sun);
-const root=new THREE.Group();scene.add(root);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x9aa09a);scene.fog=new THREE.Fog(0x9aa09a,115,255);
+const camera=new THREE.PerspectiveCamera(39,innerWidth/innerHeight,.1,650);
+camera.position.set(92,125,112);
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight);
+renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;host.appendChild(renderer.domElement);
+const controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,2,0);controls.enableDamping=true;controls.dampingFactor=.06;controls.minDistance=65;controls.maxDistance=235;controls.maxPolarAngle=1.28;controls.minPolarAngle=.38;controls.maxAzimuthAngle=1.4;controls.minAzimuthAngle=-1.4;
+scene.add(new THREE.HemisphereLight(0xe1e7dc,0x4c4a40,2.0));
+const sun=new THREE.DirectionalLight(0xffe2b5,3.0);sun.position.set(-75,125,65);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-100;sun.shadow.camera.right=100;sun.shadow.camera.top=100;sun.shadow.camera.bottom=-100;sun.shadow.bias=-.0003;scene.add(sun);
+const fill=new THREE.DirectionalLight(0x9bb6c3,.75);fill.position.set(80,45,-80);scene.add(fill);
+const world=new THREE.Group();scene.add(world);
 const mat=(c,r=.9,m=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m});
-const ocean=new THREE.Mesh(new THREE.PlaneGeometry(1050,1050,1,1),mat(0x182b3b,.38,.42));ocean.rotation.x=-Math.PI/2;ocean.position.y=-3;root.add(ocean);
-const seabed=new THREE.Mesh(new THREE.PlaneGeometry(1050,1050,1,1),mat(0x111d28,1));seabed.rotation.x=-Math.PI/2;seabed.position.y=-15;root.add(seabed);
-const grid=new THREE.GridHelper(1000,20,0x42606a,0x263b48);grid.position.y=-2.8;grid.material.transparent=true;grid.material.opacity=.12;root.add(grid);
-const north=[[-410,-440],[-250,-470],[-120,-440],[-55,-385],[-82,-310],[-30,-255],[-85,-205],[-42,-145],[-100,-95],[-155,-112],[-215,-65],[-290,-90],[-350,-155],[-420,-225],[-455,-330]];
-const south=[[60,80],[110,40],[165,65],[220,35],[290,65],[365,130],[420,220],[390,320],[330,405],[220,455],[110,430],[45,370],[10,285],[55,220],[5,155]];
-function inside(x,z,poly){let c=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j];if(((a[1]>z)!==(b[1]>z))&&(x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0]))c=!c}return c}
-const gauss=(x,z,cx,cz,sx,sz,h)=>h*Math.exp(-(((x-cx)/sx)**2+((z-cz)/sz)**2));
-function height(x,z,region){
- let h=0;
- h+=Math.sin(x*.047+z*.021)*2.2+Math.sin(z*.083-x*.037)*1.4+Math.sin(x*.19+z*.16)*.65;
- if(region==='north'){
-  h+=gauss(x,z,-330,-350,95,85,24)+gauss(x,z,-175,-260,70,100,18)+gauss(x,z,-265,-120,75,55,15);
-  h+=gauss(x,z,-405,-220,45,125,12);
-  // rough basalt ridges and magnetic dune waves
-  h+=Math.sin(x*.105+Math.sin(z*.04)*2)*Math.cos(z*.075)*3.2;
-  h+=gauss(x,z,-310,-300,110,100,9);
-  if(x<-290&&z>-150)h-=3;
+const M={
+ soil:mat(0x655b4a),soil2:mat(0x77684f),mud:mat(0x474940),darkRock:mat(0x292d2c,.92,.18),rock:mat(0x55534a,.94,.08),
+ metal:mat(0x4a514b,.48,.65),rust:mat(0x79533b,.8,.35),wood:mat(0x493b2d),leaf:mat(0x39463a),leaf2:mat(0x59614a),pale:mat(0xa39c7d),yellow:mat(0xd3b64f,.45,.28),glass:mat(0x8daba2,.22,.35),glow: new THREE.MeshStandardMaterial({color:0x8b74c9,emissive:0x503b9d,emissiveIntensity:1.1,roughness:.35})
+};
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(260,260,1,1),mat(0x51574f));ground.rotation.x=-Math.PI/2;ground.position.y=-1;ground.receiveShadow=true;world.add(ground);
+const rand=(a,b)=>a+Math.random()*(b-a);
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const terrainY=(x,z)=>-0.6+Math.sin(x*.075)*.75+Math.cos(z*.08)*.65+Math.sin((x+z)*.13)*.35+
+  5*Math.exp(-((x+42)**2+(z+32)**2)/850)+3.4*Math.exp(-((x-48)**2+(z-37)**2)/650);
+function place(obj,x,z,yoff=0){obj.position.set(x,terrainY(x,z)+yoff,z);obj.castShadow=true;obj.receiveShadow=true;world.add(obj);return obj}
+function box(x,y,z,sx,sy,sz,material,rot=0){const o=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),material);o.position.set(x,y,z);o.rotation.y=rot;o.castShadow=true;o.receiveShadow=true;world.add(o);return o}
+function rock(x,z,s=1){const o=new THREE.Mesh(new THREE.DodecahedronGeometry(s,1),pick([M.darkRock,M.rock,M.pale]));o.position.set(x,terrainY(x,z)+s*.38,z);o.rotation.set(rand(-.4,.4),rand(0,6),rand(-.4,.4));o.scale.set(rand(.8,1.5),rand(.55,1.1),rand(.7,1.3));o.castShadow=true;o.receiveShadow=true;world.add(o);return o}
+function trunk(x,z,h,r){const o=new THREE.Mesh(new THREE.CylinderGeometry(r*.72,r,h,7),pick([M.wood,M.rust,M.darkRock]));place(o,x,z,h/2);o.rotation.z=rand(-.12,.12);return o}
+function tree(x,z,scale=1,kind=0){
+ const h=rand(4.2,7.5)*scale,r=rand(.42,.8)*scale;trunk(x,z,h,r);
+ if(kind===0){
+  for(let j=0;j<3;j++){const c=new THREE.Mesh(new THREE.IcosahedronGeometry(rand(1.8,2.8)*scale,1),pick([M.leaf,M.leaf2]));c.position.set(x+rand(-.65,.65)*scale,terrainY(x,z)+h+rand(-.3,1.2)*scale,z+rand(-.55,.55)*scale);c.scale.set(1.2,.65,1);c.castShadow=true;world.add(c)}
+  for(let j=0;j<3;j++){const b=new THREE.Mesh(new THREE.CylinderGeometry(.08,.18,rand(1.5,2.7)*scale,5),M.wood);b.position.set(x+rand(-1,1)*scale,terrainY(x,z)+h*.72,z+rand(-1,1)*scale);b.rotation.z=rand(-1.1,1.1);b.castShadow=true;world.add(b)}
  }else{
-  h+=gauss(x,z,145,170,95,90,17)+gauss(x,z,270,310,95,85,22)+gauss(x,z,95,350,65,70,14);
-  h+=gauss(x,z,365,220,45,110,18);
-  h+=Math.sin(x*.09)*Math.cos(z*.075)*2.2;
+  const plates=5;for(let j=0;j<plates;j++){const p=new THREE.Mesh(new THREE.ConeGeometry(rand(1.1,1.8)*scale,rand(2.1,3.2)*scale,5),pick([M.darkRock,M.rust,M.leaf2]));p.position.set(x+rand(-.9,.9)*scale,terrainY(x,z)+h*.55+j*.65*scale,z+rand(-.9,.9)*scale);p.rotation.z=rand(-.45,.45);p.castShadow=true;world.add(p)}
  }
- // polar uplands
- if(Math.abs(z)>410)h+=8+Math.sin(x*.08)*2;
- return h;
 }
-function colorFor(x,z,region,h){
- if(Math.abs(z)>410)return new THREE.Color(0xb9c7c9).lerp(new THREE.Color(0x71818a),Math.min(.65,Math.max(0,(h-8)/48)));
- if(region==='north'){
-  if(x<-360&&z>-150)return new THREE.Color(0x596044).lerp(new THREE.Color(0x92904c),Math.random()*.18);
-  if(x<-380||x<-280&&z<-280)return new THREE.Color(0x292d32).lerp(new THREE.Color(0x625a50),Math.min(.6,h/55));
-  return new THREE.Color(0x514a43).lerp(new THREE.Color(0x252a30),Math.min(.65,Math.max(0,h/70)));
- }
- if(x>75&&x<300&&z>130&&z<280)return new THREE.Color(0x35473b).lerp(new THREE.Color(0x65705a),Math.random()*.16);
- return new THREE.Color(0x625b4d).lerp(new THREE.Color(0x303a35),Math.min(.6,h/60));
+function bush(x,z,s=1){const g=new THREE.Group();for(let i=0;i<5;i++){const b=new THREE.Mesh(new THREE.DodecahedronGeometry(rand(.35,.75)*s,1),pick([M.leaf,M.leaf2,M.rust]));b.position.set(rand(-.7,.7)*s,rand(.15,.65)*s,rand(-.7,.7)*s);b.castShadow=true;g.add(b)}place(g,x,z,.15)}
+function crystal(x,z,s=1){for(let i=0;i<3;i++){const h=rand(1.1,3.5)*s;const c=new THREE.Mesh(new THREE.ConeGeometry(rand(.25,.55)*s,h,5),M.glow);c.position.set(x+rand(-.5,.5)*s,terrainY(x,z)+h/2,z+rand(-.5,.5)*s);c.rotation.z=rand(-.18,.18);c.castShadow=true;world.add(c)}}
+function path(points,width,material){
+ const curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(p[0],terrainY(p[0],p[1])+.12,p[1])));
+ const mesh=new THREE.Mesh(new THREE.TubeGeometry(curve,Math.max(60,points.length*18),width,8,false),material);mesh.receiveShadow=true;world.add(mesh);
 }
-function makeTerrain(poly,region){
- const xs=poly.map(p=>p[0]),zs=poly.map(p=>p[1]);const minX=Math.min(...xs),maxX=Math.max(...xs),minZ=Math.min(...zs),maxZ=Math.max(...zs),n=190;
- const verts=[],colors=[],indices=[];
- for(let j=0;j<=n;j++)for(let i=0;i<=n;i++){const x=minX+(maxX-minX)*i/n,z=minZ+(maxZ-minZ)*j/n;const ok=inside(x,z,poly);const y=ok?height(x,z,region): -4;verts.push(x/100,y,-z/100);const c=colorFor(x,z,region,y);colors.push(c.r,c.g,c.b)}
- for(let j=0;j<n;j++)for(let i=0;i<n;i++){const k=j*(n+1)+i;const x=minX+(maxX-minX)*(i+.5)/n,z=minZ+(maxZ-minZ)*(j+.5)/n;if(inside(x,z,poly)){indices.push(k,k+1,k+n+1,k+1,k+n+2,k+n+1)}}
- const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));g.setIndex(indices);g.computeVertexNormals();
- const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.96,metalness:.08,side:THREE.DoubleSide}));m.position.y=0;root.add(m);
- // Raised irregular coastal escarpment to make the shoreline visibly three-dimensional
- const edgePts=poly.map(p=>new THREE.Vector3(p[0]/100,1.5,-p[1]/100));const curve=new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(edgePts),new THREE.LineBasicMaterial({color:0x8b8171,transparent:true,opacity:.45}));root.add(curve);
+const pathMat=mat(0x9a8c70,.98), trackMat=mat(0x393b36,.97);
+path([[-112,58],[-80,43],[-55,26],[-35,10],[-12,-8],[8,-24],[31,-40],[55,-57],[82,-72]],2.4,pathMat);
+path([[-12,-8],[-6,12],[5,27],[23,39],[44,47]],1.2,pathMat);
+path([[-55,26],[-65,5],[-74,-20],[-92,-35]],1.1,trackMat);
+// Ridge-backed alien terrain mounds and eroded ridges
+for(let i=0;i<34;i++){const x=rand(-115,115),z=rand(-105,105),s=rand(3,10);if(Math.abs(x)<18&&Math.abs(z)<18)continue;const mound=new THREE.Mesh(new THREE.DodecahedronGeometry(s,2),pick([M.soil,M.soil2,M.darkRock]));mound.position.set(x,terrainY(x,z)-s*.28,z);mound.scale.set(rand(1,2.3),rand(.35,.75),rand(.7,1.6));mound.rotation.y=rand(0,6);mound.castShadow=true;mound.receiveShadow=true;world.add(mound)}
+// Dense alien plate forest on the east side, with layered understory
+for(let i=0;i<145;i++){const x=rand(28,112),z=rand(-72,76);if(Math.abs(x-67)<13&&Math.abs(z-8)<16)continue;tree(x,z,rand(.72,1.28),Math.random()<.35?1:0)}
+for(let i=0;i<115;i++){const x=rand(18,116),z=rand(-82,82);if(Math.abs(x-67)<12&&Math.abs(z-8)<14)continue;bush(x,z,rand(.65,1.35))}
+for(let i=0;i<85;i++)rock(rand(-112,116),rand(-100,100),rand(.35,1.8));
+// basalt spires and fractured stones in western wastes
+for(let i=0;i<65;i++){const x=rand(-112,-35),z=rand(-82,75);const h=rand(2.5,10),r=rand(.55,1.6);const p=new THREE.Mesh(new THREE.ConeGeometry(r,h,5),M.darkRock);p.position.set(x,terrainY(x,z)+h/2,z);p.rotation.z=rand(-.4,.4);p.rotation.x=rand(-.15,.15);p.castShadow=true;world.add(p);if(i%2===0)rock(x+rand(-3,3),z+rand(-3,3),rand(.5,1.4))}
+for(let i=0;i<42;i++){const x=rand(-105,-30),z=rand(-95,90);crystal(x,z,rand(.45,1.2))}
+// Acid pools with raised cracked rims
+for(let i=0;i<17;i++){const x=rand(-108,-66),z=rand(-75,72),r=rand(2,5);const rim=new THREE.Mesh(new THREE.TorusGeometry(r,.48,6,20),M.soil2);rim.rotation.x=Math.PI/2;rim.position.set(x,terrainY(x,z)+.18,z);rim.castShadow=true;world.add(rim);const pool=new THREE.Mesh(new THREE.CircleGeometry(r*.88,24),new THREE.MeshStandardMaterial({color:0x64694a,roughness:.22,metalness:.25,emissive:0x202b16,emissiveIntensity:.55}));pool.rotation.x=-Math.PI/2;pool.position.set(x,terrainY(x,z)+.22,z);world.add(pool);for(let k=0;k<3;k++)rock(x+rand(-r,r),z+rand(-r,r),rand(.35,.8))}
 }
-makeTerrain(north,'north');makeTerrain(south,'south');
-function scatterRock(x,z,s,color=0x34383a){const y=height(x,z,x<0?'north':'south');const mesh=new THREE.Mesh(new THREE.DodecahedronGeometry(s,0),mat(color,.88,.15));mesh.position.set(x/100,y+s*.35,-z/100);mesh.rotation.set(Math.random(),Math.random(),Math.random());mesh.scale.y=.55+Math.random()*.7;root.add(mesh)}
-// basalt monolith field: tall tilted black pillars
-for(let i=0;i<100;i++){const x=-385+Math.random()*125,z=-380+Math.random()*170;if(!inside(x,z,north))continue;const y=height(x,z,'north');const h=5+Math.random()*15;const p=new THREE.Mesh(new THREE.ConeGeometry(.9+Math.random()*1.8,h,5),mat(0x171d23,.34,.62));p.position.set(x/100,y+h/2,-z/100);p.rotation.z=(Math.random()-.5)*.65;p.rotation.x=(Math.random()-.5)*.25;root.add(p)}
-// Faraday canyon: deep branching cuts, dark rock walls and luminous fluorite seams
-function glowingLine(points,color,r){const pts=points.map(p=>new THREE.Vector3(p[0]/100,height(p[0],p[1],'north')+1,-p[1]/100));const curve=new THREE.CatmullRomCurve3(pts);const m=new THREE.Mesh(new THREE.TubeGeometry(curve,90,r,7,false),new THREE.MeshStandardMaterial({color,emissive:color,emissiveIntensity:.75,roughness:.3}));root.add(m)}
-glowingLine([[-250,-190],[-225,-165],[-205,-140],[-184,-112],[-160,-92]],0x9366df,.9);glowingLine([[-225,-165],[-190,-175],[-166,-190]],0x40c9bd,.55);
-for(let i=0;i<65;i++){const x=-247+Math.random()*85,z=-210+Math.random()*120;if(!inside(x,z,north))continue;scatterRock(x,z,2+Math.random()*5,0x25252c)}
-// Acidic pools and sulfur crusts in the northern western wetlands
-for(let i=0;i<32;i++){const x=-405+Math.random()*85,z=-155+Math.random()*105;if(!inside(x,z,north))continue;const y=height(x,z,'north')+.35;const p=new THREE.Mesh(new THREE.CircleGeometry(1.5+Math.random()*4,18),new THREE.MeshStandardMaterial({color:0x737747,emissive:0x27341a,emissiveIntensity:.45,roughness:.24,metalness:.2}));p.rotation.x=-Math.PI/2;p.position.set(x/100,y,-z/100);root.add(p);scatterRock(x+2,z+2,1.5,0x77714a)}
-// Corroded plate forest: hundreds of dark metallic trunks, broad crowns and undergrowth
-for(let i=0;i<180;i++){const x=90+Math.random()*205,z=135+Math.random()*145;if(!inside(x,z,south))continue;const y=height(x,z,'south');const h=5+Math.random()*9;const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.55,1.25,h,6),mat(0x786c60,.76,.38));trunk.position.set(x/100,y+h/2,-z/100);trunk.rotation.z=(Math.random()-.5)*.22;root.add(trunk);const crown=new THREE.Mesh(new THREE.IcosahedronGeometry(2.2+Math.random()*2.5,1),mat(0x303b37,.93,.12));crown.position.set(x/100,y+h+1.3,-z/100);crown.scale.set(1.3,.65,1.1);root.add(crown)}
-// Heavy coast cliffs, scattered obsidian boulders
-for(let i=0;i<150;i++){let x,z;if(i<75){x=-420+Math.random()*390;z=-85+Math.random()*24}else{x=10+Math.random()*390;z=55+Math.random()*35}scatterRock(x,z,1+Math.random()*3,0x242c34)}
-// Global mid-ocean spreading ridge and volcanic island chain
-const ridgePts=[[-45,-80],[-25,-45],[-12,-10],[5,25],[22,65],[42,110],[58,150]];
-glowingLine(ridgePts,0x8d4635,2.1);
-for(let i=0;i<19;i++){const t=i/18,x=-38+t*94+(Math.random()-.5)*13,z=-65+t*215+(Math.random()-.5)*18;const cone=new THREE.Mesh(new THREE.ConeGeometry(5+Math.random()*5,9+Math.random()*15,7),mat(0x51473e,.88,.15));cone.position.set(x/100,4,-z/100);root.add(cone);const crater=new THREE.Mesh(new THREE.CircleGeometry(1.5+Math.random()*2,12),new THREE.MeshBasicMaterial({color:0xff6b38}));crater.rotation.x=-Math.PI/2;crater.position.set(x/100,cone.position.y+cone.geometry.parameters.height*.46,-z/100);root.add(crater)}
-// Polar ice shelves with jagged ice pinnacles and meteorite scars
-for(const [cx,cz] of [[-220,-438],[230,430]])for(let i=0;i<48;i++){const x=cx+(Math.random()-.5)*140,z=cz+(Math.random()-.5)*38;const poly=cz<0?north:south;if(!inside(x,z,poly))continue;const y=height(x,z,cz<0?'north':'south');const ice=new THREE.Mesh(new THREE.ConeGeometry(1.2+Math.random()*3,4+Math.random()*12,5),mat(0xc0d0d2,.65,.12));ice.position.set(x/100,y+3,-z/100);root.add(ice)}
-// Yellow Shell habitat, visibly embedded on the southern safe frontier
-{const x=300,z=300,y=height(x,z,'south');const base=new THREE.Mesh(new THREE.CylinderGeometry(17,22,5,16),mat(0x45524c,.65,.3));base.position.set(x/100,y+2.5,-z/100);root.add(base);const dome=new THREE.Mesh(new THREE.SphereGeometry(16,24,16,0,Math.PI*2,0,Math.PI/2),new THREE.MeshStandardMaterial({color:0xe0b83d,metalness:.35,roughness:.25,transparent:true,opacity:.94}));dome.position.set(x/100,y+5,-z/100);root.add(dome);const ring=new THREE.Mesh(new THREE.TorusGeometry(18,1.2,8,48),mat(0xffdb68,.3,.5));ring.rotation.x=Math.PI/2;ring.position.set(x/100,y+5,-z/100);root.add(ring)}
-// Ancient matching fracture margins and geological evidence markers
-glowingLine([[-55,-385],[-30,-310],[-42,-255],[-42,-145]],0xc6a77c,.38);
-glowingLine([[45,370],[55,300],[10,235],[5,155]],0xc6a77c,.38);
-function label(text,x,z,color='#eaf5f0',scale=1){const c=document.createElement('canvas');c.width=1024;c.height=150;const ctx=c.getContext('2d');ctx.font='bold 54px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.shadowColor='#07111c';ctx.shadowBlur=16;ctx.fillStyle=color;ctx.fillText(text,512,75);const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;const s=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false}));s.position.set(x/100,42,-z/100);s.scale.set(115*scale,17*scale,1);root.add(s)}
-label('NORTHERN CONTINENT · LAND OF STORMS',-260,-420,'#e8dfd0',.8);
-label('MAGNETITE BASALT WASTES',-330,-330,'#d5c7b6',.63);label('FARADAY CANYONS',-205,-175,'#d0b2ff',.62);label('ELECTROMAGNETIC ACID FENS',-365,-85,'#e1e7a0',.55);
-label('LEADEN OCEAN · GREAT RIFT',0,0,'#b9cbd7',.85);label('VOLCANIC ISLAND ARC',10,72,'#ffad88',.62);
-label('SOUTHERN CONTINENT · CORELAND',230,420,'#e7e0ce',.8);label('CORRODED PLATE FORESTS',190,235,'#b4d7b1',.62);label('THE YELLOW SHELL',300,300,'#ffe17b',.52);label('UNKNOWN SOUTHERN FRONTIER',100,385,'#d6d0c2',.55);
-label('NORTH POLAR ICE SHELF',-220,-462,'#e1f6ff',.5);label('SOUTH POLAR ICE SHELF',230,454,'#e1f6ff',.5);
-function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)}addEventListener('resize',resize);
-document.getElementById('startButton').addEventListener('click',()=>{document.getElementById('startScreen').style.display='none';});
-const clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);controls.update();renderer.render(scene,camera)}animate();
+// Ravine with steep dark broken walls and luminous mineral seams
+const ravine=box(-35,terrainY(-35,-45)-1,-45,16,7,76,M.darkRock,.24);ravine.scale.y=1;
+for(let i=0;i<18;i++){const x=-43+rand(-3,3),z=-80+i*4;rock(x,z,rand(1,2.5))}
+const seam=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(-41,5,-78),new THREE.Vector3(-37,3,-48),new THREE.Vector3(-32,4,-18),new THREE.Vector3(-28,2,5)]),80,.34,7,false),M.glow);world.add(seam);
+for(let i=0;i<30;i++)crystal(rand(-44,-25),rand(-75,0),rand(.3,.8));
+// The Yellow Shell outpost: detailed hexagonal habitat and perimeter machinery
+const hx=70,hz=8,hy=terrainY(hx,hz);
+const foundation=new THREE.Mesh(new THREE.CylinderGeometry(14,16,2.2,12),M.metal);foundation.position.set(hx,hy+1,hz);foundation.castShadow=true;world.add(foundation);
+const dome=new THREE.Mesh(new THREE.SphereGeometry(11,16,12,0,Math.PI*2,0,Math.PI/2),new THREE.MeshStandardMaterial({color:0xd4b63e,roughness:.36,metalness:.3,transparent:true,opacity:.96}));dome.position.set(hx,hy+2.1,hz);dome.castShadow=true;world.add(dome);
+const ring=new THREE.Mesh(new THREE.TorusGeometry(13,.65,8,48),M.yellow);ring.rotation.x=Math.PI/2;ring.position.set(hx,hy+2.2,hz);world.add(ring);
+for(let i=0;i<12;i++){const a=i*Math.PI/6,x=hx+Math.cos(a)*13,z=hz+Math.sin(a)*13;const post=new THREE.Mesh(new THREE.CylinderGeometry(.28,.42,3.4,6),M.rust);post.position.set(x,hy+1.7,z);post.castShadow=true;world.add(post);const lamp=new THREE.Mesh(new THREE.SphereGeometry(.42,8,8),M.yellow);lamp.position.set(x,hy+3.6,z);world.add(lamp)}
+// connected research modules
+for(let i=0;i<3;i++){const a=i*2.1,x=hx+Math.cos(a)*20,z=hz+Math.sin(a)*17;const module=box(x,terrainY(x,z)+2,z,7,4,6,M.metal,a);const roof=box(x,terrainY(x,z)+4.2,z,7.5,.55,6.5,M.yellow,a);for(let k=-1;k<=1;k++){const win=box(x+k*1.8,terrainY(x,z)+2.2,z+3.05,1.1,1.2,.12,M.glass,a)}}
+// perimeter fence, pylons, solar collectors
+for(let i=0;i<24;i++){const a=i*Math.PI*2/24,x=hx+Math.cos(a)*25,z=hz+Math.sin(a)*25;const p=new THREE.Mesh(new THREE.CylinderGeometry(.16,.25,2.7,6),M.rust);p.position.set(x,terrainY(x,z)+1.35,z);p.castShadow=true;world.add(p)}
+for(let i=0;i<4;i++){const x=hx-22+i*14,z=hz-30;const stand=box(x,terrainY(x,z)+2,z,1,4,1,M.metal);const panel=box(x,terrainY(x,z)+4.2,z-1,8,.22,4,mat(0x273e4a,.3,.65),-.3);panel.castShadow=true}
+// ruined expedition structures and crashed lander
+function ruin(x,z,rot=0){box(x,terrainY(x,z)+1.3,z,9,2.6,7,M.rust,rot);box(x-1,terrainY(x,z)+3,z,4,.35,7,M.darkRock,rot);for(let k=0;k<3;k++){const beam=new THREE.Mesh(new THREE.CylinderGeometry(.16,.2,rand(4,7),6),M.metal);beam.position.set(x+rand(-4,4),terrainY(x,z)+rand(1,4),z+rand(-3,3));beam.rotation.z=rand(-1.1,1.1);beam.castShadow=true;world.add(beam)}}
+ruin(-78,48,.3);ruin(-92,-43,-.4);ruin(5,72,.8);
+const wreck=new THREE.Group();const fus=new THREE.Mesh(new THREE.CylinderGeometry(1.5,2.4,10,8),M.metal);fus.rotation.z=Math.PI/2;fus.castShadow=true;wreck.add(fus);const nose=new THREE.Mesh(new THREE.ConeGeometry(1.5,3,8),M.rust);nose.rotation.z=-Math.PI/2;nose.position.x=6;wreck.add(nose);const wing=box(0,.1,0,13,.28,3,M.rust,.25);wreck.add(wing);wreck.position.set(-22,terrainY(-22,65)+2,65);wreck.rotation.y=.6;wreck.rotation.z=.18;world.add(wreck);
+// scattered wreckage pieces, crates, pipes and abandoned equipment
+for(let i=0;i<24;i++){const x=rand(-95,35),z=rand(-95,95);const crate=box(x,terrainY(x,z)+.65,z,rand(.8,1.8),rand(.8,1.4),rand(.8,1.8),pick([M.rust,M.wood,M.metal]),rand(0,2));if(i%3===0){const pipe=new THREE.Mesh(new THREE.CylinderGeometry(.18,.18,rand(2,5),8),M.metal);pipe.position.set(x+2,terrainY(x,z)+.35,z);pipe.rotation.z=Math.PI/2;pipe.castShadow=true;world.add(pipe)}}
+// small alien growths, dry roots, fungal bulbs
+for(let i=0;i<65;i++){const x=rand(-20,115),z=rand(-95,95);if(Math.abs(x-hx)<18&&Math.abs(z-hz)<17)continue;const bulb=new THREE.Mesh(new THREE.SphereGeometry(rand(.25,.7),8,7),pick([M.rust,M.glow,M.leaf]));bulb.scale.y=rand(.7,1.7);bulb.position.set(x,terrainY(x,z)+.5,z);bulb.castShadow=true;world.add(bulb)}
+for(let i=0;i<45;i++){const x=rand(-110,110),z=rand(-105,105);const rootline=new THREE.Mesh(new THREE.CylinderGeometry(.035,.08,rand(1,4),5),M.wood);rootline.position.set(x,terrainY(x,z)+.25,z);rootline.rotation.z=rand(-1.3,1.3);rootline.castShadow=true;world.add(rootline)}
+// atmospheric haze pockets and floating ash specks
+const dustGeo=new THREE.BufferGeometry();const dust=[];for(let i=0;i<600;i++)dust.push(rand(-125,125),rand(2,26),rand(-125,125));dustGeo.setAttribute('position',new THREE.Float32BufferAttribute(dust,3));const dustMat=new THREE.PointsMaterial({color:0xd7c9a5,size:.24,transparent:true,opacity:.38});const dustCloud=new THREE.Points(dustGeo,dustMat);world.add(dustCloud);
+// terrain micro-details: pebble clusters and shallow weathering streaks
+for(let i=0;i<160;i++){const x=rand(-118,118),z=rand(-112,112);const peb=new THREE.Mesh(new THREE.SphereGeometry(rand(.12,.32),6,5),pick([M.pale,M.darkRock,M.rust]));peb.position.set(x,terrainY(x,z)+.12,z);peb.scale.set(1,.55,1.3);world.add(peb)}
+// scattered metal stakes and survey flags
+for(let i=0;i<15;i++){const x=rand(-105,105),z=rand(-95,95),h=rand(1.4,2.4);const pole=new THREE.Mesh(new THREE.CylinderGeometry(.06,.09,h,5),M.metal);pole.position.set(x,terrainY(x,z)+h/2,z);world.add(pole);const flag=box(x+.45,terrainY(x,z)+h*.82,z,.9,.42,.04,i%2?M.yellow:M.rust,.2)}
+// region-specific ground plates and cracked basalt slabs
+for(let i=0;i<85;i++){const x=rand(-116,116),z=rand(-112,112),s=rand(.6,2.5);const slab=new THREE.Mesh(new THREE.BoxGeometry(s,.18,s*rand(.5,1.6)),pick([M.soil2,M.darkRock,M.rust]));slab.position.set(x,terrainY(x,z)+.12,z);slab.rotation.y=rand(0,3);slab.rotation.z=rand(-.08,.08);slab.castShadow=true;world.add(slab)}
+// distant silhouettes framing the playable valley
+for(let i=0;i<32;i++){const x=rand(-125,125),z=pick([-122,122]);const h=rand(9,22);const peak=new THREE.Mesh(new THREE.ConeGeometry(rand(4,9),h,6),M.darkRock);peak.position.set(x,terrainY(x,z)+h/2,z);peak.castShadow=true;world.add(peak)}
+function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)}
+addEventListener('resize',resize);
+document.getElementById('startButton').addEventListener('click',()=>document.getElementById('startScreen').style.display='none');
+const clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);controls.update();dustCloud.rotation.y+=.00008;renderer.render(scene,camera)}animate();
 document.getElementById('loading').classList.add('hide');setTimeout(()=>document.getElementById('loading')?.remove(),700);
-</script>
-</body>
-</html>
+</script></body></html>
