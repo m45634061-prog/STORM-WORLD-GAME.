@@ -39,85 +39,93 @@ button{margin-top:22px;border:0;border-radius:30px;padding:14px 38px;background:
 import * as THREE from 'three';
 import {OrbitControls} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js';
 const host=document.getElementById('world');
-const scene=new THREE.Scene();scene.background=new THREE.Color(0x080e19);scene.fog=new THREE.Fog(0x080e19,1050,1900);
-const camera=new THREE.PerspectiveCamera(48,innerWidth/innerHeight,.1,3000);camera.position.set(0,820,900);
-const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.18;host.appendChild(renderer.domElement);
-const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.dampingFactor=.06;controls.enablePan=true;controls.minDistance=330;controls.maxDistance=1650;controls.maxPolarAngle=Math.PI*.49;controls.target.set(0,0,0);
-scene.add(new THREE.HemisphereLight(0xb7e4ff,0x171d2a,2.0));
-const sun=new THREE.DirectionalLight(0xffd7a0,2.7);sun.position.set(-420,700,250);scene.add(sun);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x090f19);scene.fog=new THREE.Fog(0x090f19,850,1650);
+const camera=new THREE.PerspectiveCamera(48,innerWidth/innerHeight,.1,2600);camera.position.set(0,650,760);
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;host.appendChild(renderer.domElement);
+const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.dampingFactor=.055;controls.minDistance=230;controls.maxDistance=1500;controls.maxPolarAngle=Math.PI*.49;controls.target.set(0,0,0);
+scene.add(new THREE.HemisphereLight(0xb9d9e7,0x28252a,1.65));const sun=new THREE.DirectionalLight(0xffd6a0,2.4);sun.position.set(-380,650,300);scene.add(sun);
 const root=new THREE.Group();scene.add(root);
-const mat=(color,roughness=.9,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness,side:THREE.DoubleSide});
-const ocean=new THREE.Mesh(new THREE.PlaneGeometry(1040,1040),mat(0x202d3d,.52,.42));ocean.rotation.x=-Math.PI/2;ocean.position.y=-8;root.add(ocean);
-const grid=new THREE.GridHelper(1000,20,0x41606a,0x263b48);grid.position.y=-6;grid.material.transparent=true;grid.material.opacity=.22;root.add(grid);
-// World coordinates are mapped at 100 game units per map unit: the complete map spans 1,000 units.
-function mapPoint(x,z){return [x/100,z/100]}
-function land(points,color,height=8){
- const s=new THREE.Shape();points.forEach((p,i)=>{const [x,z]=mapPoint(p[0],p[1]);if(i===0)s.moveTo(x,-z);else s.lineTo(x,-z)});s.closePath();
- const geo=new THREE.ExtrudeGeometry(s,{depth:height,bevelEnabled:true,bevelSegments:2,steps:1,bevelSize:2.2,bevelThickness:2.2,curveSegments:4});
- geo.rotateX(-Math.PI/2);const mesh=new THREE.Mesh(geo,mat(color,.96));mesh.position.y=-2;mesh.castShadow=true;mesh.receiveShadow=true;root.add(mesh);return mesh;
+const mat=(c,r=.9,m=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m});
+const ocean=new THREE.Mesh(new THREE.PlaneGeometry(1050,1050,1,1),mat(0x182b3b,.38,.42));ocean.rotation.x=-Math.PI/2;ocean.position.y=-3;root.add(ocean);
+const seabed=new THREE.Mesh(new THREE.PlaneGeometry(1050,1050,1,1),mat(0x111d28,1));seabed.rotation.x=-Math.PI/2;seabed.position.y=-15;root.add(seabed);
+const grid=new THREE.GridHelper(1000,20,0x42606a,0x263b48);grid.position.y=-2.8;grid.material.transparent=true;grid.material.opacity=.12;root.add(grid);
+const north=[[-410,-440],[-250,-470],[-120,-440],[-55,-385],[-82,-310],[-30,-255],[-85,-205],[-42,-145],[-100,-95],[-155,-112],[-215,-65],[-290,-90],[-350,-155],[-420,-225],[-455,-330]];
+const south=[[60,80],[110,40],[165,65],[220,35],[290,65],[365,130],[420,220],[390,320],[330,405],[220,455],[110,430],[45,370],[10,285],[55,220],[5,155]];
+function inside(x,z,poly){let c=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j];if(((a[1]>z)!==(b[1]>z))&&(x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0]))c=!c}return c}
+const gauss=(x,z,cx,cz,sx,sz,h)=>h*Math.exp(-(((x-cx)/sx)**2+((z-cz)/sz)**2));
+function height(x,z,region){
+ let h=0;
+ h+=Math.sin(x*.047+z*.021)*2.2+Math.sin(z*.083-x*.037)*1.4+Math.sin(x*.19+z*.16)*.65;
+ if(region==='north'){
+  h+=gauss(x,z,-330,-350,95,85,24)+gauss(x,z,-175,-260,70,100,18)+gauss(x,z,-265,-120,75,55,15);
+  h+=gauss(x,z,-405,-220,45,125,12);
+  // rough basalt ridges and magnetic dune waves
+  h+=Math.sin(x*.105+Math.sin(z*.04)*2)*Math.cos(z*.075)*3.2;
+  h+=gauss(x,z,-310,-300,110,100,9);
+  if(x<-290&&z>-150)h-=3;
+ }else{
+  h+=gauss(x,z,145,170,95,90,17)+gauss(x,z,270,310,95,85,22)+gauss(x,z,95,350,65,70,14);
+  h+=gauss(x,z,365,220,45,110,18);
+  h+=Math.sin(x*.09)*Math.cos(z*.075)*2.2;
+ }
+ // polar uplands
+ if(Math.abs(z)>410)h+=8+Math.sin(x*.08)*2;
+ return h;
 }
-function patch(points,color,y=8,opacity=1){
- const s=new THREE.Shape();points.forEach((p,i)=>{const [x,z]=mapPoint(p[0],p[1]);if(i===0)s.moveTo(x,-z);else s.lineTo(x,-z)});s.closePath();
- const g=new THREE.ShapeGeometry(s,3);g.rotateX(-Math.PI/2);const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color,roughness:.95,transparent:opacity<1,opacity,side:THREE.DoubleSide,depthWrite:opacity===1}));m.position.y=y;root.add(m);return m;
+function colorFor(x,z,region,h){
+ if(Math.abs(z)>410)return new THREE.Color(0xb9c7c9).lerp(new THREE.Color(0x71818a),Math.min(.65,Math.max(0,(h-8)/48)));
+ if(region==='north'){
+  if(x<-360&&z>-150)return new THREE.Color(0x596044).lerp(new THREE.Color(0x92904c),Math.random()*.18);
+  if(x<-380||x<-280&&z<-280)return new THREE.Color(0x292d32).lerp(new THREE.Color(0x625a50),Math.min(.6,h/55));
+  return new THREE.Color(0x514a43).lerp(new THREE.Color(0x252a30),Math.min(.65,Math.max(0,h/70)));
+ }
+ if(x>75&&x<300&&z>130&&z<280)return new THREE.Color(0x35473b).lerp(new THREE.Color(0x65705a),Math.random()*.16);
+ return new THREE.Color(0x625b4d).lerp(new THREE.Color(0x303a35),Math.min(.6,h/60));
 }
-function line(points,color=0x8debd0,r=.8,y=10){const v=points.map(p=>{const [x,z]=mapPoint(p[0],p[1]);return new THREE.Vector3(x,y,-z)});const c=new THREE.CatmullRomCurve3(v);const mesh=new THREE.Mesh(new THREE.TubeGeometry(c,Math.max(24,points.length*8),r,6,false),new THREE.MeshStandardMaterial({color,emissive:color,emissiveIntensity:.22,roughness:.5}));root.add(mesh);return mesh}
-function label(text,x,z,color='#e9f7f2',scale=1){
- const c=document.createElement('canvas');c.width=1024;c.height=180;const ctx=c.getContext('2d');ctx.clearRect(0,0,1024,180);ctx.font='bold 54px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.shadowColor='#07111c';ctx.shadowBlur=16;ctx.fillStyle=color;ctx.fillText(text,512,90);
- const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false}));sprite.position.set(x/100,23,-z/100);sprite.scale.set(125*scale,22*scale,1);root.add(sprite);return sprite;
+function makeTerrain(poly,region){
+ const xs=poly.map(p=>p[0]),zs=poly.map(p=>p[1]);const minX=Math.min(...xs),maxX=Math.max(...xs),minZ=Math.min(...zs),maxZ=Math.max(...zs),n=190;
+ const verts=[],colors=[],indices=[];
+ for(let j=0;j<=n;j++)for(let i=0;i<=n;i++){const x=minX+(maxX-minX)*i/n,z=minZ+(maxZ-minZ)*j/n;const ok=inside(x,z,poly);const y=ok?height(x,z,region): -4;verts.push(x/100,y,-z/100);const c=colorFor(x,z,region,y);colors.push(c.r,c.g,c.b)}
+ for(let j=0;j<n;j++)for(let i=0;i<n;i++){const k=j*(n+1)+i;const x=minX+(maxX-minX)*(i+.5)/n,z=minZ+(maxZ-minZ)*(j+.5)/n;if(inside(x,z,poly)){indices.push(k,k+1,k+n+1,k+1,k+n+2,k+n+1)}}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));g.setIndex(indices);g.computeVertexNormals();
+ const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.96,metalness:.08,side:THREE.DoubleSide}));m.position.y=0;root.add(m);
+ // Raised irregular coastal escarpment to make the shoreline visibly three-dimensional
+ const edgePts=poly.map(p=>new THREE.Vector3(p[0]/100,1.5,-p[1]/100));const curve=new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(edgePts),new THREE.LineBasicMaterial({color:0x8b8171,transparent:true,opacity:.45}));root.add(curve);
 }
-function marker(x,z,color=0xe7c47b,r=4){const [a,b]=mapPoint(x,z);const m=new THREE.Mesh(new THREE.CylinderGeometry(r*.65,r,r*1.8,7),mat(color,.65,.25));m.position.set(a,12,-b);root.add(m);const glow=new THREE.Mesh(new THREE.SphereGeometry(r*.45,10,8),new THREE.MeshBasicMaterial({color}));glow.position.set(a,18,-b);root.add(glow)}
-// Two separated continental plates: their facing margins echo the same ancient supercontinent fracture.
-land([[-410,-440],[-250,-470],[-120,-440],[-55,-385],[-82,-310],[-30,-255],[-85,-205],[-42,-145],[-100,-95],[-155,-112],[-215,-65],[-290,-90],[-350,-155],[-420,-225],[-455,-330]],0x5a5149,13);
-land([[60,80],[110,40],[165,65],[220,35],[290,65],[365,130],[420,220],[390,320],[330,405],[220,455],[110,430],[45,370],[10,285],[55,220],[5,155]],0x625b4c,14);
-// Biome patches on the northern continent.
-patch([[-405,-320],[-330,-385],[-230,-390],[-150,-350],[-175,-275],[-250,-250],[-335,-260]],0x282d31,15);
-patch([[-355,-210],[-290,-265],[-205,-250],[-145,-205],[-190,-150],[-280,-145],[-360,-170]],0x4b4543,15);
-patch([[-220,-115],[-155,-150],[-90,-125],[-70,-70],[-145,-48],[-220,-70]],0x424b50,15);
-patch([[-385,-70],[-300,-105],[-240,-65],[-245,-5],[-330,5],[-395,-25]],0x55534a,15);
-// Southern continent biomes.
-patch([[75,130],[130,95],[210,105],[275,145],[300,220],[250,275],[165,260],[95,220]],0x293e34,16);
-patch([[185,260],[250,240],[320,270],[330,335],[265,370],[195,345]],0x514d40,16);
-patch([[70,300],[125,270],[180,300],[170,370],[105,390],[55,350]],0x57554c,16);
-// Polar ice caps.
-patch([[-300,-452],[-230,-480],[-130,-470],[-80,-430],[-145,-405],[-245,-410]],0xb9c5c7,18);
-patch([[105,430],[180,455],[280,435],[350,390],[300,370],[200,390]],0xaebdc2,19);
-// Central spreading ridge and volcanic island arc.
-line([[-45,-80],[-15,-25],[15,35],[42,95],[65,145]],0xe46c43,2.2,13);
-const islandPositions=[[-34,-57],[-12,-5],[8,30],[27,69],[48,111],[4,82],[-25,42]];
-for(let i=0;i<islandPositions.length;i++){const [x,z]=islandPositions[i];const [a,b]=mapPoint(x*100,z*100);const island=new THREE.Mesh(new THREE.ConeGeometry(12+(i%3)*3,18+(i%2)*9,7),mat(0x50483f,.9));island.position.set(a,9,-b);root.add(island);const lava=new THREE.Mesh(new THREE.ConeGeometry(3,2,7),new THREE.MeshBasicMaterial({color:0xff713d}));lava.position.set(a,20,-b);root.add(lava);}
-// Basalt magnetite fields.
-for(let i=0;i<34;i++){const x=-315+(i%6)*17+(Math.sin(i*8)*7),z=-315+Math.floor(i/6)*16+(Math.cos(i*5)*8);const [a,b]=mapPoint(x*100,z*100);const h=8+(i%4)*5;const spire=new THREE.Mesh(new THREE.ConeGeometry(3.8+(i%3),h,5),mat(0x171d23,.42,.6));spire.position.set(a,17+h/2,-b);spire.rotation.z=(i%2?-.35:.35);root.add(spire)}
-// Faraday canyon system: branching dark trenches with luminous mineral seams.
-line([[-230,-190],[-205,-165],[-180,-150],[-155,-120]],0x8a63d8,1.8,17);line([[-205,-165],[-190,-125],[-170,-95]],0x39d4c5,1.1,17);
-for(let i=0;i<15;i++){const x=-226+i*4.5,z=-185+i*4.2;const [a,b]=mapPoint(x*100,z*100);const rock=new THREE.Mesh(new THREE.ConeGeometry(5,16+(i%4)*4,5),mat(0x24252c,.7,.25));rock.position.set(a,15,-b);root.add(rock)}
-// Acidic fens in the northern high-risk west.
-for(let i=0;i<13;i++){const x=-380+(i%4)*13,z=-115+Math.floor(i/4)*15;const [a,b]=mapPoint(x*100,z*100);const pool=new THREE.Mesh(new THREE.CircleGeometry(5+(i%3),16),mat(0x777d42,.28,.22));pool.rotation.x=-Math.PI/2;pool.position.set(a,16,-b);root.add(pool)}
-// Corroded plate forest: clustered metallic-bark trunks and dark crowns.
-for(let i=0;i<70;i++){const x=100+(i%10)*10+(Math.sin(i*4)*4),z=165+Math.floor(i/10)*12+(Math.cos(i*3)*5);const [a,b]=mapPoint(x*100,z*100);const trunk=new THREE.Mesh(new THREE.CylinderGeometry(1.8,3.2,16+(i%5)*2,6),mat(0x77706a,.82,.35));trunk.position.set(a,25,-b);root.add(trunk);const crown=new THREE.Mesh(new THREE.IcosahedronGeometry(5+(i%3),1),mat(0x343d39,.95,.12));crown.position.set(a,35+(i%5),-b);crown.scale.y=.65;root.add(crown)}
-// Yellow Shell: central settlement dome on the south-eastern safe frontier.
-{const [x,z]=mapPoint(30000,30000);const base=new THREE.Mesh(new THREE.CylinderGeometry(28,35,8,12),mat(0x3a4c4a,.65,.35));base.position.set(x,20,-z);root.add(base);const dome=new THREE.Mesh(new THREE.SphereGeometry(26,20,14,0,Math.PI*2,0,Math.PI/2),new THREE.MeshStandardMaterial({color:0xd8ad39,metalness:.35,roughness:.28,transparent:true,opacity:.9,side:THREE.DoubleSide}));dome.position.set(x,24,-z);root.add(dome);const ring=new THREE.Mesh(new THREE.TorusGeometry(29,2.2,8,48),mat(0xffd75c,.35,.55));ring.rotation.x=Math.PI/2;ring.position.set(x,25,-z);root.add(ring);marker(30000,30000,0xffd65a,5)}
-// Polar observatories and meteor impact sites.
-marker(-18000,-45500,0x9ce9ee,4);marker(24000,43500,0x9ce9ee,4);
-for(const [x,z] of [[-27000,-43800],[-12000,-44700],[17000,43000],[31000,41100]]){const [a,b]=mapPoint(x,z);const crater=new THREE.Mesh(new THREE.RingGeometry(4,7,18),mat(0x8b9299,.8,.3));crater.rotation.x=-Math.PI/2;crater.position.set(a,20,-b);root.add(crater)}
-// Labels for the main geographic features.
-label('NORTHERN CONTINENT · LAND OF STORMS',-25000,-38000,'#e6e0d4',.9);
-label('MAGNETITE BASALT WASTES',-30000,-32000,'#d4c8b6',.7);
-label('FARADAY CANYONS',-20000,-18000,'#c9a8ff',.7);
-label('ELECTROMAGNETIC ACID FENS',-33000,-9000,'#d8df83',.65);
-label('LEADEN OCEAN · GREAT RIFT',0,0,'#b6cbd8',.9);
-label('VOLCANIC ISLAND ARC',1000,6500,'#ff9b72',.7);
-label('SOUTHERN CONTINENT · CORELAND',22000,39000,'#e5e1cf',.9);
-label('CORRODED PLATE FORESTS',18000,22000,'#a8d6a8',.7);
-label('THE YELLOW SHELL',30000,30000,'#ffe07a',.62);
-label('UNKNOWN SOUTHERN FRONTIER',9000,39000,'#d4c8b6',.65);
-label('NORTH POLAR ICE SHELF',-18000,-46500,'#d8f4ff',.58);
-label('SOUTH POLAR ICE SHELF',23000,45500,'#d8f4ff',.58);
-// Subtle glowing magnetic field arcs.
-for(let i=0;i<5;i++){const pts=[];for(let j=0;j<=40;j++){const a=j/40*Math.PI*2;pts.push([Math.cos(a)*(120+i*28)*100,Math.sin(a)*(80+i*20)*100])}line(pts,0x315c6b,.22,2+i*.1)}
-function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)}
-addEventListener('resize',resize);
+makeTerrain(north,'north');makeTerrain(south,'south');
+function scatterRock(x,z,s,color=0x34383a){const y=height(x,z,x<0?'north':'south');const mesh=new THREE.Mesh(new THREE.DodecahedronGeometry(s,0),mat(color,.88,.15));mesh.position.set(x/100,y+s*.35,-z/100);mesh.rotation.set(Math.random(),Math.random(),Math.random());mesh.scale.y=.55+Math.random()*.7;root.add(mesh)}
+// basalt monolith field: tall tilted black pillars
+for(let i=0;i<100;i++){const x=-385+Math.random()*125,z=-380+Math.random()*170;if(!inside(x,z,north))continue;const y=height(x,z,'north');const h=5+Math.random()*15;const p=new THREE.Mesh(new THREE.ConeGeometry(.9+Math.random()*1.8,h,5),mat(0x171d23,.34,.62));p.position.set(x/100,y+h/2,-z/100);p.rotation.z=(Math.random()-.5)*.65;p.rotation.x=(Math.random()-.5)*.25;root.add(p)}
+// Faraday canyon: deep branching cuts, dark rock walls and luminous fluorite seams
+function glowingLine(points,color,r){const pts=points.map(p=>new THREE.Vector3(p[0]/100,height(p[0],p[1],'north')+1,-p[1]/100));const curve=new THREE.CatmullRomCurve3(pts);const m=new THREE.Mesh(new THREE.TubeGeometry(curve,90,r,7,false),new THREE.MeshStandardMaterial({color,emissive:color,emissiveIntensity:.75,roughness:.3}));root.add(m)}
+glowingLine([[-250,-190],[-225,-165],[-205,-140],[-184,-112],[-160,-92]],0x9366df,.9);glowingLine([[-225,-165],[-190,-175],[-166,-190]],0x40c9bd,.55);
+for(let i=0;i<65;i++){const x=-247+Math.random()*85,z=-210+Math.random()*120;if(!inside(x,z,north))continue;scatterRock(x,z,2+Math.random()*5,0x25252c)}
+// Acidic pools and sulfur crusts in the northern western wetlands
+for(let i=0;i<32;i++){const x=-405+Math.random()*85,z=-155+Math.random()*105;if(!inside(x,z,north))continue;const y=height(x,z,'north')+.35;const p=new THREE.Mesh(new THREE.CircleGeometry(1.5+Math.random()*4,18),new THREE.MeshStandardMaterial({color:0x737747,emissive:0x27341a,emissiveIntensity:.45,roughness:.24,metalness:.2}));p.rotation.x=-Math.PI/2;p.position.set(x/100,y,-z/100);root.add(p);scatterRock(x+2,z+2,1.5,0x77714a)}
+// Corroded plate forest: hundreds of dark metallic trunks, broad crowns and undergrowth
+for(let i=0;i<180;i++){const x=90+Math.random()*205,z=135+Math.random()*145;if(!inside(x,z,south))continue;const y=height(x,z,'south');const h=5+Math.random()*9;const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.55,1.25,h,6),mat(0x786c60,.76,.38));trunk.position.set(x/100,y+h/2,-z/100);trunk.rotation.z=(Math.random()-.5)*.22;root.add(trunk);const crown=new THREE.Mesh(new THREE.IcosahedronGeometry(2.2+Math.random()*2.5,1),mat(0x303b37,.93,.12));crown.position.set(x/100,y+h+1.3,-z/100);crown.scale.set(1.3,.65,1.1);root.add(crown)}
+// Heavy coast cliffs, scattered obsidian boulders
+for(let i=0;i<150;i++){let x,z;if(i<75){x=-420+Math.random()*390;z=-85+Math.random()*24}else{x=10+Math.random()*390;z=55+Math.random()*35}scatterRock(x,z,1+Math.random()*3,0x242c34)}
+// Global mid-ocean spreading ridge and volcanic island chain
+const ridgePts=[[-45,-80],[-25,-45],[-12,-10],[5,25],[22,65],[42,110],[58,150]];
+glowingLine(ridgePts,0x8d4635,2.1);
+for(let i=0;i<19;i++){const t=i/18,x=-38+t*94+(Math.random()-.5)*13,z=-65+t*215+(Math.random()-.5)*18;const cone=new THREE.Mesh(new THREE.ConeGeometry(5+Math.random()*5,9+Math.random()*15,7),mat(0x51473e,.88,.15));cone.position.set(x/100,4,-z/100);root.add(cone);const crater=new THREE.Mesh(new THREE.CircleGeometry(1.5+Math.random()*2,12),new THREE.MeshBasicMaterial({color:0xff6b38}));crater.rotation.x=-Math.PI/2;crater.position.set(x/100,cone.position.y+cone.geometry.parameters.height*.46,-z/100);root.add(crater)}
+// Polar ice shelves with jagged ice pinnacles and meteorite scars
+for(const [cx,cz] of [[-220,-438],[230,430]])for(let i=0;i<48;i++){const x=cx+(Math.random()-.5)*140,z=cz+(Math.random()-.5)*38;const poly=cz<0?north:south;if(!inside(x,z,poly))continue;const y=height(x,z,cz<0?'north':'south');const ice=new THREE.Mesh(new THREE.ConeGeometry(1.2+Math.random()*3,4+Math.random()*12,5),mat(0xc0d0d2,.65,.12));ice.position.set(x/100,y+3,-z/100);root.add(ice)}
+// Yellow Shell habitat, visibly embedded on the southern safe frontier
+{const x=300,z=300,y=height(x,z,'south');const base=new THREE.Mesh(new THREE.CylinderGeometry(17,22,5,16),mat(0x45524c,.65,.3));base.position.set(x/100,y+2.5,-z/100);root.add(base);const dome=new THREE.Mesh(new THREE.SphereGeometry(16,24,16,0,Math.PI*2,0,Math.PI/2),new THREE.MeshStandardMaterial({color:0xe0b83d,metalness:.35,roughness:.25,transparent:true,opacity:.94}));dome.position.set(x/100,y+5,-z/100);root.add(dome);const ring=new THREE.Mesh(new THREE.TorusGeometry(18,1.2,8,48),mat(0xffdb68,.3,.5));ring.rotation.x=Math.PI/2;ring.position.set(x/100,y+5,-z/100);root.add(ring)}
+// Ancient matching fracture margins and geological evidence markers
+glowingLine([[-55,-385],[-30,-310],[-42,-255],[-42,-145]],0xc6a77c,.38);
+glowingLine([[45,370],[55,300],[10,235],[5,155]],0xc6a77c,.38);
+function label(text,x,z,color='#eaf5f0',scale=1){const c=document.createElement('canvas');c.width=1024;c.height=150;const ctx=c.getContext('2d');ctx.font='bold 54px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.shadowColor='#07111c';ctx.shadowBlur=16;ctx.fillStyle=color;ctx.fillText(text,512,75);const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;const s=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false}));s.position.set(x/100,42,-z/100);s.scale.set(115*scale,17*scale,1);root.add(s)}
+label('NORTHERN CONTINENT · LAND OF STORMS',-260,-420,'#e8dfd0',.8);
+label('MAGNETITE BASALT WASTES',-330,-330,'#d5c7b6',.63);label('FARADAY CANYONS',-205,-175,'#d0b2ff',.62);label('ELECTROMAGNETIC ACID FENS',-365,-85,'#e1e7a0',.55);
+label('LEADEN OCEAN · GREAT RIFT',0,0,'#b9cbd7',.85);label('VOLCANIC ISLAND ARC',10,72,'#ffad88',.62);
+label('SOUTHERN CONTINENT · CORELAND',230,420,'#e7e0ce',.8);label('CORRODED PLATE FORESTS',190,235,'#b4d7b1',.62);label('THE YELLOW SHELL',300,300,'#ffe17b',.52);label('UNKNOWN SOUTHERN FRONTIER',100,385,'#d6d0c2',.55);
+label('NORTH POLAR ICE SHELF',-220,-462,'#e1f6ff',.5);label('SOUTH POLAR ICE SHELF',230,454,'#e1f6ff',.5);
+function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)}addEventListener('resize',resize);
 document.getElementById('startButton').addEventListener('click',()=>{document.getElementById('startScreen').style.display='none';});
-const clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);const t=clock.getElapsedTime();root.rotation.y=Math.sin(t*.025)*.008;controls.update();renderer.render(scene,camera)}animate();
+const clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);controls.update();renderer.render(scene,camera)}animate();
 document.getElementById('loading').classList.add('hide');setTimeout(()=>document.getElementById('loading')?.remove(),700);
 </script>
 </body>
