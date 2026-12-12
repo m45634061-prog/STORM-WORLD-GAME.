@@ -81,7 +81,22 @@ export const planetTerrainVertexShader = `
     vec3 direction=normalize(position);
     vec2 geographicUV=vec2(atan(direction.z,direction.x)/6.2831853+0.5,
                             asin(clamp(direction.y,-1.0,1.0))/3.14159265+0.5);
-    float landMask=uUseGeographyMask?texture2D(uGeographyMask,geographicUV).r:1.0;
+    // Average nearby mask texels so coarse LOD vertices receive a smooth coastal ramp.
+    float landMask=1.0;
+    if(uUseGeographyMask){
+      vec2 texel=vec2(1.0/3072.0,1.0/1536.0);
+      landMask=0.0;
+      landMask+=texture2D(uGeographyMask,geographicUV+texel*vec2(-2.0,-2.0)).r;
+      landMask+=texture2D(uGeographyMask,geographicUV+texel*vec2( 0.0,-2.0)).r;
+      landMask+=texture2D(uGeographyMask,geographicUV+texel*vec2( 2.0,-2.0)).r;
+      landMask+=texture2D(uGeographyMask,geographicUV+texel*vec2(-2.0, 0.0)).r;
+      landMask+=texture2D(uGeographyMask,geographicUV).r;
+      landMask+=texture2D(uGeographyMask,geographicUV+texel*vec2( 2.0, 0.0)).r;
+      landMask+=texture2D(uGeographyMask,geographicUV+texel*vec2(-2.0, 2.0)).r;
+      landMask+=texture2D(uGeographyMask,geographicUV+texel*vec2( 0.0, 2.0)).r;
+      landMask+=texture2D(uGeographyMask,geographicUV+texel*vec2( 2.0, 2.0)).r;
+      landMask/=9.0;
+    }
     float macro=terrainFbm(direction*uNoiseScale);
     float detail=noise3(direction*uNoiseScale*32.0)*0.055
                 +noise3(direction*uNoiseScale*64.0)*0.022;
@@ -92,9 +107,9 @@ export const planetTerrainVertexShader = `
     float mountainBelts=smoothstep(0.12,0.58,ridgeNoise+macro*0.22);
     float landHeight=24.0+continental*uRelief*0.68
                     +mountainBelts*uRelief*0.42+detail*uRelief*0.22;
-    // Taper the terrain down to sea level at the coast so land does not appear suspended.
-    float coastElevation=smoothstep(0.34,0.62,landMask);
-    float height=landHeight*coastElevation;
+    // Match the fragment coastline threshold and place the shoreline at the ocean radius.
+    float coastElevation=smoothstep(0.38,0.86,landMask);
+    float height=0.8+landHeight*coastElevation;
     vMoisture=clamp(0.5+0.32*noise3(direction*5.2)+0.18*noise3(direction*13.0),0.0,1.0);
     vVolcanic=clamp(0.5+0.34*noise3(direction*8.0+vec3(17.0,3.0,9.0)),0.0,1.0);
     vLatitude=abs(direction.y);
