@@ -3,895 +3,122 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>STORM WORLD — Graylands Prototype</title>
+<title>STORM WORLD — Planet Atlas</title>
 <style>
-:root{color-scheme:dark;--gold:#ffd166;--muted:#d9eee8}
-*{box-sizing:border-box}
-html,body{margin:0;width:100%;height:100%;min-height:100%;overflow:hidden;background:#78b9d7;font-family:Arial,sans-serif;overscroll-behavior:none;touch-action:none;-webkit-user-select:none;user-select:none}
-#world{position:fixed;inset:0;width:100%;height:100dvh;overflow:hidden;touch-action:none}
-canvas{display:block;width:100%;height:100%;touch-action:none}
-.hud{position:fixed;inset:0;pointer-events:none;color:#f4f1e8}
-.top{display:none!important;position:absolute;top:22px;right:24px;text-align:right;text-shadow:0 2px 12px #18211f}
-.brand{font-size:clamp(18px,3vw,27px);font-weight:900;letter-spacing:3px;color:#f0b849}
-.subtitle{font-size:12px;color:#e3e8e4;margin-top:6px;letter-spacing:1px}
-.panel{position:absolute;left:22px;bottom:22px;max-width:290px;padding:13px 16px;border:1px solid #ffffff55;border-radius:12px;background:#101a19a8;backdrop-filter:blur(10px);font-size:12px;line-height:1.9}
-.panel strong{color:#f0b849}
-.hint{position:absolute;right:24px;bottom:22px;padding:10px 14px;border-radius:10px;background:#101a19a8;border:1px solid #ffffff44;font-size:12px;color:#edf0ec}
-#loading{position:fixed;inset:0;display:grid;place-items:center;background:#79b8d2;color:#102a35;font-weight:bold;z-index:3;transition:opacity .5s}
-#loading.hide{opacity:0;pointer-events:none}
-@media(max-width:900px){
-  html,body,#world{width:100vw;height:100dvh}
-  #world{inset:0}
-}
-#startScreen{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at center,#24534b,#10252d 75%);color:#f4f1e8;text-align:center;padding:24px}
-#startScreen .startCard{max-width:320px}
-#startScreen h1{color:#00bf82;font-size:clamp(25px,7vw,38px);margin:0 0 10px;letter-spacing:2px}
-#startScreen p{line-height:1.8;color:#d9e9e3;font-size:15px}
-#startButton{margin-top:14px;border:0;border-radius:30px;padding:14px 34px;background:#00bf82;color:#062c25;font-weight:900;font-size:17px;cursor:pointer}
-#startScreen.hidden{display:none}
-/* Phone landscape is applied by JavaScript using the actual viewport dimensions. */
-#world.mobile-landscape{transform:translate(-50%,-50%) rotate(90deg);transform-origin:center center}
-
-
-
-.hud .top,.hud .panel,.hud .hint{display:none!important}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#080e19;font-family:Arial,sans-serif;color:#edf5f4}
+#world{position:fixed;inset:0}canvas{display:block;width:100%;height:100%}
+#loading{position:fixed;inset:0;display:grid;place-items:center;background:#080e19;color:#9df5d1;z-index:5;font-weight:bold}
+#loading.hide{opacity:0;pointer-events:none;transition:opacity .6s}
+#startScreen{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 40%,#183b42,#080e19 72%);text-align:center;padding:24px}
+.card{max-width:440px;padding:32px;border:1px solid #49d7a455;border-radius:22px;background:#07151ddd;box-shadow:0 20px 80px #0009}
+h1{margin:0 0 12px;color:#52e2ac;letter-spacing:4px;font-size:clamp(28px,6vw,44px)}
+p{line-height:1.9;color:#c4d8d5;margin:0}
+button{margin-top:22px;border:0;border-radius:30px;padding:14px 38px;background:#35d99a;color:#06251d;font-size:17px;font-weight:900;cursor:pointer}
+#legend{position:fixed;right:18px;top:18px;max-width:260px;padding:14px 16px;border:1px solid #8ce7c444;border-radius:14px;background:#07131ddd;backdrop-filter:blur(12px);font-size:12px;line-height:1.9;pointer-events:none}
+#legend strong{color:#61e6b0;display:block;font-size:14px;margin-bottom:4px}
+#coords{position:fixed;left:18px;bottom:18px;padding:9px 12px;border-radius:10px;background:#07131ddd;border:1px solid #8ce7c433;color:#b6d8d0;font-size:11px;pointer-events:none}
+@media(max-width:650px){#legend{top:10px;right:10px;max-width:205px;font-size:10px}#coords{left:10px;bottom:10px}}
 </style>
 </head>
 <body>
 <div id="world"></div>
-<div id="loading">يتم تجهيز سهول STORM WORLD...</div>
-<div id="startScreen"><div class="startCard"><h1>STORM WORLD</h1><p>اضغط للعب بملء الشاشة والوضع الأفقي</p><button id="startButton">ابدأ اللعب</button></div></div>
-
+<div id="loading">يتم تشكيل كوكب STORM WORLD...</div>
+<div id="legend"><strong>STORM WORLD · أطلس الكوكب</strong>
+🌋 الصدع العظيم والجزر البركانية<br>
+🏜️ سهول البازلت الممغنطة<br>
+🧪 المستنقعات الحمضية<br>
+🟣 أخاديد فاراداي<br>
+🌲 غابات الدروع المتآكلة<br>
+🟡 القوقعة الصفراء<br>
+❄️ القطبـان المتجمدان<br><span style="color:#8fa9a8">اسحب للدوران · عجلة الفأرة للتقريب</span>
+</div>
+<div id="coords">الخريطة: 100,000 × 100,000 وحدة · لا توجد شخصية لاعب في هذا الأطلس</div>
+<div id="startScreen"><div class="card"><h1>STORM WORLD</h1><p>أطلس كوكب العاصفة<br>قارتان انفصلتا عن قارة عظمى قديمة، وبينهما المحيط الرصاصي والصدع البركاني العظيم.</p><button id="startButton">استكشاف الكوكب</button></div></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
 <script type="module">
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
-import { OrbitControls } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js';
-
-const scene = new THREE.Scene();
-// One scale applied to the complete playable environment keeps every biome in proportion.
-const worldRoot = new THREE.Group();
-worldRoot.scale.setScalar(1.5);
-scene.add(worldRoot);
-scene.background = new THREE.Color(0x79b9dc);
-scene.fog = new THREE.FogExp2(0xa8d0cf, 0.00155);
-
-// Renderer uses the real, unrotated viewport dimensions. CSS rotates the whole phone view afterward.
-const initialGameWidth=window.innerWidth;
-const initialGameHeight=window.innerHeight;
-const camera = new THREE.PerspectiveCamera(58, initialGameWidth/initialGameHeight, 0.1, 650);
-camera.position.set(117, 81, 138);
-// Give the mobile view a wider, more distant framing; desktop camera stays unchanged.
-
-const isMobile = matchMedia('(max-width: 900px)').matches || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-if(isMobile){ camera.position.set(177, 123, 210); camera.fov=58; camera.updateProjectionMatrix(); }
-const renderer = new THREE.WebGLRenderer({antialias:!isMobile, powerPreference:'high-performance'});
-renderer.setPixelRatio(Math.min(devicePixelRatio, isMobile ? 1.35 : 1.8));
-function gameViewport(){
-  // Keep the drawing buffer in the same portrait dimensions as its element;
-  // rotating both together produces a natural landscape image without stretching.
-  return {width:window.innerWidth,height:window.innerHeight};
+import * as THREE from 'three';
+import {OrbitControls} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js';
+const host=document.getElementById('world');
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x080e19);scene.fog=new THREE.Fog(0x080e19,1050,1900);
+const camera=new THREE.PerspectiveCamera(48,innerWidth/innerHeight,.1,3000);camera.position.set(0,820,900);
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.18;host.appendChild(renderer.domElement);
+const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.dampingFactor=.06;controls.enablePan=true;controls.minDistance=330;controls.maxDistance=1650;controls.maxPolarAngle=Math.PI*.49;controls.target.set(0,0,0);
+scene.add(new THREE.HemisphereLight(0xb7e4ff,0x171d2a,2.0));
+const sun=new THREE.DirectionalLight(0xffd7a0,2.7);sun.position.set(-420,700,250);scene.add(sun);
+const root=new THREE.Group();scene.add(root);
+const mat=(color,roughness=.9,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness,side:THREE.DoubleSide});
+const ocean=new THREE.Mesh(new THREE.PlaneGeometry(1040,1040),mat(0x202d3d,.52,.42));ocean.rotation.x=-Math.PI/2;ocean.position.y=-8;root.add(ocean);
+const grid=new THREE.GridHelper(1000,20,0x41606a,0x263b48);grid.position.y=-6;grid.material.transparent=true;grid.material.opacity=.22;root.add(grid);
+// World coordinates are mapped at 100 game units per map unit: the complete map spans 1,000 units.
+function mapPoint(x,z){return [x/100,z/100]}
+function land(points,color,height=8){
+ const s=new THREE.Shape();points.forEach((p,i)=>{const [x,z]=mapPoint(p[0],p[1]);if(i===0)s.moveTo(x,-z);else s.lineTo(x,-z)});s.closePath();
+ const geo=new THREE.ExtrudeGeometry(s,{depth:height,bevelEnabled:true,bevelSegments:2,steps:1,bevelSize:2.2,bevelThickness:2.2,curveSegments:4});
+ geo.rotateX(-Math.PI/2);const mesh=new THREE.Mesh(geo,mat(color,.96));mesh.position.y=-2;mesh.castShadow=true;mesh.receiveShadow=true;root.add(mesh);return mesh;
 }
-function applyGameLayout(){
-  const worldElement=document.getElementById('world');
-  const portraitMobile=isMobile && window.innerHeight>window.innerWidth;
-  if(portraitMobile){
-    worldElement.classList.add('mobile-landscape');
-    worldElement.style.position='fixed';
-    worldElement.style.width=window.innerWidth+'px';
-    worldElement.style.height=window.innerHeight+'px';
-    worldElement.style.left='50%';
-    worldElement.style.top='50%';
-    worldElement.style.right='auto';
-    worldElement.style.bottom='auto';
-    worldElement.style.inset='auto';
-  }else{
-    worldElement.classList.remove('mobile-landscape');
-    worldElement.style.width='100%';
-    worldElement.style.height='100dvh';
-    worldElement.style.left='0';
-    worldElement.style.top='0';
-    worldElement.style.right='0';
-    worldElement.style.bottom='0';
-    worldElement.style.inset='0';
-    worldElement.style.transform='none';
-  }
-  const viewport=gameViewport();
-  camera.aspect=viewport.width/viewport.height;
-  camera.updateProjectionMatrix();
-  renderer.setSize(viewport.width,viewport.height,false);
-  renderer.setPixelRatio(Math.min(devicePixelRatio,isMobile?1.35:1.8));
+function patch(points,color,y=8,opacity=1){
+ const s=new THREE.Shape();points.forEach((p,i)=>{const [x,z]=mapPoint(p[0],p[1]);if(i===0)s.moveTo(x,-z);else s.lineTo(x,-z)});s.closePath();
+ const g=new THREE.ShapeGeometry(s,3);g.rotateX(-Math.PI/2);const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color,roughness:.95,transparent:opacity<1,opacity,side:THREE.DoubleSide,depthWrite:opacity===1}));m.position.y=y;root.add(m);return m;
 }
-const initialViewport=gameViewport();
-renderer.setSize(initialViewport.width,initialViewport.height,false);
-renderer.shadowMap.enabled = !isMobile;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.15;
-document.getElementById('world').appendChild(renderer.domElement);
-
-const controls = new OrbitControls(camera, renderer.domElement);
-controls.target.set(0, 10.5, 0);
-controls.enableDamping = true;
-controls.dampingFactor = 0.055;
-controls.enablePan = false;
-controls.rotateSpeed = isMobile ? 0.72 : 1.0;
-controls.zoomSpeed = isMobile ? 0.8 : 1.0;
-controls.maxPolarAngle = Math.PI * 0.49;
-controls.minDistance = isMobile ? 57 : 36;
-controls.maxDistance = isMobile ? 540 : 390;
-controls.update();
-
-scene.add(new THREE.HemisphereLight(0xdff7ff, 0x58634a, 2.2));
-const sun = new THREE.DirectionalLight(0xffdca0, 3.4);
-sun.position.set(-55, 85, 35);
-sun.castShadow = true;
-sun.shadow.mapSize.set(isMobile?1024:2048,isMobile?1024:2048);
-sun.shadow.camera.left = -150; sun.shadow.camera.right = 150;
-sun.shadow.camera.top = 150; sun.shadow.camera.bottom = -150;
-sun.shadow.bias = -0.00025;
-scene.add(sun);
-
-// Deterministic pseudo-random values keep the landscape stable on every load.
-let seed = 91731;
-function rand(){ seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }
-const rainforestCenter={x:-125,z:-120};
-// Organic biome outlines: two irregular land regions that touch and overlap naturally.
-const steppesCenter={x:15,z:15};
-function organicRegion(x,z,cx,cz,rx,rz,phase=0){
-  const nx=(x-cx)/rx, nz=(z-cz)/rz;
-  const angle=Math.atan2(nz,nx);
-  const radius=Math.hypot(nx,nz);
-  const edge=1+0.12*Math.sin(angle*3+phase)+0.075*Math.cos(angle*5-phase*.7)+0.045*Math.sin(angle*7+phase);
-  return radius/edge;
+function line(points,color=0x8debd0,r=.8,y=10){const v=points.map(p=>{const [x,z]=mapPoint(p[0],p[1]);return new THREE.Vector3(x,y,-z)});const c=new THREE.CatmullRomCurve3(v);const mesh=new THREE.Mesh(new THREE.TubeGeometry(c,Math.max(24,points.length*8),r,6,false),new THREE.MeshStandardMaterial({color,emissive:color,emissiveIntensity:.22,roughness:.5}));root.add(mesh);return mesh}
+function label(text,x,z,color='#e9f7f2',scale=1){
+ const c=document.createElement('canvas');c.width=1024;c.height=180;const ctx=c.getContext('2d');ctx.clearRect(0,0,1024,180);ctx.font='bold 54px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.shadowColor='#07111c';ctx.shadowBlur=16;ctx.fillStyle=color;ctx.fillText(text,512,90);
+ const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false}));sprite.position.set(x/100,23,-z/100);sprite.scale.set(125*scale,22*scale,1);root.add(sprite);return sprite;
 }
-function inRainforest(x,z){
-  return organicRegion(x,z,rainforestCenter.x,rainforestCenter.z,112,105,1.4)<1;
-}
-function inSteppes(x,z){
-  return organicRegion(x,z,steppesCenter.x,steppesCenter.z,205,185,0.65)<1;
-}
-function inWorldBiome(x,z){return inSteppes(x,z)||inRainforest(x,z);}
-function terrainHeight(x,z){
-  const rolling = Math.sin(x*0.035)*2.5 + Math.cos(z*0.041)*2.1 + Math.sin((x+z)*0.022)*3.2;
-  const ridge = Math.pow(Math.max(0, Math.sin(x*0.012 + z*0.009)), 2)*7;
-  const hollow = Math.exp(-((x-17)**2+(z+13)**2)/480)*-3.2;
-  // Rugged rainforest relief: rolling ridges, shallow ravines and scattered raised rock shelves.
-  const forestEdge=organicRegion(x,z,rainforestCenter.x,rainforestCenter.z,112,105,1.4);
-  const forestMask=1-THREE.MathUtils.smoothstep(forestEdge,0.42,1.08);
-  const roughRidges=Math.pow(Math.max(0,Math.sin(x*.047+z*.061)+.18),2)*5.2;
-  const roughHills=Math.sin(x*.078)*2.7+Math.cos(z*.069)*2.3+Math.sin((x-z)*.052)*2.1;
-  const rockyShelf=Math.max(0,Math.sin(x*.031-z*.044))*3.4;
-  return rolling + ridge + hollow + forestMask*(roughRidges+roughHills+rockyShelf);
-}
-
-// Broad rolling low-poly terrain with layered gray mineral colors.
-const size = 430, segments = 170;
-const groundGeo = new THREE.PlaneGeometry(size,size,segments,segments);
-groundGeo.rotateX(-Math.PI/2);
-const pos = groundGeo.attributes.position;
-const colors = [];
-const c1 = new THREE.Color(0x8e9876), c2 = new THREE.Color(0x586f5a), c3 = new THREE.Color(0xc2ad82);
-for(let i=0;i<pos.count;i++){
-  const x=pos.getX(i), z=pos.getZ(i);
-  const y=terrainHeight(x,z);
-  pos.setY(i,y);
-  const n=rand();
-  const col = c1.clone().lerp(c2, THREE.MathUtils.clamp((y+2)/17,0,0.65));
-  col.lerp(c3, n*0.13);
-  // Irregular steppe and rainforest regions, joined along a natural winding border.
-  const steppeEdge=organicRegion(x,z,steppesCenter.x,steppesCenter.z,205,185,0.65);
-  const forestEdge=organicRegion(x,z,rainforestCenter.x,rainforestCenter.z,112,105,1.4);
-  const steppeBlend=1-THREE.MathUtils.smoothstep(steppeEdge,0.96,1.06);
-  const forestBlend=1-THREE.MathUtils.smoothstep(forestEdge,0.94,1.08);
-  const outsideColor=new THREE.Color(0x8c8975);
-  col.lerp(outsideColor,1-steppeBlend);
-  col.lerp(new THREE.Color(0x315d3b),forestBlend*0.96);
-  colors.push(col.r,col.g,col.b);
-}
-groundGeo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
-groundGeo.computeVertexNormals();
-const ground = new THREE.Mesh(groundGeo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,flatShading:true}));
-ground.receiveShadow = true;
-worldRoot.add(ground);
-
-// 100,000 x 100,000 playable world: a lightweight distant base plus nearby streamed terrain.
-// The original detailed starting biome remains untouched.
-const WORLD_LIMIT = 50000;
-const TERRAIN_CHUNK_SIZE = 500;
-const TERRAIN_CHUNK_SEGMENTS = 32;
-const TERRAIN_LOAD_RADIUS = 1;
-const terrainChunks = new Map();
-let lastChunkCenterX = Infinity, lastChunkCenterZ = Infinity;
-const distantGround = new THREE.Mesh(
-  new THREE.PlaneGeometry(100000, 100000),
-  new THREE.MeshStandardMaterial({color:0x777e69, roughness:1})
-);
-distantGround.rotation.x = -Math.PI/2;
-distantGround.position.y = -24;
-worldRoot.add(distantGround);
-
-function makeTerrainChunk(chunkX, chunkZ) {
-  const startX = chunkX * TERRAIN_CHUNK_SIZE;
-  const startZ = chunkZ * TERRAIN_CHUNK_SIZE;
-  const geo = new THREE.PlaneGeometry(
-    TERRAIN_CHUNK_SIZE, TERRAIN_CHUNK_SIZE,
-    TERRAIN_CHUNK_SEGMENTS, TERRAIN_CHUNK_SEGMENTS
-  );
-  geo.rotateX(-Math.PI/2);
-  const positions = geo.attributes.position;
-  const colors = [];
-  const steppe = new THREE.Color(0x899477);
-  const dry = new THREE.Color(0x9a8d70);
-  const forest = new THREE.Color(0x315d3b);
-  for (let i=0; i<positions.count; i++) {
-    const x = positions.getX(i) + startX + TERRAIN_CHUNK_SIZE/2;
-    const z = positions.getZ(i) + startZ + TERRAIN_CHUNK_SIZE/2;
-    const y = terrainHeight(x,z);
-    positions.setY(i, y);
-    const biomeNoise = Math.sin(x*.00019+z*.00013)*.5 + .5;
-    const color = steppe.clone().lerp(dry, biomeNoise*.28);
-    if (Math.sin(x*.000075)*Math.cos(z*.000081) > .48) color.lerp(forest,.62);
-    colors.push(color.r,color.g,color.b);
-  }
-  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors,3));
-  geo.computeVertexNormals();
-  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
-    vertexColors:true, roughness:1, flatShading:true
-  }));
-  mesh.position.set(startX + TERRAIN_CHUNK_SIZE/2, 0, startZ + TERRAIN_CHUNK_SIZE/2);
-  mesh.receiveShadow = true;
-  return mesh;
-}
-function updateTerrainChunks(force=false) {
-  const cx = Math.floor(player.position.x / TERRAIN_CHUNK_SIZE);
-  const cz = Math.floor(player.position.z / TERRAIN_CHUNK_SIZE);
-  if (!force && cx===lastChunkCenterX && cz===lastChunkCenterZ) return;
-  lastChunkCenterX=cx; lastChunkCenterZ=cz;
-  const needed = new Set();
-  for(let x=cx-TERRAIN_LOAD_RADIUS; x<=cx+TERRAIN_LOAD_RADIUS; x++) {
-    for(let z=cz-TERRAIN_LOAD_RADIUS; z<=cz+TERRAIN_LOAD_RADIUS; z++) {
-      // Preserve the original handcrafted starting landscape without overlaying it.
-      const centerX=x*TERRAIN_CHUNK_SIZE+TERRAIN_CHUNK_SIZE/2;
-      const centerZ=z*TERRAIN_CHUNK_SIZE+TERRAIN_CHUNK_SIZE/2;
-      if(Math.abs(centerX)<430 && Math.abs(centerZ)<430) continue;
-      const key=x+','+z;
-      needed.add(key);
-      if(!terrainChunks.has(key)) {
-        const chunk=makeTerrainChunk(x,z);
-        terrainChunks.set(key,chunk);
-        worldRoot.add(chunk);
-      }
-    }
-  }
-  for(const [key,mesh] of terrainChunks) {
-    if(!needed.has(key)) {
-      worldRoot.remove(mesh);
-      mesh.geometry.dispose();
-      mesh.material.dispose();
-      terrainChunks.delete(key);
-    }
-  }
-}
-// Chunks are initialized after the player object is created.
-
-// Winding beige-brown trail crossing the rainforest from one edge to the other.
-function rainforestRoadZ(x){
-  return rainforestCenter.z + 8*Math.sin((x-rainforestCenter.x)*0.018) + 3.5*Math.sin((x-rainforestCenter.x)*0.043);
-}
-function nearRainforestRoad(x,z,margin=0){
-  return Math.abs(z-rainforestRoadZ(x)) < 5.2+margin;
-}
-{
-  const roadVertices=[], roadIndices=[];
-  const startX=-220, endX=-18, steps=180, halfWidth=3.8;
-  for(let i=0;i<=steps;i++){
-    const x=startX+(endX-startX)*i/steps;
-    const z=rainforestRoadZ(x);
-    const dz=rainforestRoadZ(x+0.5)-rainforestRoadZ(x-0.5);
-    const inv=Math.hypot(1,dz);
-    const nx=-dz/inv, nz=1/inv;
-    for(const side of [-1,1]){
-      const px=x+nx*halfWidth*side, pz=z+nz*halfWidth*side;
-      roadVertices.push(px,terrainHeight(px,pz)+0.16,pz);
-    }
-    if(i<steps){const k=i*2;roadIndices.push(k,k+1,k+2,k+1,k+3,k+2);}
-  }
-  const roadGeo=new THREE.BufferGeometry();
-  roadGeo.setAttribute('position',new THREE.Float32BufferAttribute(roadVertices,3));
-  roadGeo.setIndex(roadIndices);roadGeo.computeVertexNormals();
-  const road=new THREE.Mesh(roadGeo,new THREE.MeshStandardMaterial({color:0xb89a70,roughness:1,side:THREE.DoubleSide}));
-  road.receiveShadow=true;worldRoot.add(road);
-
-  // Scenic trail details: embedded stepping stones, timber cross-planks, lanterns and a forest sign.
-  const trailStoneMat=new THREE.MeshStandardMaterial({color:0x887d69,roughness:1});
-  const timberMat=new THREE.MeshStandardMaterial({color:0x65452d,roughness:1});
-  const metalMat=new THREE.MeshStandardMaterial({color:0x343d35,metalness:.35,roughness:.7});
-  const warmLampMat=new THREE.MeshStandardMaterial({color:0xffc66a,emissive:0xff8a24,emissiveIntensity:1.25});
-  for(let i=0;i<34;i++){
-    const x=startX+12+rand()*(endX-startX-24);
-    const z=rainforestRoadZ(x)+(rand()-.5)*5.4;
-    const stone=new THREE.Mesh(new THREE.DodecahedronGeometry(.55+rand()*.65,0),trailStoneMat);
-    stone.position.set(x,terrainHeight(x,z)+.24,z);
-    stone.rotation.set(rand()*.3,rand()*Math.PI,rand()*.25);
-    stone.scale.set(1.25,.38,.85);
-    stone.receiveShadow=true;worldRoot.add(stone);
-  }
-  // Short weathered timber sections make the path feel built and traversed.
-  for(let i=0;i<11;i++){
-    const x=startX+18+i*16.2;
-    const z=rainforestRoadZ(x);
-    const plank=new THREE.Mesh(new THREE.BoxGeometry(.9,.22,7.1),timberMat);
-    plank.position.set(x,terrainHeight(x,z)+.28,z);
-    plank.rotation.y=-Math.atan2(
-      rainforestRoadZ(x+1)-rainforestRoadZ(x-1),2
-    );
-    plank.receiveShadow=true;plank.castShadow=true;worldRoot.add(plank);
-  }
-  // Small lantern posts at intervals beside the trail.
-  for(let i=0;i<6;i++){
-    const x=startX+22+i*34;
-    const side=i%2===0?-1:1;
-    const z=rainforestRoadZ(x)+side*6.3;
-    const y=terrainHeight(x,z);
-    const post=new THREE.Mesh(new THREE.CylinderGeometry(.16,.24,3.3,7),timberMat);
-    post.position.set(x,y+1.65,z);post.castShadow=true;worldRoot.add(post);
-    const cap=new THREE.Mesh(new THREE.BoxGeometry(.9,.18,.9),metalMat);
-    cap.position.set(x,y+3.35,z);worldRoot.add(cap);
-    const lamp=new THREE.Mesh(new THREE.SphereGeometry(.34,10,8),warmLampMat);
-    lamp.position.set(x,y+2.85,z);worldRoot.add(lamp);
-  }
-  // A rustic trail marker near the forest entrance.
-  {
-    const x=startX+13,z=rainforestRoadZ(x)-7.2,y=terrainHeight(x,z);
-    const pole=new THREE.Mesh(new THREE.CylinderGeometry(.19,.25,4.2,7),timberMat);
-    pole.position.set(x,y+2.1,z);pole.castShadow=true;worldRoot.add(pole);
-    const board=new THREE.Mesh(new THREE.BoxGeometry(4.4,.9,.22),timberMat);
-    board.position.set(x+1.35,y+3.45,z);board.rotation.y=-.16;worldRoot.add(board);
-    const marker=new THREE.Mesh(new THREE.ConeGeometry(.25,.7,5),warmLampMat);
-    marker.position.set(x+2.9,y+3.45,z);marker.rotation.z=-Math.PI/2;worldRoot.add(marker);
-  }
-}
-
-// Small silver-gray grass tufts, instanced for performance.
-// Slim, gently curved grass blades with continuous wind animation.
-const bladeGeo = new THREE.CylinderGeometry(0.008,0.12,0.95,6,5);
-bladeGeo.translate(0,0.475,0);
-{
-  const p=bladeGeo.attributes.position;
-  for(let i=0;i<p.count;i++){
-    const y=p.getY(i);
-    const bend=Math.pow(y/.95,2);
-    p.setX(i,p.getX(i)+bend*.12);
-    p.setZ(i,p.getZ(i)+bend*.035);
-  }
-  bladeGeo.computeVertexNormals();
-}
-const grassCount = 14500;
-const dummy = new THREE.Object3D();
-const grassPalette=[0x5f9d68,0x8fbd79,0x3d8274,0xc0b875];
-const grassWindUniforms=[];
-const grassMaterials=grassPalette.map(color=>{
-  const material=new THREE.MeshStandardMaterial({color,roughness:1,flatShading:false});
-  const wind={value:0};
-  material.onBeforeCompile=(shader)=>{
-    shader.uniforms.uGrassTime=wind;
-    shader.vertexShader=shader.vertexShader.replace(
-      '#include <common>',
-      '#include <common>\nuniform float uGrassTime;'
-    );
-    shader.vertexShader=shader.vertexShader.replace(
-      '#include <begin_vertex>',
-      `#include <begin_vertex>
-      float bladeHeight=max(transformed.y,0.0);
-      float windPhase=uGrassTime*1.65+instanceMatrix[3][0]*0.105+instanceMatrix[3][2]*0.083;
-      transformed.x += sin(windPhase+bladeHeight*1.35)*0.34*bladeHeight;
-      transformed.z += cos(windPhase*0.82+bladeHeight*1.1)*0.18*bladeHeight;`
-    );
-  };
-  material.customProgramCacheKey=()=> 'storm-grass-wind-v1';
-  grassWindUniforms.push(wind);
-  return material;
-});
-const grassMeshes=grassMaterials.map(m=>new THREE.InstancedMesh(bladeGeo,m,Math.floor(grassCount/grassMaterials.length)+1));
-const counts=grassMeshes.map(()=>0);
-for(let i=0;i<grassCount;i++){
-  const x=(rand()-0.5)*size*0.94, z=(rand()-0.5)*size*0.94;
-  if(!inSteppes(x,z) || inRainforest(x,z) || (x-17)**2+(z+13)**2<220) continue;
-  dummy.position.set(x,terrainHeight(x,z),z);
-  dummy.rotation.set((rand()-.5)*0.15,rand()*Math.PI,(rand()-.5)*0.18);
-  const h=0.65+rand()*0.95;
-  dummy.scale.set(0.8+rand()*0.75,h,0.8+rand()*0.75);
-  dummy.updateMatrix();
-  const bucket=i%grassMeshes.length;
-  grassMeshes[bucket].setMatrixAt(counts[bucket]++,dummy.matrix);
-}
-grassMeshes.forEach((m,i)=>{m.count=counts[i];m.instanceMatrix.needsUpdate=true;worldRoot.add(m);});
-
-// Individually shaped forest trees: crooked trunks, branching limbs, varied crowns and detailed bark.
-const barkMaterials=[
-  new THREE.MeshStandardMaterial({color:0x59402d,roughness:1}),
-  new THREE.MeshStandardMaterial({color:0x715039,roughness:1}),
-  new THREE.MeshStandardMaterial({color:0x806047,roughness:1})
-];
-const leafPalette=[0x174f37,0x216342,0x2c7548,0x397f4e,0x4c8950,0x245b48,0x638d4b];
-const leafMaterials=leafPalette.map(color=>new THREE.MeshStandardMaterial({color,roughness:1,flatShading:false}));
-// Smooth, organic foliage clumps with subtle natural irregularity.
-const leafGeo=new THREE.SphereGeometry(1,22,16);
-{
-  const p=leafGeo.attributes.position;
-  for(let i=0;i<p.count;i++){
-    const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
-    const n=1+Math.sin(x*4.2+y*2.1+z*1.7)*.035+Math.cos(z*5.2-x*2.4)*.025;
-    p.setXYZ(i,x*n,y*n,z*n);
-  }
-  leafGeo.computeVertexNormals();
-}
-const canopyMeshes=leafMaterials.map(m=>new THREE.InstancedMesh(leafGeo,m,5200));
-const canopyCounts=canopyMeshes.map(()=>0);
-const treeDummy=new THREE.Object3D();
-
-// Alien fruit: each tree has one fruit color and one unusual non-spherical shape.
-const fruitGeometries=[
-  new THREE.ConeGeometry(.82,1.9,7,2),
-  new THREE.DodecahedronGeometry(1,0),
-  new THREE.TorusKnotGeometry(.58,.22,40,7,2,3),
-  new THREE.TetrahedronGeometry(1.15,0),
-  new THREE.OctahedronGeometry(1.05,0)
-];
-fruitGeometries[0].rotateX(Math.PI);
-fruitGeometries[1].scale(.82,1.18,.82);
-fruitGeometries[3].scale(.9,1.25,.9);
-fruitGeometries[4].scale(.8,1.3,.8);
-const fruitMaterials=[
-  new THREE.MeshStandardMaterial({color:0xb54cff,roughness:.32,metalness:.12,emissive:0x35104d,emissiveIntensity:.28}),
-  new THREE.MeshStandardMaterial({color:0x36d9d0,roughness:.3,metalness:.18,emissive:0x0c4543,emissiveIntensity:.25}),
-  new THREE.MeshStandardMaterial({color:0xff6b9d,roughness:.38,emissive:0x4a1028,emissiveIntensity:.2}),
-  new THREE.MeshStandardMaterial({color:0xd5ee55,roughness:.4,emissive:0x384510,emissiveIntensity:.2}),
-  new THREE.MeshStandardMaterial({color:0xffa33d,roughness:.3,metalness:.15,emissive:0x4a2608,emissiveIntensity:.25})
-];
-// Separate instanced batches for every color/shape pairing keep each tree monochromatic.
-const alienFruitMeshes=[];
-const alienFruitCounts=[];
-for(let c=0;c<fruitMaterials.length;c++){
-  for(let sh=0;sh<fruitGeometries.length;sh++){
-    alienFruitMeshes.push(new THREE.InstancedMesh(fruitGeometries[sh],fruitMaterials[c],1200));
-    alienFruitCounts.push(0);
-  }
-}
-const fallenFruitTrees=[];
-function taperedWood(points,radii){
-  const curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p)));
-  const steps=Math.max(8,points.length*5), sides=8;
-  const frames=curve.computeFrenetFrames(steps,false);
-  const positions=[],indices=[],colors=[];
-  const barkTone=new THREE.Color(0x76543a);
-  for(let i=0;i<=steps;i++){
-    const t=i/steps, center=curve.getPointAt(t);
-    const segment=t*(radii.length-1), k=Math.min(radii.length-2,Math.floor(segment));
-    const radius=THREE.MathUtils.lerp(radii[k],radii[k+1],segment-k);
-    for(let j=0;j<=sides;j++){
-      const v=j/sides*Math.PI*2;
-      const groove=1+Math.sin(v*5+center.y*1.7)*.055+Math.sin(v*11+center.y*.7)*.025;
-      const offset=frames.normals[i].clone().multiplyScalar(Math.cos(v)*radius*groove)
-        .add(frames.binormals[i].clone().multiplyScalar(Math.sin(v)*radius*groove));
-      const point=center.clone().add(offset);
-      positions.push(point.x,point.y,point.z);
-      const shade=.76+.18*Math.sin(v*7+center.y*2)+.08*Math.sin(v*17);
-      colors.push(barkTone.r*shade,barkTone.g*shade,barkTone.b*shade);
-      if(i<steps&&j<sides){
-        const q=i*(sides+1)+j;
-        indices.push(q,q+sides+1,q+1,q+1,q+sides+1,q+sides+2);
-      }
-    }
-  }
-  const g=new THREE.BufferGeometry();
-  g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
-  g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
-  g.setIndex(indices);g.computeVertexNormals();
-  return g;
-}
-const woodMaterial=new THREE.MeshStandardMaterial({vertexColors:true,roughness:1});
-function makeTree(x,z,scale=1){
-  const groundY=terrainHeight(x,z);
-  const tree=new THREE.Group();
-  const type=Math.floor(rand()*5);
-  const variation=.88+rand()*.24;
-  // Five distinct species silhouettes, with extra random variation per individual.
-  const height=[22,29,24,20,26][type]*variation;
-  const bendAmount=[4.8,.7,1.5,3.6,2.8][type]*(.8+rand()*.4);
-  const bendSide=[1,0,-1,1,-1][type];
-  const bendZ=(rand()-.5)*([1.2,.8,2.8,3.8,1.5][type]);
-  const trunkPath=type===3 ? [
-    [0,0,0],
-    [bendAmount*.18,height*.23,bendZ*.12],
-    [bendAmount*.72,height*.48,bendZ*.36],
-    [bendAmount*.25,height*.72,bendZ*.72],
-    [bendAmount*.55,height,bendZ]
-  ] : [
-    [0,0,0],
-    [bendSide*bendAmount*.12,height*.25,bendZ*.12],
-    [bendSide*bendAmount*.42,height*.52,bendZ*.38],
-    [bendSide*bendAmount*.78,height*.78,bendZ*.72],
-    [bendSide*bendAmount,height,bendZ]
-  ];
-  const trunkR=[.9,.68,.48,.31,.16].map(v=>v*(.86+rand()*.28)*(type===2?1.22:1));
-  const woodParts=[taperedWood(trunkPath,trunkR)];
-  const branchCount=[8,5,9,11,7][type]+Math.floor(rand()*3);
-  const crownY=height*[.66,.77,.61,.64,.69][type];
-  for(let k=0;k<branchCount;k++){
-    const angle=(k/branchCount)*Math.PI*2+rand()*.95;
-    const startY=height*([.42,.56,.36,.38,.48][type]+rand()*.19);
-    const len=([4.0,2.7,5.2,4.8,3.8][type])+rand()*3.6;
-    const progress=startY/height;
-    const trunkX=trunkPath[4][0]*progress;
-    const trunkZ=trunkPath[4][2]*progress;
-    const directionBias=type===0? .65 : type===4?-.42:0;
-    const endX=trunkX+Math.cos(angle)*len+directionBias*len;
-    const endZ=trunkZ+Math.sin(angle)*len;
-    const endY=startY+1.2+rand()*([3.2,2.5,4.0,4.4,3.2][type]);
-    woodParts.push(taperedWood([
-      [trunkX,startY,trunkZ],
-      [trunkX+(endX-trunkX)*.48,startY+1.0,trunkZ+(endZ-trunkZ)*.48],
-      [endX,endY,endZ]
-    ],[type===2?.38:.31,.17,.025]));
-  }
-  // A forked crown on the unusual crooked species.
-  if(type===3){
-    for(const side of [-1,1]){
-      const bx=trunkPath[4][0],bz=trunkPath[4][2];
-      woodParts.push(taperedWood([
-        [bx*.8,height*.72,bz*.8],
-        [bx*.8+side*2.4,height*.88,bz*.8+1.1],
-        [bx*.8+side*4.1,height*1.02,bz*.8+1.8]
-      ],[.25,.13,.025]));
-    }
-  }
-  const allPos=[],allColor=[],allIndex=[];let offset=0;
-  for(const g of woodParts){
-    const p=g.attributes.position.array,col=g.attributes.color.array,idx=g.index.array;
-    allPos.push(...p);allColor.push(...col);for(let i=0;i<idx.length;i++)allIndex.push(idx[i]+offset);
-    offset+=p.length/3;g.dispose();
-  }
-  const woodGeo=new THREE.BufferGeometry();
-  woodGeo.setAttribute('position',new THREE.Float32BufferAttribute(allPos,3));
-  woodGeo.setAttribute('color',new THREE.Float32BufferAttribute(allColor,3));
-  woodGeo.setIndex(allIndex);woodGeo.computeVertexNormals();
-  const wood=new THREE.Mesh(woodGeo,woodMaterial);
-  wood.castShadow=true;wood.receiveShadow=true;tree.add(wood);
-
-  const spread=[5.1,3.8,8.4,6.3,5.5][type]*(.88+rand()*.24);
-  const clusters=[21,17,25,23,19][type]+Math.floor(rand()*5);
-  for(let j=0;j<clusters;j++){
-    const angle=j/clusters*Math.PI*2+rand()*.8;
-    const ring=(.12+rand()*.78)*spread;
-    const crownWidth=([2.05,1.75,2.55,2.15,2.0][type])+rand()*1.25;
-    const irregular=type===3?Math.sin(angle*3+rand())*.55:0;
-    const bias=type===0?Math.max(0,Math.cos(angle))*.75:0;
-    const localX=trunkPath[4][0]*.7+Math.cos(angle)*(ring+irregular)+bias;
-    const localZ=trunkPath[4][2]*.7+Math.sin(angle)*(ring+irregular);
-    const localY=crownY+(rand()-.42)*height*([.17,.12,.2,.23,.18][type]);
-    const materialIndex=Math.floor(rand()*leafMaterials.length);
-    treeDummy.position.set(x+localX*scale,groundY+localY*scale,z+localZ*scale);
-    treeDummy.rotation.set((rand()-.5)*.2,rand()*Math.PI*2,(rand()-.5)*.2);
-    const narrow=type===1?.72:1;
-    const broad=type===2?1.2:1;
-    treeDummy.scale.set(
-      crownWidth*scale*(.9+rand()*.38)*narrow*broad,
-      crownWidth*scale*(.72+rand()*.32),
-      crownWidth*scale*(.9+rand()*.38)*narrow*broad
-    );
-    treeDummy.updateMatrix();
-    canopyMeshes[materialIndex].setMatrixAt(canopyCounts[materialIndex]++,treeDummy.matrix);
-  }
-  // Species-specific crown tops: pointed, broad, lopsided, or multi-peaked.
-  const topCount=type===2?6:type===1?2:type===3?5:3;
-  for(let j=0;j<topCount;j++){
-    const a=rand()*Math.PI*2;
-    const r=rand()*spread*(type===2?.42:.25);
-    const materialIndex=Math.floor(rand()*leafMaterials.length);
-    const leanX=type===0?1.5:type===4?-1.2:0;
-    treeDummy.position.set(
-      x+(trunkPath[4][0]+Math.cos(a)*r+leanX)*scale,
-      groundY+(height*[.98,1.04,.88,1.0,.96][type]+rand()*2.2)*scale,
-      z+(trunkPath[4][2]+Math.sin(a)*r)*scale
-    );
-    treeDummy.rotation.set(0,rand()*Math.PI*2,0);
-    const s=([2.3,1.7,2.8,2.2,2.0][type])+rand()*1.0;
-    treeDummy.scale.set(s*scale*(type===2?1.25:1),s*.9*scale,s*scale*(type===2?1.25:1));
-    treeDummy.updateMatrix();
-    canopyMeshes[materialIndex].setMatrixAt(canopyCounts[materialIndex]++,treeDummy.matrix);
-  }
-
-  // One species color and one distinctive fruit shape per tree.
-  const fruitColorIndex=Math.floor(rand()*fruitMaterials.length);
-  const fruitShapeIndex=Math.floor(rand()*fruitGeometries.length);
-  const fruitBatch=fruitColorIndex*fruitGeometries.length+fruitShapeIndex;
-  const fruitCount=5+Math.floor(rand()*4);
-  for(let f=0;f<fruitCount;f++){
-    const angle=rand()*Math.PI*2;
-    const ring=spread*(.42+rand()*.48);
-    const fx=trunkPath[4][0]*.65+Math.cos(angle)*ring;
-    const fz=trunkPath[4][2]*.65+Math.sin(angle)*ring;
-    const fy=crownY+(rand()-.35)*height*.13;
-    const fruitSize=(.62+rand()*.42)*scale;
-    treeDummy.position.set(x+fx*scale,groundY+fy*scale,z+fz*scale);
-    treeDummy.rotation.set(rand()*.7,rand()*Math.PI*2,rand()*.7);
-    treeDummy.scale.set(fruitSize*.82,fruitSize*(1.05+rand()*.65),fruitSize*.82);
-    treeDummy.updateMatrix();
-    alienFruitMeshes[fruitBatch].setMatrixAt(alienFruitCounts[fruitBatch]++,treeDummy.matrix);
-  }
-  // Only a small minority of trees have fallen fruit on the ground.
-  if(rand()<.16){
-    const drops=1+(rand()<.28?1:0);
-    for(let d=0;d<drops;d++){
-      fallenFruitTrees.push({x:x+(rand()-.5)*spread*1.5,z:z+(rand()-.5)*spread*1.5,
-        color:fruitColorIndex,shape:fruitShapeIndex,size:.48+rand()*.28,rotation:rand()*Math.PI*2});
-    }
-  }
-
-  tree.position.set(x,groundY,z);
-  tree.scale.setScalar(scale);
-  tree.rotation.y=0;
-  worldRoot.add(tree);
-}
-// Mature trees placed with minimum spacing so their crowns do not merge.
-const forestPositions=[];
-let forestAttempts=0;
-while(forestPositions.length<54 && forestAttempts<1800){
-  forestAttempts++;
-  const angle=rand()*Math.PI*2, radius=66+rand()*100;
-  const x=Math.cos(angle)*radius,z=Math.sin(angle)*radius;
-  if(!inSteppes(x,z) || inRainforest(x,z) || x*x+z*z<3000) continue;
-  const minGap=29;
-  if(forestPositions.some(p=>(p.x-x)**2+(p.z-z)**2<minGap*minGap)) continue;
-  forestPositions.push({x,z});
-}
-for(const p of forestPositions) makeTree(p.x,p.z,0.88+rand()*.20);
-
-// Region 2: unmistakably dense rainforest, close to the initial view.
-const rainforestPositions=[];
-let rainforestAttempts=0;
-while(rainforestPositions.length<245 && rainforestAttempts<36000){
-  rainforestAttempts++;
-  const angle=rand()*Math.PI*2;
-  const radius=Math.sqrt(rand())*(1+0.12*Math.sin(angle*3+1.4)+0.075*Math.cos(angle*5-.98)+0.045*Math.sin(angle*7+1.4));
-  const x=rainforestCenter.x+Math.cos(angle)*radius*106;
-  const z=rainforestCenter.z+Math.sin(angle)*radius*99;
-  if(Math.abs(x)>size*.49 || Math.abs(z)>size*.49) continue;
-  if(nearRainforestRoad(x,z,5.5)) continue;
-  if(rainforestPositions.some(p=>(p.x-x)**2+(p.z-z)**2<11.5*11.5)) continue;
-  rainforestPositions.push({x,z});
-}
-for(const p of rainforestPositions) makeTree(p.x,p.z,1.12+rand()*.22);
-
-// Low understory shrubs fill the spaces beneath the tall rainforest canopy.
-const shrubGeometry=new THREE.SphereGeometry(1,12,9);
-const shrubMaterials=[0x174b31,0x23643c,0x397b43,0x4d8747].map(color=>
-  new THREE.MeshStandardMaterial({color,roughness:1})
-);
-const shrubMeshes=shrubMaterials.map(m=>new THREE.InstancedMesh(shrubGeometry,m,500));
-const shrubCounts=shrubMeshes.map(()=>0);
-for(let i=0;i<1800;i++){
-  const a=rand()*Math.PI*2;
-  const r=Math.sqrt(rand())*(1+0.12*Math.sin(a*3+1.4)+0.075*Math.cos(a*5-.98)+0.045*Math.sin(a*7+1.4));
-  const x=rainforestCenter.x+Math.cos(a)*r*108;
-  const z=rainforestCenter.z+Math.sin(a)*r*101;
-  if(Math.abs(x)>size*.49 || Math.abs(z)>size*.49 || nearRainforestRoad(x,z,2.5)) continue;
-  treeDummy.position.set(x,terrainHeight(x,z)+0.65+rand()*.55,z);
-  treeDummy.rotation.set(rand()*.25,rand()*Math.PI*2,rand()*.25);
-  const width=1.1+rand()*1.45;
-  treeDummy.scale.set(width,0.65+rand()*.75,width*(0.8+rand()*.5));
-  treeDummy.updateMatrix();
-  const bucket=Math.floor(rand()*shrubMeshes.length);
-  shrubMeshes[bucket].setMatrixAt(shrubCounts[bucket]++,treeDummy.matrix);
-}
-shrubMeshes.forEach((m,i)=>{m.count=shrubCounts[i];m.instanceMatrix.needsUpdate=true;worldRoot.add(m);});
-
-// Weathered boulders: individually varied, rounded silhouettes with subtle surface irregularity.
-const rockMaterials=[0x625c60,0x77716b,0x555e60,0x82796e,0x68666b].map(color=>new THREE.MeshStandardMaterial({color,roughness:.98,flatShading:false}));
-const rockGeometries=[];
-for(let v=0;v<9;v++){
-  const geo=new THREE.IcosahedronGeometry(1,2);
-  const p=geo.attributes.position;
-  for(let j=0;j<p.count;j++){
-    const x=p.getX(j),y=p.getY(j),z=p.getZ(j);
-    const n=1+Math.sin(x*7.1+v*2.3)*.075+Math.cos(z*8.4-v)*.055+Math.sin(y*9+v)*.035;
-    p.setXYZ(j,x*n,y*n*(.82+((v%3)*.09)),z*n);
-  }
-  geo.computeVertexNormals();
-  rockGeometries.push(geo);
-}
-const rockMeshes=rockGeometries.map((geo,i)=>new THREE.InstancedMesh(geo,rockMaterials[i%rockMaterials.length],38));
-const rockCounts=rockMeshes.map(()=>0);
-for(let i=0;i<260;i++){
-  const x=(rand()-.5)*size*.9,z=(rand()-.5)*size*.9;
-  if(!inWorldBiome(x,z)) continue;
-  const y=terrainHeight(x,z);
-  dummy.position.set(x,y+.22,z);
-  dummy.rotation.set(rand()*.45,rand()*Math.PI*2,rand()*.45);
-  const sx=.45+rand()*2.0, sy=.35+rand()*1.15, sz=.4+rand()*1.8;
-  dummy.scale.set(sx,sy,sz);
-  dummy.updateMatrix();
-  const variant=Math.floor(rand()*rockMeshes.length);
-  rockMeshes[variant].setMatrixAt(rockCounts[variant]++,dummy.matrix);
-}
-rockMeshes.forEach((mesh,i)=>{
-  mesh.count=rockCounts[i];
-  mesh.instanceMatrix.needsUpdate=true;
-  mesh.castShadow=true; mesh.receiveShadow=true;
-  worldRoot.add(mesh);
-});
-
-// Distant mountain range removed as requested.
-// A small mineral pond in the low ground.
-// A small mineral pond in the low ground.
-const pond=new THREE.Mesh(new THREE.CircleGeometry(10,40),new THREE.MeshStandardMaterial({color:0x35a7a0,roughness:.28,metalness:.15,transparent:true,opacity:.9}));
-pond.rotation.x=-Math.PI/2; pond.position.set(17,terrainHeight(17,-13)+.08,-13); pond.scale.set(1.35,.72,1); worldRoot.add(pond);
-const shore=new THREE.Mesh(new THREE.RingGeometry(10,11.4,40),new THREE.MeshStandardMaterial({color:0xb3a17b,roughness:1,side:THREE.DoubleSide}));
-shore.rotation.x=-Math.PI/2; shore.position.copy(pond.position); shore.position.y+=.02; shore.scale.copy(pond.scale); worldRoot.add(shore);
-
-// Soft cloud forms on the horizon.
-const cloudMat=new THREE.MeshStandardMaterial({color:0xe0e5df,transparent:true,opacity:.42,roughness:1,depthWrite:false});
-for(let i=0;i<18;i++){
-  const cloud=new THREE.Mesh(new THREE.SphereGeometry(1,9,7),cloudMat);
-  const a=rand()*Math.PI*2,r=125+rand()*45;
-  cloud.position.set(Math.cos(a)*r,32+rand()*19,Math.sin(a)*r);
-  cloud.scale.set(12+rand()*15,3+rand()*5,7+rand()*10);
-  worldRoot.add(cloud);
-}
-
-// Falling leaves: a light breeze carries individual leaves through the forest.
-const fallingLeafGeo=new THREE.PlaneGeometry(.32,.18);
-const fallingLeafMat=new THREE.MeshStandardMaterial({color:0x8cae54,side:THREE.DoubleSide,roughness:1});
-const fallingLeaves=new THREE.InstancedMesh(fallingLeafGeo,fallingLeafMat,150);
-const leafMotion=[];
-for(let i=0;i<150;i++){
-  leafMotion.push({x:(rand()-.5)*260,y:5+rand()*32,z:(rand()-.5)*260,
-    speed:.7+rand()*1.2,phase:rand()*Math.PI*2,spin:rand()*Math.PI*2,size:.55+rand()*.9});
-}
-const clock=new THREE.Clock();
-canopyMeshes.forEach((m,i)=>{m.count=canopyCounts[i];m.instanceMatrix.needsUpdate=true;m.castShadow=true;m.receiveShadow=true;worldRoot.add(m);});
-// Add the rare fallen fruits after all trees have been generated.
-for(const drop of fallenFruitTrees){
-  const batch=drop.color*fruitGeometries.length+drop.shape;
-  const y=terrainHeight(drop.x,drop.z);
-  treeDummy.position.set(drop.x,y+drop.size*.42,drop.z);
-  treeDummy.rotation.set(Math.PI*.5,drop.rotation,rand()*.18);
-  treeDummy.scale.set(drop.size*.9,drop.size*.72,drop.size);
-  treeDummy.updateMatrix();
-  alienFruitMeshes[batch].setMatrixAt(alienFruitCounts[batch]++,treeDummy.matrix);
-}
-alienFruitMeshes.forEach((m,i)=>{
-  m.count=alienFruitCounts[i];
-  m.instanceMatrix.needsUpdate=true;
-  m.castShadow=true;
-  m.receiveShadow=true;
-  worldRoot.add(m);
-});
-worldRoot.add(fallingLeaves);
-
-// Playable explorer character with simple procedural walking animation.
-const player=new THREE.Group();
-const playerMaterials={
-  suit:new THREE.MeshStandardMaterial({color:0x1769aa,roughness:.72}),
-  dark:new THREE.MeshStandardMaterial({color:0x172b3a,roughness:.8}),
-  skin:new THREE.MeshStandardMaterial({color:0xe2ae83,roughness:.85}),
-  gold:new THREE.MeshStandardMaterial({color:0xffc857,metalness:.25,roughness:.45}),
-  visor:new THREE.MeshStandardMaterial({color:0x182c3c,metalness:.45,roughness:.25})
-};
-function playerPart(geometry,material,parent,x,y,z,sx=1,sy=1,sz=1){
-  const mesh=new THREE.Mesh(geometry,material);
-  mesh.position.set(x,y,z);mesh.scale.set(sx,sy,sz);
-  mesh.castShadow=true;mesh.receiveShadow=true;parent.add(mesh);return mesh;
-}
-const body=playerPart(new THREE.CapsuleGeometry(1.05,2.1,5,10),playerMaterials.suit,player,0,3.25,0,.82,1,.55);
-playerPart(new THREE.SphereGeometry(1,18,14),playerMaterials.skin,player,0,5.65,0,.72,.78,.68);
-playerPart(new THREE.SphereGeometry(.76,18,14),playerMaterials.visor,player,0,5.78,-.43,.83,.53,.28);
-playerPart(new THREE.BoxGeometry(.34,.12,.08),playerMaterials.gold,player,0,5.68,-.7,1,1,1);
-playerPart(new THREE.BoxGeometry(1.5,.38,.72),playerMaterials.dark,player,0,4.25,.02,1,1,1);
-playerPart(new THREE.BoxGeometry(.22,.48,.16),playerMaterials.gold,player,0,4.25,-.39,1,1,1);
-const leftArm=new THREE.Group();leftArm.position.set(-1.02,4.15,0);player.add(leftArm);
-const rightArm=new THREE.Group();rightArm.position.set(1.02,4.15,0);player.add(rightArm);
-for(const arm of [leftArm,rightArm]){
-  playerPart(new THREE.CapsuleGeometry(.28,.95,4,8),playerMaterials.suit,arm,0,-.65,0,1,1,1);
-  playerPart(new THREE.SphereGeometry(.3,12,10),playerMaterials.skin,arm,0,-1.32,-.02,1,1,1);
-  playerPart(new THREE.BoxGeometry(.5,.16,.48),playerMaterials.gold,arm,0,-.24,0,1,1,1);
-}
-const leftLeg=new THREE.Group();leftLeg.position.set(-.48,2.15,0);player.add(leftLeg);
-const rightLeg=new THREE.Group();rightLeg.position.set(.48,2.15,0);player.add(rightLeg);
-for(const leg of [leftLeg,rightLeg]){
-  playerPart(new THREE.CapsuleGeometry(.34,.95,4,8),playerMaterials.dark,leg,0,-.83,0,1,1,1);
-  playerPart(new THREE.BoxGeometry(.66,.32,1.05),playerMaterials.gold,leg,0,-1.65,-.2,1,1,1);
-}
-player.position.set(0,terrainHeight(0,0),0);
-worldRoot.add(player);
-updateTerrainChunks(true);
-const pressedKeys=new Set();
-addEventListener('keydown',event=>{
-  if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(event.key)){
-    event.preventDefault();pressedKeys.add(event.key);
-  }
-});
-addEventListener('keyup',event=>pressedKeys.delete(event.key));
-addEventListener('blur',()=>pressedKeys.clear());
-let walkPhase=0;
-let cameraReady=false;
-function updatePlayer(delta){
-  let dx=0,dz=0;
-  if(pressedKeys.has('ArrowLeft')) dx-=1;
-  if(pressedKeys.has('ArrowRight')) dx+=1;
-  if(pressedKeys.has('ArrowUp')) dz-=1;
-  if(pressedKeys.has('ArrowDown')) dz+=1;
-  const moving=dx!==0||dz!==0;
-  if(moving){
-    const length=Math.hypot(dx,dz);dx/=length;dz/=length;
-    const speed=22;
-    player.position.x=THREE.MathUtils.clamp(player.position.x+dx*speed*delta,-WORLD_LIMIT,WORLD_LIMIT);
-    player.position.z=THREE.MathUtils.clamp(player.position.z+dz*speed*delta,-WORLD_LIMIT,WORLD_LIMIT);
-    updateTerrainChunks();
-    player.rotation.y=Math.atan2(-dx,-dz);
-    walkPhase+=delta*10;
-  }
-  const groundY=terrainHeight(player.position.x,player.position.z);
-  player.position.y=THREE.MathUtils.lerp(player.position.y,groundY,.35);
-  const swing=moving?Math.sin(walkPhase)*.62:0;
-  leftLeg.rotation.x=swing;rightLeg.rotation.x=-swing;
-  leftArm.rotation.x=-swing*.8;rightArm.rotation.x=swing*.8;
-  body.position.y=3.25+(moving?Math.abs(Math.sin(walkPhase*2))*.08:0);
-  const target=new THREE.Vector3(player.position.x*1.5,(player.position.y+3.2)*1.5,player.position.z*1.5);
-  if(!cameraReady){
-    camera.position.set(target.x,target.y+25.5,target.z+46.5);
-    controls.target.copy(target);controls.update();cameraReady=true;
-  }else{
-    const shift=target.clone().sub(controls.target);
-    camera.position.add(shift);
-    controls.target.copy(target);
-  }
-}
-
-function animate(){
-  requestAnimationFrame(animate);
-  const delta=Math.min(clock.getDelta(),0.05);
-  const t=clock.elapsedTime;
-  updatePlayer(delta);
-  grassWindUniforms.forEach((wind,i)=>{wind.value=t+i*.37;});
-  for(let i=0;i<leafMotion.length;i++){
-    const leaf=leafMotion[i];
-    leaf.y-=leaf.speed*.025;
-    leaf.x+=Math.sin(t*1.1+leaf.phase)*.025;
-    leaf.z+=Math.cos(t*.8+leaf.phase)*.018;
-    if(leaf.y<.2){leaf.y=12+rand()*22;leaf.x=(rand()-.5)*260;leaf.z=(rand()-.5)*260;}
-    treeDummy.position.set(leaf.x,leaf.y,leaf.z);
-    treeDummy.rotation.set(Math.sin(t+leaf.phase)*.7,leaf.spin+t*.8,Math.cos(t*.7+leaf.phase)*.6);
-    treeDummy.scale.set(leaf.size,leaf.size,leaf.size);
-    treeDummy.updateMatrix();
-    fallingLeaves.setMatrixAt(i,treeDummy.matrix);
-  }
-  fallingLeaves.instanceMatrix.needsUpdate=true;
-  controls.update();
-  renderer.render(scene,camera);
-}
-const startScreen=document.getElementById('startScreen');
-document.getElementById('startButton').addEventListener('click',()=>{
-  startScreen.classList.add('hidden');
-  applyGameLayout();
-  const fullscreenRequest=document.documentElement.requestFullscreen?.();
-  if(fullscreenRequest && screen.orientation?.lock){
-    fullscreenRequest.then(()=>screen.orientation.lock('landscape')).catch(()=>{});
-  }else if(screen.orientation?.lock){
-    screen.orientation.lock('landscape').catch(()=>{});
-  }
-});
-animate();
-addEventListener('resize',applyGameLayout);
-addEventListener('orientationchange',()=>setTimeout(applyGameLayout,150));
-document.getElementById('loading').classList.add('hide');
-setTimeout(()=>document.getElementById('loading')?.remove(),700);
+function marker(x,z,color=0xe7c47b,r=4){const [a,b]=mapPoint(x,z);const m=new THREE.Mesh(new THREE.CylinderGeometry(r*.65,r,r*1.8,7),mat(color,.65,.25));m.position.set(a,12,-b);root.add(m);const glow=new THREE.Mesh(new THREE.SphereGeometry(r*.45,10,8),new THREE.MeshBasicMaterial({color}));glow.position.set(a,18,-b);root.add(glow)}
+// Two separated continental plates: their facing margins echo the same ancient supercontinent fracture.
+land([[-410,-440],[-250,-470],[-120,-440],[-55,-385],[-82,-310],[-30,-255],[-85,-205],[-42,-145],[-100,-95],[-155,-112],[-215,-65],[-290,-90],[-350,-155],[-420,-225],[-455,-330]],0x5a5149,13);
+land([[60,80],[110,40],[165,65],[220,35],[290,65],[365,130],[420,220],[390,320],[330,405],[220,455],[110,430],[45,370],[10,285],[55,220],[5,155]],0x625b4c,14);
+// Biome patches on the northern continent.
+patch([[-405,-320],[-330,-385],[-230,-390],[-150,-350],[-175,-275],[-250,-250],[-335,-260]],0x282d31,15);
+patch([[-355,-210],[-290,-265],[-205,-250],[-145,-205],[-190,-150],[-280,-145],[-360,-170]],0x4b4543,15);
+patch([[-220,-115],[-155,-150],[-90,-125],[-70,-70],[-145,-48],[-220,-70]],0x424b50,15);
+patch([[-385,-70],[-300,-105],[-240,-65],[-245,-5],[-330,5],[-395,-25]],0x55534a,15);
+// Southern continent biomes.
+patch([[75,130],[130,95],[210,105],[275,145],[300,220],[250,275],[165,260],[95,220]],0x293e34,16);
+patch([[185,260],[250,240],[320,270],[330,335],[265,370],[195,345]],0x514d40,16);
+patch([[70,300],[125,270],[180,300],[170,370],[105,390],[55,350]],0x57554c,16);
+// Polar ice caps.
+patch([[-300,-452],[-230,-480],[-130,-470],[-80,-430],[-145,-405],[-245,-410]],0xb9c5c7,18);
+patch([[105,430],[180,455],[280,435],[350,390],[300,370],[200,390]],0xaebdc2,19);
+// Central spreading ridge and volcanic island arc.
+line([[-45,-80],[-15,-25],[15,35],[42,95],[65,145]],0xe46c43,2.2,13);
+const islandPositions=[[-34,-57],[-12,-5],[8,30],[27,69],[48,111],[4,82],[-25,42]];
+for(let i=0;i<islandPositions.length;i++){const [x,z]=islandPositions[i];const [a,b]=mapPoint(x*100,z*100);const island=new THREE.Mesh(new THREE.ConeGeometry(12+(i%3)*3,18+(i%2)*9,7),mat(0x50483f,.9));island.position.set(a,9,-b);root.add(island);const lava=new THREE.Mesh(new THREE.ConeGeometry(3,2,7),new THREE.MeshBasicMaterial({color:0xff713d}));lava.position.set(a,20,-b);root.add(lava);}
+// Basalt magnetite fields.
+for(let i=0;i<34;i++){const x=-315+(i%6)*17+(Math.sin(i*8)*7),z=-315+Math.floor(i/6)*16+(Math.cos(i*5)*8);const [a,b]=mapPoint(x*100,z*100);const h=8+(i%4)*5;const spire=new THREE.Mesh(new THREE.ConeGeometry(3.8+(i%3),h,5),mat(0x171d23,.42,.6));spire.position.set(a,17+h/2,-b);spire.rotation.z=(i%2?-.35:.35);root.add(spire)}
+// Faraday canyon system: branching dark trenches with luminous mineral seams.
+line([[-230,-190],[-205,-165],[-180,-150],[-155,-120]],0x8a63d8,1.8,17);line([[-205,-165],[-190,-125],[-170,-95]],0x39d4c5,1.1,17);
+for(let i=0;i<15;i++){const x=-226+i*4.5,z=-185+i*4.2;const [a,b]=mapPoint(x*100,z*100);const rock=new THREE.Mesh(new THREE.ConeGeometry(5,16+(i%4)*4,5),mat(0x24252c,.7,.25));rock.position.set(a,15,-b);root.add(rock)}
+// Acidic fens in the northern high-risk west.
+for(let i=0;i<13;i++){const x=-380+(i%4)*13,z=-115+Math.floor(i/4)*15;const [a,b]=mapPoint(x*100,z*100);const pool=new THREE.Mesh(new THREE.CircleGeometry(5+(i%3),16),mat(0x777d42,.28,.22));pool.rotation.x=-Math.PI/2;pool.position.set(a,16,-b);root.add(pool)}
+// Corroded plate forest: clustered metallic-bark trunks and dark crowns.
+for(let i=0;i<70;i++){const x=100+(i%10)*10+(Math.sin(i*4)*4),z=165+Math.floor(i/10)*12+(Math.cos(i*3)*5);const [a,b]=mapPoint(x*100,z*100);const trunk=new THREE.Mesh(new THREE.CylinderGeometry(1.8,3.2,16+(i%5)*2,6),mat(0x77706a,.82,.35));trunk.position.set(a,25,-b);root.add(trunk);const crown=new THREE.Mesh(new THREE.IcosahedronGeometry(5+(i%3),1),mat(0x343d39,.95,.12));crown.position.set(a,35+(i%5),-b);crown.scale.y=.65;root.add(crown)}
+// Yellow Shell: central settlement dome on the south-eastern safe frontier.
+{const [x,z]=mapPoint(30000,30000);const base=new THREE.Mesh(new THREE.CylinderGeometry(28,35,8,12),mat(0x3a4c4a,.65,.35));base.position.set(x,20,-z);root.add(base);const dome=new THREE.Mesh(new THREE.SphereGeometry(26,20,14,0,Math.PI*2,0,Math.PI/2),new THREE.MeshStandardMaterial({color:0xd8ad39,metalness:.35,roughness:.28,transparent:true,opacity:.9,side:THREE.DoubleSide}));dome.position.set(x,24,-z);root.add(dome);const ring=new THREE.Mesh(new THREE.TorusGeometry(29,2.2,8,48),mat(0xffd75c,.35,.55));ring.rotation.x=Math.PI/2;ring.position.set(x,25,-z);root.add(ring);marker(30000,30000,0xffd65a,5)}
+// Polar observatories and meteor impact sites.
+marker(-18000,-45500,0x9ce9ee,4);marker(24000,43500,0x9ce9ee,4);
+for(const [x,z] of [[-27000,-43800],[-12000,-44700],[17000,43000],[31000,41100]]){const [a,b]=mapPoint(x,z);const crater=new THREE.Mesh(new THREE.RingGeometry(4,7,18),mat(0x8b9299,.8,.3));crater.rotation.x=-Math.PI/2;crater.position.set(a,20,-b);root.add(crater)}
+// Labels for the main geographic features.
+label('NORTHERN CONTINENT · LAND OF STORMS',-25000,-38000,'#e6e0d4',.9);
+label('MAGNETITE BASALT WASTES',-30000,-32000,'#d4c8b6',.7);
+label('FARADAY CANYONS',-20000,-18000,'#c9a8ff',.7);
+label('ELECTROMAGNETIC ACID FENS',-33000,-9000,'#d8df83',.65);
+label('LEADEN OCEAN · GREAT RIFT',0,0,'#b6cbd8',.9);
+label('VOLCANIC ISLAND ARC',1000,6500,'#ff9b72',.7);
+label('SOUTHERN CONTINENT · CORELAND',22000,39000,'#e5e1cf',.9);
+label('CORRODED PLATE FORESTS',18000,22000,'#a8d6a8',.7);
+label('THE YELLOW SHELL',30000,30000,'#ffe07a',.62);
+label('UNKNOWN SOUTHERN FRONTIER',9000,39000,'#d4c8b6',.65);
+label('NORTH POLAR ICE SHELF',-18000,-46500,'#d8f4ff',.58);
+label('SOUTH POLAR ICE SHELF',23000,45500,'#d8f4ff',.58);
+// Subtle glowing magnetic field arcs.
+for(let i=0;i<5;i++){const pts=[];for(let j=0;j<=40;j++){const a=j/40*Math.PI*2;pts.push([Math.cos(a)*(120+i*28)*100,Math.sin(a)*(80+i*20)*100])}line(pts,0x315c6b,.22,2+i*.1)}
+function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)}
+addEventListener('resize',resize);
+document.getElementById('startButton').addEventListener('click',()=>{document.getElementById('startScreen').style.display='none';});
+const clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);const t=clock.getElapsedTime();root.rotation.y=Math.sin(t*.025)*.008;controls.update();renderer.render(scene,camera)}animate();
+document.getElementById('loading').classList.add('hide');setTimeout(()=>document.getElementById('loading')?.remove(),700);
 </script>
 </body>
 </html>
-<style>
-/* Hide all remaining informational HUD overlays during the world view */
-.hud .top,.hud .panel,.hud .hint{display:none!important}
-</style>
