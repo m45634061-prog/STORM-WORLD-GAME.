@@ -94,20 +94,27 @@ export const planetTerrainVertexShader = `
       }
       landMask/=25.0;
     }
-    float macro=terrainFbm(direction*uNoiseScale);
-    // Five restrained high-frequency layers break up broad blobs into rocky surface detail.
+    // Low-amplitude 3D domain warp breaks up repeated, stamp-like noise patterns.
+    vec3 warp=vec3(
+      noise3(direction*2.1+vec3(4.0,1.0,7.0)),
+      noise3(direction*2.4+vec3(9.0,5.0,2.0)),
+      noise3(direction*1.8+vec3(3.0,8.0,6.0))
+    );
+    vec3 terrainDirection=normalize(direction+warp*0.052);
+    float macro=terrainFbm(terrainDirection*uNoiseScale);
+    // Five octaves of fine rock structure: progressively smaller and less repetitive.
     float fineDetail=0.0;
     float detailAmplitude=1.0;
     float detailFrequency=8.0;
     for(int octave=0;octave<5;octave++){
-      fineDetail+=noise3(direction*uNoiseScale*detailFrequency)*detailAmplitude;
+      fineDetail+=noise3(terrainDirection*uNoiseScale*detailFrequency)*detailAmplitude;
       detailFrequency*=2.0;
       detailAmplitude*=0.5;
     }
-    // Cubic ridges create narrow mountain crests and sharper valleys.
-    float ridgeA=pow(1.0-abs(noise3(direction*uNoiseScale*3.0)),3.0);
-    float ridgeB=pow(1.0-abs(noise3(direction*uNoiseScale*6.0+vec3(11.0,4.0,7.0))),3.0);
-    float ridgeC=pow(1.0-abs(noise3(direction*uNoiseScale*12.0+vec3(3.0,17.0,5.0))),3.0);
+    // Higher-frequency ridged bands form broken mountain chains instead of soft blobs.
+    float ridgeA=pow(1.0-abs(noise3(terrainDirection*uNoiseScale*4.0)),3.0);
+    float ridgeB=pow(1.0-abs(noise3(terrainDirection*uNoiseScale*8.0+vec3(11.0,4.0,7.0))),3.0);
+    float ridgeC=pow(1.0-abs(noise3(terrainDirection*uNoiseScale*16.0+vec3(3.0,17.0,5.0))),3.0);
     float continental=max(0.0,macro+0.12);
     float mountainBelts=smoothstep(0.16,0.62,ridgeA+macro*0.18);
     float ridgeRelief=ridgeA*52.0+ridgeB*24.0+ridgeC*11.0;
@@ -118,8 +125,8 @@ export const planetTerrainVertexShader = `
     // Render ocean and land on one continuous surface: submerged shelf stays below sea level,
     // while the visible mesh is clamped to the exact sea radius until land emerges.
     float height=max(0.0,rawHeight);
-    vMoisture=clamp(0.5+0.32*noise3(direction*5.2)+0.18*noise3(direction*13.0),0.0,1.0);
-    vVolcanic=clamp(0.5+0.34*noise3(direction*8.0+vec3(17.0,3.0,9.0)),0.0,1.0);
+    vMoisture=clamp(0.5+0.32*noise3(terrainDirection*5.2)+0.18*noise3(terrainDirection*13.0),0.0,1.0);
+    vVolcanic=clamp(0.5+0.34*noise3(terrainDirection*8.0+vec3(17.0,3.0,9.0)),0.0,1.0);
     vLatitude=abs(direction.y);
     vec3 displaced=direction*(uRadius+height);
     vec4 worldPosition=modelMatrix*vec4(displaced,1.0);
@@ -142,6 +149,7 @@ export const planetTerrainFragmentShader = `
   uniform vec3 uOceanColor;
   uniform vec3 uLowlandColor;
   uniform vec3 uHighlandColor;
+  uniform vec3 uLightDirection;
   uniform float uSeaLevel;
   uniform sampler2D uGeographyMask;
   uniform bool uUseGeographyMask;
@@ -151,7 +159,10 @@ export const planetTerrainFragmentShader = `
     vec3 dy=dFdy(vWorldPosition);
     vec3 surfaceNormal=normalize(cross(dx,dy));
     vec3 radial=normalize(vWorldPosition);
+    if(dot(surfaceNormal,radial)<0.0) surfaceNormal=-surfaceNormal;
     float slope=1.0-abs(dot(surfaceNormal,radial));
+    float diffuse=max(dot(surfaceNormal,normalize(uLightDirection)),0.0);
+    float terrainLight=0.34+diffuse*0.92;
 
     // Clip with the same interpolated mask used to lower the terrain vertices.
     // This keeps the visible shoreline aligned with the actual displaced mesh.
@@ -160,7 +171,7 @@ export const planetTerrainFragmentShader = `
 
     // Ocean is shaded by this same sphere mesh, not by a second overlapping water sphere.
     if(coastMask<0.38){
-      gl_FragColor=vec4(uOceanColor,1.0);
+      gl_FragColor=vec4(uOceanColor*(0.48+diffuse*0.62),1.0);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
       return;
@@ -171,16 +182,16 @@ export const planetTerrainFragmentShader = `
     float mountain=smoothstep(125.0,285.0,vHeight);
     float snow=max(smoothstep(345.0,455.0,vHeight),smoothstep(0.82,0.96,vLatitude));
 
-    vec3 sand=vec3(0.784,0.588,0.306);
-    vec3 desert=vec3(0.70,0.48,0.22);
+    vec3 sand=vec3(0.62,0.42,0.26);
+    vec3 desert=vec3(0.62,0.34,0.20);
     vec3 olive=uLowlandColor;
-    vec3 forest=vec3(0.141,0.302,0.129);
-    vec3 volcanic=vec3(0.239,0.231,0.251);
+    vec3 forest=vec3(0.212,0.271,0.231);
+    vec3 volcanic=mix(uHighlandColor,vec3(0.227,0.208,0.259),vVolcanic);
     float dryEquatorial=(1.0-smoothstep(0.30,0.52,vMoisture))
                        *(1.0-smoothstep(0.38,0.82,vLatitude));
     float volcanicField=smoothstep(0.57,0.82,vVolcanic);
     float rockySlope=smoothstep(0.18,0.48,slope);
-    vec3 ice=vec3(0.70,0.73,0.72);
+    vec3 ice=vec3(0.43,0.45,0.48);
 
     vec3 lowColor=mix(olive,forest,smoothstep(0.15,0.78,plains));
     vec3 landColor=mix(sand,lowColor,smoothstep(0.0,1.0,plains));
@@ -190,7 +201,7 @@ export const planetTerrainFragmentShader = `
     landColor=mix(landColor,ice,snow);
     landColor=mix(landColor,sand,max(beach*0.78,1.0-landCoverage));
     vec3 finalColor=mix(uOceanColor,landColor,landCoverage);
-    gl_FragColor=vec4(finalColor,1.0);
+    gl_FragColor=vec4(finalColor*terrainLight,1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }
@@ -203,7 +214,8 @@ export function createHybridTerrainMaterial({
   geographyMask = null,
   oceanColor = 0x343b49,
   lowlandColor = 0x786047,
-  highlandColor = 0xcbd4d8
+  highlandColor = 0x2b2d30,
+  lightDirection = new THREE.Vector3(-0.78,0.32,0.54)
 }) {
   return new THREE.ShaderMaterial({
     uniforms: {
@@ -215,6 +227,7 @@ export function createHybridTerrainMaterial({
       uOceanColor: { value: new THREE.Color(oceanColor) },
       uLowlandColor: { value: new THREE.Color(lowlandColor) },
       uHighlandColor: { value: new THREE.Color(highlandColor) },
+      uLightDirection: { value: lightDirection.clone().normalize() },
       uSeaLevel: { value: 0 }
     },
     vertexShader: planetTerrainVertexShader,
