@@ -30,13 +30,13 @@ import * as THREE from 'three';
 import {OrbitControls} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js';
 
 const host=document.getElementById('world');
-const scene=new THREE.Scene();scene.background=new THREE.Color(0x9aa09a);scene.fog=new THREE.Fog(0x9aa09a,115,255);
-const camera=new THREE.PerspectiveCamera(39,innerWidth/innerHeight,.1,650);
-camera.position.set(92,125,112);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x9aa09a);scene.fog=null;
+const camera=new THREE.PerspectiveCamera(45,innerWidth/innerHeight,.1,900);
+camera.position.set(205,245,205);
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight);
 renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;host.appendChild(renderer.domElement);
-const controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,2,0);controls.enableDamping=true;controls.dampingFactor=.06;controls.minDistance=65;controls.maxDistance=235;controls.maxPolarAngle=1.28;controls.minPolarAngle=.38;controls.maxAzimuthAngle=1.4;controls.minAzimuthAngle=-1.4;
+const controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,0,0);controls.enableDamping=true;controls.dampingFactor=.06;controls.minDistance=105;controls.maxDistance=420;controls.maxPolarAngle=1.28;controls.minPolarAngle=.38;controls.maxAzimuthAngle=1.4;controls.minAzimuthAngle=-1.4;
 scene.add(new THREE.HemisphereLight(0xe1e7dc,0x4c4a40,2.0));
 const sun=new THREE.DirectionalLight(0xffe2b5,3.0);sun.position.set(-75,125,65);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-100;sun.shadow.camera.right=100;sun.shadow.camera.top=100;sun.shadow.camera.bottom=-100;sun.shadow.bias=-.0003;scene.add(sun);
 const fill=new THREE.DirectionalLight(0x9bb6c3,.75);fill.position.set(80,45,-80);scene.add(fill);
@@ -92,15 +92,15 @@ const seam=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new
 for(let i=0;i<30;i++)crystal(rand(-44,-25),rand(-75,0),rand(.3,.8));
 // The Yellow Shell outpost: detailed hexagonal habitat and perimeter machinery
 const hx=70,hz=8,hy=terrainY(hx,hz);
-const foundation=new THREE.Mesh(new THREE.CylinderGeometry(14,16,2.2,12),M.metal);foundation.position.set(hx,hy+1,hz);foundation.castShadow=true;world.add(foundation);
-const dome=new THREE.Mesh(new THREE.SphereGeometry(11,16,12,0,Math.PI*2,0,Math.PI/2),new THREE.MeshStandardMaterial({color:0xd4b63e,roughness:.36,metalness:.3,transparent:true,opacity:.96}));dome.position.set(hx,hy+2.1,hz);dome.castShadow=true;world.add(dome);
-const ring=new THREE.Mesh(new THREE.TorusGeometry(13,.65,8,48),M.yellow);ring.rotation.x=Math.PI/2;ring.position.set(hx,hy+2.2,hz);world.add(ring);
-for(let i=0;i<12;i++){const a=i*Math.PI/6,x=hx+Math.cos(a)*13,z=hz+Math.sin(a)*13;const post=new THREE.Mesh(new THREE.CylinderGeometry(.28,.42,3.4,6),M.rust);post.position.set(x,hy+1.7,z);post.castShadow=true;world.add(post);const lamp=new THREE.Mesh(new THREE.SphereGeometry(.42,8,8),M.yellow);lamp.position.set(x,hy+3.6,z);world.add(lamp)}
+const foundation=new THREE.Mesh(new THREE.CylinderGeometry(27,30,3.4,12),M.metal);foundation.position.set(hx,hy+1.7,hz);foundation.castShadow=true;world.add(foundation);
+const dome=new THREE.Mesh(new THREE.SphereGeometry(24,24,16,0,Math.PI*2,0,Math.PI/2),new THREE.MeshStandardMaterial({color:0xd4b63e,roughness:.36,metalness:.3,transparent:true,opacity:.96}));dome.position.set(hx,hy+3.4,hz);dome.castShadow=true;world.add(dome);
+const ring=new THREE.Mesh(new THREE.TorusGeometry(28,.95,8,64),M.yellow);ring.rotation.x=Math.PI/2;ring.position.set(hx,hy+3.6,hz);world.add(ring);
+for(let i=0;i<12;i++){const a=i*Math.PI/6,x=hx+Math.cos(a)*28,z=hz+Math.sin(a)*28;const post=new THREE.Mesh(new THREE.CylinderGeometry(.42,.58,6.2,6),M.rust);post.position.set(x,hy+3.1,z);post.castShadow=true;world.add(post);const lamp=new THREE.Mesh(new THREE.SphereGeometry(.42,8,8),M.yellow);lamp.position.set(x,hy+6.4,z);world.add(lamp)}
 // connected research modules
-for(let i=0;i<3;i++){const a=i*2.1,x=hx+Math.cos(a)*20,z=hz+Math.sin(a)*17;const module=box(x,terrainY(x,z)+2,z,7,4,6,M.metal,a);const roof=box(x,terrainY(x,z)+4.2,z,7.5,.55,6.5,M.yellow,a);for(let k=-1;k<=1;k++){const win=box(x+k*1.8,terrainY(x,z)+2.2,z+3.05,1.1,1.2,.12,M.glass,a)}}
+for(let i=0;i<3;i++){const a=i*2.1,x=hx+Math.cos(a)*42,z=hz+Math.sin(a)*36;const module=box(x,terrainY(x,z)+3,z,13,6,11,M.metal,a);const roof=box(x,terrainY(x,z)+6.2,z,13.8,.8,11.8,M.yellow,a);for(let k=-1;k<=1;k++){const win=box(x+k*3.2,terrainY(x,z)+3.2,z+5.55,2,2,.16,M.glass,a)}}
 // perimeter fence, pylons, solar collectors
-for(let i=0;i<24;i++){const a=i*Math.PI*2/24,x=hx+Math.cos(a)*25,z=hz+Math.sin(a)*25;const p=new THREE.Mesh(new THREE.CylinderGeometry(.16,.25,2.7,6),M.rust);p.position.set(x,terrainY(x,z)+1.35,z);p.castShadow=true;world.add(p)}
-for(let i=0;i<4;i++){const x=hx-22+i*14,z=hz-30;const stand=box(x,terrainY(x,z)+2,z,1,4,1,M.metal);const panel=box(x,terrainY(x,z)+4.2,z-1,8,.22,4,mat(0x273e4a,.3,.65),-.3);panel.castShadow=true}
+for(let i=0;i<24;i++){const a=i*Math.PI*2/24,x=hx+Math.cos(a)*54,z=hz+Math.sin(a)*54;const p=new THREE.Mesh(new THREE.CylinderGeometry(.16,.25,2.7,6),M.rust);p.position.set(x,terrainY(x,z)+1.35,z);p.castShadow=true;world.add(p)}
+for(let i=0;i<4;i++){const x=hx-42+i*28,z=hz-62;const stand=box(x,terrainY(x,z)+3,z,1.8,6,1.8,M.metal);const panel=box(x,terrainY(x,z)+6.4,z-2,15,.35,8,mat(0x273e4a,.3,.65),-.3);panel.castShadow=true}
 // ruined expedition structures and crashed lander
 function ruin(x,z,rot=0){box(x,terrainY(x,z)+1.3,z,9,2.6,7,M.rust,rot);box(x-1,terrainY(x,z)+3,z,4,.35,7,M.darkRock,rot);for(let k=0;k<3;k++){const beam=new THREE.Mesh(new THREE.CylinderGeometry(.16,.2,rand(4,7),6),M.metal);beam.position.set(x+rand(-4,4),terrainY(x,z)+rand(1,4),z+rand(-3,3));beam.rotation.z=rand(-1.1,1.1);beam.castShadow=true;world.add(beam)}}
 ruin(-78,48,.3);ruin(-92,-43,-.4);ruin(5,72,.8);
@@ -110,8 +110,15 @@ for(let i=0;i<24;i++){const x=rand(-95,35),z=rand(-95,95);const crate=box(x,terr
 // small alien growths, dry roots, fungal bulbs
 for(let i=0;i<65;i++){const x=rand(-20,115),z=rand(-95,95);if(Math.abs(x-hx)<18&&Math.abs(z-hz)<17)continue;const bulb=new THREE.Mesh(new THREE.SphereGeometry(rand(.25,.7),8,7),pick([M.rust,M.glow,M.leaf]));bulb.scale.y=rand(.7,1.7);bulb.position.set(x,terrainY(x,z)+.5,z);bulb.castShadow=true;world.add(bulb)}
 for(let i=0;i<45;i++){const x=rand(-110,110),z=rand(-105,105);const rootline=new THREE.Mesh(new THREE.CylinderGeometry(.035,.08,rand(1,4),5),M.wood);rootline.position.set(x,terrainY(x,z)+.25,z);rootline.rotation.z=rand(-1.3,1.3);rootline.castShadow=true;world.add(rootline)}
-// atmospheric haze pockets and floating ash specks
-const dustGeo=new THREE.BufferGeometry();const dust=[];for(let i=0;i<600;i++)dust.push(rand(-125,125),rand(2,26),rand(-125,125));dustGeo.setAttribute('position',new THREE.Float32BufferAttribute(dust,3));const dustMat=new THREE.PointsMaterial({color:0xd7c9a5,size:.24,transparent:true,opacity:.38});const dustCloud=new THREE.Points(dustGeo,dustMat);world.add(dustCloud);
+// Soft alien grass: dense low blades in clear air, with a gentle wind animation.
+const grassMat=new THREE.MeshStandardMaterial({color:0x66764b,roughness:1,side:THREE.DoubleSide});
+const grassGeo=new THREE.ConeGeometry(.095,.8,3);grassGeo.translate(0,.4,0);
+const grass=new THREE.InstancedMesh(grassGeo,grassMat,7200);grass.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+const grassDummy=new THREE.Object3D();const grassBase=[];
+for(let i=0;i<7200;i++){const x=rand(-119,119),z=rand(-116,116);if(Math.abs(x-hx)<34&&Math.abs(z-hz)<37)continue;const y=terrainY(x,z);grassDummy.position.set(x,y+.04,z);grassDummy.rotation.set(rand(-.08,.08),rand(0,6),rand(-.18,.18));const scale=rand(.45,1.25);grassDummy.scale.set(scale,scale,scale);grassDummy.updateMatrix();grass.setMatrixAt(i,grassDummy.matrix);grassBase.push({x,y,z,scale,phase:rand(0,6)});}
+grass.instanceMatrix.needsUpdate=true;world.add(grass);
+// A few taller tufts mark the damp ground around the alien forest.
+for(let i=0;i<95;i++){const x=rand(20,112),z=rand(-88,88);if(Math.abs(x-hx)<34&&Math.abs(z-hz)<37)continue;const tuft=new THREE.Group();for(let j=0;j<4;j++){const blade=new THREE.Mesh(new THREE.ConeGeometry(.13,rand(1,1.8),3),grassMat);blade.position.set(rand(-.3,.3),.55,rand(-.3,.3));blade.rotation.z=rand(-.25,.25);tuft.add(blade);}place(tuft,x,z,.05);}
 // terrain micro-details: pebble clusters and shallow weathering streaks
 for(let i=0;i<160;i++){const x=rand(-118,118),z=rand(-112,112);const peb=new THREE.Mesh(new THREE.SphereGeometry(rand(.12,.32),6,5),pick([M.pale,M.darkRock,M.rust]));peb.position.set(x,terrainY(x,z)+.12,z);peb.scale.set(1,.55,1.3);world.add(peb)}
 // scattered metal stakes and survey flags
@@ -123,6 +130,12 @@ for(let i=0;i<32;i++){const x=rand(-125,125),z=pick([-122,122]);const h=rand(9,2
 function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)}
 addEventListener('resize',resize);
 document.getElementById('startButton').addEventListener('click',()=>document.getElementById('startScreen').style.display='none');
-const clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);controls.update();dustCloud.rotation.y+=.00008;renderer.render(scene,camera)}animate();
+const clock=new THREE.Clock();
+const animatedCrystals=[];world.traverse(o=>{if(o.isMesh&&o.material===M.glow)animatedCrystals.push({o,baseY:o.position.y,phase:rand(0,6)});});
+function animate(){requestAnimationFrame(animate);const t=clock.getElapsedTime();controls.update();
+ // Wind gently bends the grass without moving the terrain.
+ for(let i=0;i<grassBase.length;i++){const b=grassBase[i];grassDummy.position.set(b.x,b.y+.04,b.z);grassDummy.rotation.set(Math.sin(t*1.1+b.phase)*.08,0,Math.sin(t*1.6+b.phase)*.22);grassDummy.scale.set(b.scale,b.scale,b.scale);grassDummy.updateMatrix();grass.setMatrixAt(i,grassDummy.matrix);}grass.instanceMatrix.needsUpdate=true;
+ for(const c of animatedCrystals){c.o.position.y=c.baseY+Math.sin(t*1.5+c.phase)*.12;c.o.material.emissiveIntensity=1.0+.35*Math.sin(t*2+c.phase);}
+ renderer.render(scene,camera)}animate();
 document.getElementById('loading').classList.add('hide');setTimeout(()=>document.getElementById('loading')?.remove(),700);
 </script></body></html>
