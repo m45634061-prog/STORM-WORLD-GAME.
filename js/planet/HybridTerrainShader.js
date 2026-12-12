@@ -126,6 +126,7 @@ export const planetTerrainVertexShader = `
 
 export const planetTerrainFragmentShader = `
   varying vec3 vPlanetDirection;
+  varying float vLandMask;
   varying float vHeight;
   varying vec3 vWorldPosition;
   varying float vMoisture;
