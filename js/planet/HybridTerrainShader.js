@@ -87,31 +87,33 @@ export const planetTerrainVertexShader = `
     if(uUseGeographyMask){
       vec2 texel=vec2(1.0/3072.0,1.0/1536.0);
       landMask=0.0;
-      landMask+=texture2D(uGeographyMask,geographicUV+texel*vec2(-2.0,-2.0)).r;
-      landMask+=texture2D(uGeographyMask,geographicUV+texel*vec2( 0.0,-2.0)).r;
-      landMask+=texture2D(uGeographyMask,geographicUV+texel*vec2( 2.0,-2.0)).r;
-      landMask+=texture2D(uGeographyMask,geographicUV+texel*vec2(-2.0, 0.0)).r;
-      landMask+=texture2D(uGeographyMask,geographicUV).r;
-      landMask+=texture2D(uGeographyMask,geographicUV+texel*vec2( 2.0, 0.0)).r;
-      landMask+=texture2D(uGeographyMask,geographicUV+texel*vec2(-2.0, 2.0)).r;
-      landMask+=texture2D(uGeographyMask,geographicUV+texel*vec2( 0.0, 2.0)).r;
-      landMask+=texture2D(uGeographyMask,geographicUV+texel*vec2( 2.0, 2.0)).r;
-      landMask/=9.0;
+      for(int y=-2;y<=2;y++){
+        for(int x=-2;x<=2;x++){
+          landMask+=texture2D(uGeographyMask,geographicUV+texel*vec2(float(x)*4.0,float(y)*4.0)).r;
+        }
+      }
+      landMask/=25.0;
     }
     float macro=terrainFbm(direction*uNoiseScale);
-    float detail=noise3(direction*uNoiseScale*32.0)*0.055
-                +noise3(direction*uNoiseScale*64.0)*0.022;
-    // Build a broad, submerged continental shelf and let it rise gradually through the shoreline.
-    // All distances here are metres: the planet radius is 5642 m, so relief stays modest relative to the globe.
-    float continental=max(0.0,macro+0.18);
-    float ridgeNoise=1.0-abs(noise3(direction*uNoiseScale*3.2));
-    ridgeNoise=ridgeNoise*ridgeNoise;
-    float mountainBelts=smoothstep(0.12,0.58,ridgeNoise+macro*0.22);
-    float landHeight=continental*0.68+mountainBelts*0.42+detail*0.22;
-    float coastalSlope=smoothstep(0.45,0.55,landMask);
-    float inlandRelief=clamp(landHeight* uRelief,0.0,180.0);
-    // Shelf: -80 m below sea level; ordinary coast/plains: about +20 m;
-    // highest procedural relief remains below +200 m above sea level.
+    // Five restrained high-frequency layers break up broad blobs into rocky surface detail.
+    float fineDetail=0.0;
+    float detailAmplitude=1.0;
+    float detailFrequency=8.0;
+    for(int octave=0;octave<5;octave++){
+      fineDetail+=noise3(direction*uNoiseScale*detailFrequency)*detailAmplitude;
+      detailFrequency*=2.0;
+      detailAmplitude*=0.5;
+    }
+    // Cubic ridges create narrow mountain crests and sharper valleys.
+    float ridgeA=pow(1.0-abs(noise3(direction*uNoiseScale*3.0)),3.0);
+    float ridgeB=pow(1.0-abs(noise3(direction*uNoiseScale*6.0+vec3(11.0,4.0,7.0))),3.0);
+    float ridgeC=pow(1.0-abs(noise3(direction*uNoiseScale*12.0+vec3(3.0,17.0,5.0))),3.0);
+    float continental=max(0.0,macro+0.12);
+    float mountainBelts=smoothstep(0.16,0.62,ridgeA+macro*0.18);
+    float ridgeRelief=ridgeA*52.0+ridgeB*24.0+ridgeC*11.0;
+    float inlandRelief=clamp(continental*28.0+mountainBelts*48.0+ridgeRelief+fineDetail*2.2,0.0,180.0);
+    // A wide, submerged shelf eases into low coastal land; no fixed uplift is applied to the whole continent.
+    float coastalSlope=smoothstep(0.34,0.66,landMask);
     float height=-80.0+coastalSlope*(100.0+inlandRelief);
     vMoisture=clamp(0.5+0.32*noise3(direction*5.2)+0.18*noise3(direction*13.0),0.0,1.0);
     vVolcanic=clamp(0.5+0.34*noise3(direction*8.0+vec3(17.0,3.0,9.0)),0.0,1.0);
@@ -159,11 +161,11 @@ export const planetTerrainFragmentShader = `
     float mountain=smoothstep(125.0,285.0,vHeight);
     float snow=max(smoothstep(345.0,455.0,vHeight),smoothstep(0.82,0.96,vLatitude));
 
-    vec3 sand=vec3(0.52,0.34,0.16);
+    vec3 sand=vec3(0.784,0.588,0.306);
     vec3 desert=vec3(0.70,0.48,0.22);
     vec3 olive=uLowlandColor;
-    vec3 forest=vec3(0.075,0.16,0.105);
-    vec3 volcanic=vec3(0.29,0.29,0.31);
+    vec3 forest=vec3(0.141,0.302,0.129);
+    vec3 volcanic=vec3(0.239,0.231,0.251);
     float dryEquatorial=(1.0-smoothstep(0.30,0.52,vMoisture))
                        *(1.0-smoothstep(0.38,0.82,vLatitude));
     float volcanicField=smoothstep(0.57,0.82,vVolcanic);
