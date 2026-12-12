@@ -33,8 +33,8 @@ const host=document.getElementById('world');
 const scene=new THREE.Scene();
 scene.background=new THREE.Color(0x9aa09a);
 scene.fog=null;
-const camera=new THREE.PerspectiveCamera(52,innerWidth/innerHeight,.1,4200);
-camera.position.set(900,1050,900);
+const camera=new THREE.PerspectiveCamera(52,innerWidth/innerHeight,.1,12000);
+camera.position.set(7000,5200,7000);
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));
 renderer.setSize(innerWidth,innerHeight);
@@ -46,8 +46,8 @@ const controls=new OrbitControls(camera,renderer.domElement);
 controls.target.set(0,0,0);
 controls.enableDamping=true;
 controls.dampingFactor=.06;
-controls.minDistance=360;
-controls.maxDistance=2400;
+controls.minDistance=1200;
+controls.maxDistance=9000;
 controls.maxPolarAngle=1.28;
 controls.minPolarAngle=.38;
 controls.maxAzimuthAngle=1.4;
@@ -60,9 +60,9 @@ const fill=new THREE.DirectionalLight(0x9bb6c3,.75);
 fill.position.set(80,45,-80);
 scene.add(fill);
 const world=new THREE.Group();
-world.scale.setScalar(4.1);
+// Standard scale: 1 Three.js unit = 1 metre. The terrain is 3.3 km wide.
 scene.add(world);
-const terrainY=(x,z)=>{
+const terrainYBase=(x,z)=>{
  // Broad continuous landforms: the hills and plateaus are the ground itself,
  // not rocks or separate polygon mounds.
  const rolling=2.4*Math.sin(x*.031)+2.1*Math.cos(z*.034)
@@ -84,9 +84,12 @@ const terrainY=(x,z)=>{
  return -1.1+rolling+mesaWest+mesaEast+highSteppe+longRidge+rollingHills+basinA+basinB+shallowValley;
 };
 // The world is intentionally empty except for its continuous natural ground.
+// Keep 220 x 220 segments while scaling the complete original landform to 3300 m.
+const terrainScale=3300/420;
+const terrainY=(x,z)=>terrainYBase(x/terrainScale,z/terrainScale)*terrainScale;
 const terrainGeo=new THREE.BufferGeometry();
 const terrainVertices=[],terrainIndices=[];
-const terrainSegments=220,terrainSize=420;
+const terrainSegments=220,terrainSize=3300;
 for(let iz=0;iz<=terrainSegments;iz++){
  for(let ix=0;ix<=terrainSegments;ix++){
   const x=-terrainSize/2+terrainSize*ix/terrainSegments;
