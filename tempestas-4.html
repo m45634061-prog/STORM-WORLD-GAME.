@@ -23,7 +23,8 @@ button{margin-top:12px;border:0;border-radius:7px;padding:10px 14px;background:#
 <div id="loading">جاري إنشاء Tempestas-4 الكروي...</div>
 <section id="panel">
   <h1>TEMPESTAS-4</h1>
-  <p>نموذج كروي تجريبي — نصف القطر 5.642 كم</p>
+  <p>قارتان عظميان ومحيط رصاصي — نصف القطر 5.642 كم</p>
+  <div class="stat"><span>الجغرافيا</span><b>قارتان + جزر بركانية</b></div>
   <div class="stat"><span>شكل العالم</span><b>Cube-Sphere</b></div>
   <div class="stat"><span>وحدات LOD النشطة</span><b id="lod">6</b></div>
   <div class="stat"><span>الوقت المحلي</span><b id="time">08:00</b></div>
@@ -69,42 +70,77 @@ sun.position.set(-12000, 9000, 8000);
 scene.add(sun);
 
 function createGeographyMask() {
-  const width = 1024, height = 512;
+  const width = 1536, height = 768;
   const canvas = document.createElement('canvas');
   canvas.width = width; canvas.height = height;
   const ctx = canvas.getContext('2d');
   const image = ctx.createImageData(width, height);
-  const smooth = (a,b,v) => { const t=THREE.MathUtils.clamp((v-a)/(b-a),0,1); return t*t*(3-2*t); };
-  const gauss = (v,c,w) => Math.exp(-Math.pow((v-c)/w,2));
-  for (let y=0; y<height; y++) {
-    const lat = (0.5-y/height)*Math.PI;
-    for (let x=0; x<width; x++) {
-      const lon = (x/width-0.5)*Math.PI*2;
-      const px = lon * Math.cos(lat);
-      const py = lat;
-      const north = 1-smooth(0.73,1.02,Math.sqrt(Math.pow((px+0.55)/0.92,2)+Math.pow((py-0.28)/0.43,2)));
-      const south = 1-smooth(0.72,1.03,Math.sqrt(Math.pow((px-0.48)/0.95,2)+Math.pow((py+0.30)/0.42,2)));
-      const polarNorth = smooth(1.20,1.42,lat);
-      const polarSouth = smooth(1.20,1.42,-lat);
-      const islands = Math.max(
-        gauss(px,-0.40,0.075)*gauss(py,0.02,0.12),
-        gauss(px,0.05,0.075)*gauss(py,0.00,0.10),
-        gauss(px,0.48,0.075)*gauss(py,-0.02,0.12)
-      );
-      const land = Math.max(north,south,polarNorth,polarSouth,islands*0.95);
+
+  // Hand-planned story geography in projected longitude/latitude space.
+  // The northern and southern landmasses remain separated by one global ocean.
+  const northContinent = [
+    [-1.10,0.10],[-1.02,0.34],[-0.83,0.57],[-0.58,0.72],[-0.30,0.76],
+    [-0.06,0.66],[0.08,0.48],[0.02,0.29],[-0.16,0.18],[-0.39,0.12],
+    [-0.62,0.02],[-0.88,-0.02]
+  ];
+  const southContinent = [
+    [-0.20,-0.25],[-0.04,-0.15],[0.18,-0.13],[0.39,-0.20],
+    [0.60,-0.18],[0.83,-0.30],[0.96,-0.49],[0.82,-0.67],
+    [0.58,-0.77],[0.30,-0.72],[0.10,-0.62],[-0.12,-0.52],
+    [-0.28,-0.39]
+  ];
+  const ridgeIslands = [
+    [-0.30,-0.015],[-0.13,0.025],[0.02,-0.005],[0.18,0.035],
+    [0.34,-0.015],[0.48,0.025]
+  ];
+  const pointInPolygon = (x,y,poly) => {
+    let inside = false;
+    for (let i=0,j=poly.length-1;i<poly.length;j=i++) {
+      const a=poly[i], b=poly[j];
+      if (((a[1]>y)!==(b[1]>y)) &&
+          (x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])) inside=!inside;
+    }
+    return inside;
+  };
+  const smooth = (a,b,v) => {
+    const t=THREE.MathUtils.clamp((v-a)/(b-a),0,1);
+    return t*t*(3-2*t);
+  };
+  const coastNoise = (x,y) =>
+    0.010*Math.sin(x*37+y*19)+0.007*Math.sin(x*71-y*43)+0.004*Math.cos(y*97+x*23);
+
+  for (let y=0;y<height;y++) {
+    const lat=(0.5-y/height)*Math.PI;
+    for (let x=0;x<width;x++) {
+      const lon=(x/width-0.5)*Math.PI*2;
+      const px=lon*Math.cos(lat), py=lat;
+      const jitter=coastNoise(px,py);
+      const north=pointInPolygon(px+jitter,py-jitter*0.4,northContinent);
+      const south=pointInPolygon(px-jitter,py+jitter*0.5,southContinent);
+      // A broken volcanic chain follows the central ocean ridge.
+      let islands=0;
+      for (let n=0;n<ridgeIslands.length;n++) {
+        const p=ridgeIslands[n];
+        const dx=(px-p[0])/(n%2===0?0.045:0.035);
+        const dy=(py-p[1])/0.060;
+        islands=Math.max(islands,1-smooth(0.72,1.18,Math.sqrt(dx*dx+dy*dy)));
+      }
+      const polarNorth=smooth(1.30,1.47,lat);
+      const polarSouth=smooth(1.30,1.47,-lat);
+      const land=Math.max(north?1:0,south?1:0,islands*0.96,polarNorth,polarSouth);
       const i=(y*width+x)*4;
-      const value=Math.round(land*255);
+      const value=Math.round(THREE.MathUtils.clamp(land,0,1)*255);
       image.data[i]=value; image.data[i+1]=value; image.data[i+2]=value; image.data[i+3]=255;
     }
   }
   ctx.putImageData(image,0,0);
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.NoColorSpace;
-  texture.wrapS = THREE.RepeatWrapping;
-  texture.wrapT = THREE.ClampToEdgeWrapping;
-  texture.minFilter = THREE.LinearMipmapLinearFilter;
-  texture.magFilter = THREE.LinearFilter;
-  texture.generateMipmaps = true;
+  const texture=new THREE.CanvasTexture(canvas);
+  texture.colorSpace=THREE.NoColorSpace;
+  texture.wrapS=THREE.RepeatWrapping;
+  texture.wrapT=THREE.ClampToEdgeWrapping;
+  texture.minFilter=THREE.LinearMipmapLinearFilter;
+  texture.magFilter=THREE.LinearFilter;
+  texture.generateMipmaps=true;
   return texture;
 }
 
