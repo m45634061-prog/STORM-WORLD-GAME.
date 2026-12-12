@@ -4,27 +4,27 @@ import * as THREE from 'three';
  * Cube-sphere patch geometry. Face coordinates are projected onto a sphere,
  * avoiding the severe UV/pole distortion of a latitude-longitude grid.
  */
+function cubeFaceDirection(face, u, v, radius) {
+  let p;
+  switch (face) {
+    case 0: p = new THREE.Vector3(1, v, -u); break;
+    case 1: p = new THREE.Vector3(-1, v, u); break;
+    case 2: p = new THREE.Vector3(u, 1, -v); break;
+    case 3: p = new THREE.Vector3(u, -1, v); break;
+    case 4: p = new THREE.Vector3(u, v, 1); break;
+    default: p = new THREE.Vector3(-u, v, -1); break;
+  }
+  return p.normalize().multiplyScalar(radius);
+}
+
 export function createQuadSpherePatch(face, u0, v0, size, radius, segments = 16) {
   const positions = [];
   const indices = [];
-  const direction = (u, v) => {
-    let p;
-    switch (face) {
-      case 0: p = new THREE.Vector3(1, v, -u); break;
-      case 1: p = new THREE.Vector3(-1, v, u); break;
-      case 2: p = new THREE.Vector3(u, 1, -v); break;
-      case 3: p = new THREE.Vector3(u, -1, v); break;
-      case 4: p = new THREE.Vector3(u, v, 1); break;
-      default: p = new THREE.Vector3(-u, v, -1); break;
-    }
-    return p.normalize().multiplyScalar(radius);
-  };
-
   for (let y = 0; y <= segments; y++) {
     for (let x = 0; x <= segments; x++) {
       const u = u0 + (x / segments) * size;
       const v = v0 + (y / segments) * size;
-      const p = direction(u, v);
+      const p = cubeFaceDirection(face, u, v, radius);
       positions.push(p.x, p.y, p.z);
     }
   }
@@ -113,10 +113,7 @@ export class PlanetLODManager {
   #updatePatch(patch, cameraPosition) {
     const centerU = patch.u + patch.size / 2;
     const centerV = patch.v + patch.size / 2;
-    const center = createQuadSpherePatch(patch.face, centerU, centerV, 0, this.radius, 1)
-      .getAttribute('position').getZ; // Center is calculated below without allocating a mesh.
-    void center;
-    const cubePoint = new THREE.Vector3(centerU, centerV, 1).normalize().multiplyScalar(this.radius);
+    const cubePoint = cubeFaceDirection(patch.face, centerU, centerV, this.radius);
     const distance = cameraPosition.distanceTo(cubePoint);
     const threshold = this.splitDistance / Math.pow(1.8, patch.depth);
     if (patch.depth < this.maxDepth && distance < threshold) this.#split(patch);
