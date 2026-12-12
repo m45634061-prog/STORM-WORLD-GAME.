@@ -178,6 +178,7 @@ const ocean = new THREE.Mesh(
 );
 ocean.name = 'Tempestas-4 Leaden Ocean';
 ocean.renderOrder = 1;
+ocean.visible = false; // Temporary diagnostic: isolate terrain rendering from ocean occlusion.
 planet.add(ocean);
 
 const atmosphere = new THREE.Mesh(
