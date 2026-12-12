@@ -92,7 +92,9 @@ export const planetTerrainVertexShader = `
     float mountainBelts=smoothstep(0.12,0.58,ridgeNoise+macro*0.22);
     float landHeight=24.0+continental*uRelief*0.68
                     +mountainBelts*uRelief*0.42+detail*uRelief*0.22;
-    float height=landHeight; // Coastline visibility is clipped per pixel in the fragment shader.
+    // Taper the terrain down to sea level at the coast so land does not appear suspended.
+    float coastElevation=smoothstep(0.34,0.62,landMask);
+    float height=landHeight*coastElevation;
     vMoisture=clamp(0.5+0.32*noise3(direction*5.2)+0.18*noise3(direction*13.0),0.0,1.0);
     vVolcanic=clamp(0.5+0.34*noise3(direction*8.0+vec3(17.0,3.0,9.0)),0.0,1.0);
     vLatitude=abs(direction.y);
