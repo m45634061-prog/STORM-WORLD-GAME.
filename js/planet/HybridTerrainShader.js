@@ -54,14 +54,29 @@ export const planetTerrainVertexShader = `
     return 42.0*dot(m*m,vec4(dot(p0,x0),dot(p1,x1),dot(p2,x2),dot(p3,x3)));
   }
 
+  float terrainFbm(vec3 p){
+    float value = 0.0;
+    float amplitude = 0.55;
+    float frequency = 1.0;
+    for(int octave=0; octave<4; octave++){
+      value += noise3(p * frequency) * amplitude;
+      frequency *= 2.0;
+      amplitude *= 0.5;
+    }
+    return value;
+  }
+
   void main(){
     vec3 direction=normalize(position);
     vec2 geographicUV=vec2(atan(direction.z,direction.x)/6.2831853+0.5,
                             asin(clamp(direction.y,-1.0,1.0))/3.14159265+0.5);
     float landMask=uUseGeographyMask?texture2D(uGeographyMask,geographicUV).r:1.0;
-    float n=noise3(direction*uNoiseScale);
-    float detail=noise3(direction*uNoiseScale*3.7)*0.28;
-    float height=landMask*(35.0+(n+detail)*uRelief)-(1.0-landMask)*35.0;
+    float macro=terrainFbm(direction*uNoiseScale);
+    float detail=noise3(direction*uNoiseScale*8.0)*0.10
+                +noise3(direction*uNoiseScale*16.0)*0.035;
+    float landCoverage=smoothstep(0.08,0.92,landMask);
+    float landHeight=48.0+(macro+detail)*uRelief;
+    float height=mix(-42.0,landHeight,landCoverage);
     vec3 displaced=direction*(uRadius+height);
     vPlanetDirection=direction;
     vHeight=height;
@@ -77,9 +92,13 @@ export const planetTerrainFragmentShader = `
   uniform vec3 uHighlandColor;
   uniform float uSeaLevel;
   void main(){
-    float land=smoothstep(uSeaLevel-10.0,uSeaLevel+10.0,vHeight);
-    vec3 landColor=mix(uLowlandColor,uHighlandColor,
-                       smoothstep(0.15,0.85,clamp(vHeight/120.0,0.0,1.0)));
+    float land=smoothstep(uSeaLevel-18.0,uSeaLevel+22.0,vHeight);
+    float beach=smoothstep(8.0,52.0,vHeight);
+    float mountain=smoothstep(105.0,245.0,vHeight);
+    float snow=smoothstep(285.0,390.0,vHeight);
+    vec3 shoreColor=mix(uLowlandColor,vec3(0.48,0.39,0.29),beach);
+    vec3 landColor=mix(shoreColor,uHighlandColor,mountain);
+    landColor=mix(landColor,vec3(0.82,0.84,0.82),snow);
     gl_FragColor=vec4(mix(uOceanColor,landColor,land),1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
