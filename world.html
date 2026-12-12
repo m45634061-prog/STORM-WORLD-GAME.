@@ -49,17 +49,27 @@ const M={
 const rand=(a,b)=>a+Math.random()*(b-a);
 const pick=a=>a[Math.floor(Math.random()*a.length)];
 const terrainY=(x,z)=>{
- const rolling=4.2*Math.sin(x*.026)+3.5*Math.cos(z*.031)+2.4*Math.sin((x+z)*.043)+1.4*Math.cos((x-z)*.067);
- const plateau=(cx,cz,rx,rz,h)=>h*Math.pow(Math.max(0,1-((x-cx)**2/(rx*rx)+(z-cz)**2/(rz*rz))),.42);
- const mesaA=plateau(-58,-38,34,28,17);
- const mesaB=plateau(48,42,31,25,14);
- const mesaC=plateau(-6,82,25,20,11);
- const valley=-5.5*Math.exp(-((x-4)**2+(z+48)**2)/780);
- const ridge=8*Math.exp(-((x+92)**2)/240)*(.35+.65*Math.pow(Math.sin(z*.025),2));
- const foothills=3.2*Math.sin(x*.075+Math.sin(z*.04))*Math.cos(z*.052);
- return -2+rolling+mesaA+mesaB+mesaC+valley+ridge+foothills;
+ // Broad continuous landforms: the hills and plateaus are the ground itself,
+ // not rocks or separate polygon mounds.
+ const rolling=2.4*Math.sin(x*.031)+2.1*Math.cos(z*.034)
+   +1.25*Math.sin((x+z)*.052)+.8*Math.cos((x-z)*.071);
+ const plateau=(cx,cz,rx,rz,height,edge=9)=>{
+   const d=Math.sqrt(((x-cx)/rx)**2+((z-cz)/rz)**2);
+   const t=Math.max(0,Math.min(1,(1-d)*edge));
+   const smooth=t*t*(3-2*t);
+   return height*smooth;
+ };
+ const mesaWest=plateau(-60,-38,39,31,10,2.8);
+ const mesaEast=plateau(48,42,35,29,8,2.8);
+ const highSteppe=plateau(-8,82,31,23,6,2.6);
+ const longRidge=5.5*Math.exp(-Math.pow((x+96)/19,2))*(.35+.65*Math.pow(Math.sin(z*.024),2));
+ const rollingHills=2.1*Math.sin(x*.082+Math.sin(z*.035))*Math.cos(z*.061);
+ const basinA=-5.8*Math.exp(-((x-3)**2/650+(z+48)**2/900));
+ const basinB=-3.6*Math.exp(-((x+83)**2/500+(z-12)**2/700));
+ const shallowValley=-2.2*Math.exp(-((x-35)**2/1200+(z+5)**2/230));
+ return -1.1+rolling+mesaWest+mesaEast+highSteppe+longRidge+rollingHills+basinA+basinB+shallowValley;
 };
-// Continuous height-mapped ground: rolling steppe, broad plateaus and shallow valleys.
+// A continuous height-mapped surface forms the plateaus, ridges, steppes and depressions.
 const terrainGeo=new THREE.BufferGeometry(),terrainVertices=[],terrainIndices=[];
 const terrainSegments=220,terrainSize=420;
 for(let iz=0;iz<=terrainSegments;iz++){for(let ix=0;ix<=terrainSegments;ix++){
@@ -96,8 +106,7 @@ const pathMat=mat(0x9a8c70,.98), trackMat=mat(0x393b36,.97);
 path([[-112,58],[-80,43],[-55,26],[-35,10],[-12,-8],[8,-24],[31,-40],[55,-57],[82,-72]],2.4,pathMat);
 path([[-12,-8],[-6,12],[5,27],[23,39],[44,47]],1.2,pathMat);
 path([[-55,26],[-65,5],[-74,-20],[-92,-35]],1.1,trackMat);
-// Ridge-backed alien terrain mounds and eroded ridges
-for(let i=0;i<34;i++){const x=rand(-115,115),z=rand(-105,105),s=rand(3,10);if(Math.abs(x)<18&&Math.abs(z)<18)continue;const mound=new THREE.Mesh(new THREE.DodecahedronGeometry(s,2),pick([M.soil,M.soil2,M.darkRock]));mound.position.set(x,terrainY(x,z)-s*.28,z);mound.scale.set(rand(1,2.3),rand(.35,.75),rand(.7,1.6));mound.rotation.y=rand(0,6);mound.castShadow=true;mound.receiveShadow=true;world.add(mound)}
+// Keep the terrain forms integrated into the continuous ground mesh; no separate mound shapes.
 // Dense alien plate forest on the east side, with layered understory
 for(let i=0;i<145;i++){const x=rand(28,112),z=rand(-72,76);if(Math.abs(x-67)<13&&Math.abs(z-8)<16)continue;tree(x,z,rand(.72,1.28),Math.random()<.35?1:0)}
 for(let i=0;i<115;i++){const x=rand(18,116),z=rand(-82,82);if(Math.abs(x-67)<12&&Math.abs(z-8)<14)continue;bush(x,z,rand(.65,1.35))}
