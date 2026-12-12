@@ -32,7 +32,7 @@ import {OrbitControls} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples
 const host=document.getElementById('world');
 const scene=new THREE.Scene();
 scene.background=new THREE.Color(0x9aa09a);
-scene.fog=null;
+scene.fog=new THREE.FogExp2(0x9aa09a,0.0017);
 const camera=new THREE.PerspectiveCamera(52,innerWidth/innerHeight,2,12000);
 camera.position.set(7000,5200,7000);
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
@@ -86,7 +86,7 @@ const geography=(x,z)=>{
  const faradayCut=-72*gauss(x,-950,190)*gauss(z,-760,490)-38*gauss(x,-700,300)*gauss(z,-520,180);
  const magneticDunes=12*Math.sin(x*.018+Math.sin(z*.009)*2)*Math.sin(z*.012);
  const coastShelf=0;
- const oceanFloor=-76-22*Math.sin(x*.003)*Math.cos(z*.004);
+ const oceanFloor=-90-12*Math.cos((2*Math.PI*x)/3300)*Math.cos((2*Math.PI*z)/3300);
  const ridgeTrench=-42*gauss(z,0,115);
  const landRelief=broad+hills+northPlateau*north+southHighlands*south+magneticDunes*north+faradayCut*north;
  let y=oceanFloor*(1-land)+Math.max(10,landRelief+20)*land;
@@ -172,9 +172,37 @@ function resize(){
 }
 addEventListener('resize',resize);
 document.getElementById('startButton').addEventListener('click',()=>document.getElementById('startScreen').style.display='none');
+// Camera-world navigation: horizontal wrapping and lethal polar ice boundaries.
+const HALF_WORLD=1650;
+const WORLD_WIDTH=3300;
+const POLAR_LIMIT=1510;
+function enforceWorldBoundaries(){
+ const target=controls.target;
+ if(target.x>HALF_WORLD){
+  const shift=WORLD_WIDTH;
+  target.x-=shift;
+  camera.position.x-=shift;
+ }else if(target.x< -HALF_WORLD){
+  const shift=WORLD_WIDTH;
+  target.x+=shift;
+  camera.position.x+=shift;
+ }
+ // Until a physical player is added, clamp the exploration focus at the
+ // frozen polar barrier and carry the camera with it.
+ if(target.z>POLAR_LIMIT){
+  const shift=target.z-POLAR_LIMIT;
+  target.z=POLAR_LIMIT;
+  camera.position.z-=shift;
+ }else if(target.z< -POLAR_LIMIT){
+  const shift=target.z+POLAR_LIMIT;
+  target.z=-POLAR_LIMIT;
+  camera.position.z-=shift;
+ }
+}
 function animate(){
  requestAnimationFrame(animate);
  controls.update();
+ enforceWorldBoundaries();
  renderer.render(scene,camera);
 }
 animate();
