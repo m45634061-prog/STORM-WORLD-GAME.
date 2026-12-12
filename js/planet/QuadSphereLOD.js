@@ -1,0 +1,142 @@
+import * as THREE from 'three';
+
+/**
+ * Cube-sphere patch geometry. Face coordinates are projected onto a sphere,
+ * avoiding the severe UV/pole distortion of a latitude-longitude grid.
+ */
+export function createQuadSpherePatch(face, u0, v0, size, radius, segments = 16) {
+  const positions = [];
+  const indices = [];
+  const direction = (u, v) => {
+    let p;
+    switch (face) {
+      case 0: p = new THREE.Vector3(1, v, -u); break;
+      case 1: p = new THREE.Vector3(-1, v, u); break;
+      case 2: p = new THREE.Vector3(u, 1, -v); break;
+      case 3: p = new THREE.Vector3(u, -1, v); break;
+      case 4: p = new THREE.Vector3(u, v, 1); break;
+      default: p = new THREE.Vector3(-u, v, -1); break;
+    }
+    return p.normalize().multiplyScalar(radius);
+  };
+
+  for (let y = 0; y <= segments; y++) {
+    for (let x = 0; x <= segments; x++) {
+      const u = u0 + (x / segments) * size;
+      const v = v0 + (y / segments) * size;
+      const p = direction(u, v);
+      positions.push(p.x, p.y, p.z);
+    }
+  }
+
+  for (let y = 0; y < segments; y++) {
+    for (let x = 0; x < segments; x++) {
+      const a = y * (segments + 1) + x;
+      const b = a + 1;
+      const c = a + segments + 1;
+      const d = c + 1;
+      indices.push(a, b, c, b, d, c);
+    }
+  }
+
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+export class PlanetLODManager {
+  constructor(planetGroup, {
+    radius,
+    segments = 16,
+    maxDepth = 6,
+    splitDistance = 900,
+    mergeFactor = 1.35,
+    material
+  }) {
+    if (!planetGroup || !radius || !material) {
+      throw new Error('PlanetLODManager requires planetGroup, radius and material.');
+    }
+    this.group = planetGroup;
+    this.radius = radius;
+    this.segments = segments;
+    this.maxDepth = maxDepth;
+    this.splitDistance = splitDistance;
+    this.mergeFactor = mergeFactor;
+    this.material = material;
+    this.roots = [];
+    this.disposed = false;
+    for (let face = 0; face < 6; face++) {
+      const patch = this.#makePatch(face, -1, -1, 2, 0);
+      this.roots.push(patch);
+      this.group.add(patch.mesh);
+    }
+  }
+
+  #makePatch(face, u, v, size, depth) {
+    const mesh = new THREE.Mesh(
+      createQuadSpherePatch(face, u, v, size, this.radius, this.segments),
+      this.material
+    );
+    mesh.frustumCulled = true;
+    mesh.userData.patch = { face, u, v, size, depth };
+    mesh.userData.children = null;
+    return { mesh, face, u, v, size, depth, children: null };
+  }
+
+  #split(patch) {
+    if (patch.children || patch.depth >= this.maxDepth) return;
+    this.group.remove(patch.mesh);
+    patch.mesh.geometry.dispose();
+    const half = patch.size / 2;
+    patch.children = [
+      this.#makePatch(patch.face, patch.u, patch.v, half, patch.depth + 1),
+      this.#makePatch(patch.face, patch.u + half, patch.v, half, patch.depth + 1),
+      this.#makePatch(patch.face, patch.u, patch.v + half, half, patch.depth + 1),
+      this.#makePatch(patch.face, patch.u + half, patch.v + half, half, patch.depth + 1)
+    ];
+    for (const child of patch.children) this.group.add(child.mesh);
+  }
+
+  #merge(patch) {
+    if (!patch.children) return;
+    for (const child of patch.children) {
+      this.#merge(child);
+      this.group.remove(child.mesh);
+      child.mesh.geometry.dispose();
+    }
+    patch.children = null;
+    this.group.add(patch.mesh);
+  }
+
+  #updatePatch(patch, cameraPosition) {
+    const centerU = patch.u + patch.size / 2;
+    const centerV = patch.v + patch.size / 2;
+    const center = createQuadSpherePatch(patch.face, centerU, centerV, 0, this.radius, 1)
+      .getAttribute('position').getZ; // Center is calculated below without allocating a mesh.
+    void center;
+    const cubePoint = new THREE.Vector3(centerU, centerV, 1).normalize().multiplyScalar(this.radius);
+    const distance = cameraPosition.distanceTo(cubePoint);
+    const threshold = this.splitDistance / Math.pow(1.8, patch.depth);
+    if (patch.depth < this.maxDepth && distance < threshold) this.#split(patch);
+    else if (patch.children && distance > threshold * this.mergeFactor) this.#merge(patch);
+    if (patch.children) for (const child of patch.children) this.#updatePatch(child, cameraPosition);
+  }
+
+  update(cameraWorldPosition) {
+    if (this.disposed) return;
+    for (const root of this.roots) this.#updatePatch(root, cameraWorldPosition);
+  }
+
+  dispose() {
+    if (this.disposed) return;
+    for (const root of this.roots) {
+      this.#merge(root);
+      this.group.remove(root.mesh);
+      root.mesh.geometry.dispose();
+    }
+    this.roots.length = 0;
+    this.disposed = true;
+  }
+}
