@@ -46,7 +46,7 @@ const RADIUS = 5642;
 const GRAVITY = 9.81 * 1.15;
 const host = document.getElementById('view');
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0xffa45c);
+scene.background = new THREE.Color(0x02040a);
 const camera = new THREE.PerspectiveCamera(48, innerWidth / innerHeight, 10, 80000);
 camera.position.set(0, 9200, 15800);
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -178,12 +178,12 @@ const ocean = new THREE.Mesh(
 );
 ocean.name = 'Tempestas-4 Leaden Ocean';
 ocean.renderOrder = 1;
-ocean.visible = false; // Temporary diagnostic: isolate terrain rendering from ocean occlusion.
+ocean.visible = true; // Restore the ocean after the terrain isolation test.
 planet.add(ocean);
 
 const atmosphere = new THREE.Mesh(
   new THREE.SphereGeometry(RADIUS * 1.012, 48, 32),
-  new THREE.MeshBasicMaterial({ color: 0x9b8a83, side: THREE.BackSide, transparent: true, opacity: 0.12 })
+  new THREE.MeshBasicMaterial({ color: 0x7897b5, side: THREE.FrontSide, transparent: true, opacity: 0.08, blending: THREE.AdditiveBlending, depthWrite: false })
 );
 planet.add(atmosphere);
 
