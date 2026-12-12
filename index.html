@@ -837,7 +837,6 @@ body[dir="ltr"] .equations.right{right:auto;left:4%}
   <div class="menu-grid">
     <button class="menu-card" onclick="showPage('play')"><strong data-ar="ابدأ اللعب" data-en="PLAY">ابدأ اللعب</strong><small data-ar="ابدأ مغامرتك الجديدة" data-en="START YOUR ADVENTURE">ابدأ مغامرتك الجديدة</small></button>
     <button class="menu-card" onclick="showPage('play')"><strong data-ar="متابعة" data-en="CONTINUE">متابعة</strong><small data-ar="واصل رحلتك" data-en="CONTINUE YOUR JOURNEY">واصل رحلتك</small></button>
-    <button class="menu-card" onclick="showPage('characters')"><strong data-ar="الشخصيات" data-en="CHARACTERS">الشخصيات</strong><small data-ar="اختر هويتك في العالم" data-en="CHOOSE YOUR IDENTITY">اختر هويتك في العالم</small></button>
     <button class="menu-card" onclick="showPage('store')"><strong data-ar="المتجر" data-en="STORE">المتجر</strong><small data-ar="اكتشف العناصر" data-en="DISCOVER ITEMS">اكتشف العناصر</small></button>
     <button class="menu-card" onclick="showPage('settings')"><strong data-ar="الإعدادات" data-en="SETTINGS">الإعدادات</strong><small data-ar="تخصيص تجربتك" data-en="CUSTOMIZE YOUR EXPERIENCE">تخصيص تجربتك</small></button>
     <button class="menu-card" onclick="logoutUser()"><strong data-ar="تسجيل الخروج" data-en="LOG OUT">تسجيل الخروج</strong><small data-ar="الخروج من الحساب" data-en="LEAVE ACCOUNT">الخروج من الحساب</small></button>
@@ -851,28 +850,11 @@ body[dir="ltr"] .equations.right{right:auto;left:4%}
        data-en="This is the first visual environment prototype in STORM WORLD. Drag to orbit and use the mouse wheel to zoom.">
       استكشف الرفّ الرمادي وحقل الرنين؛ منطقتان مختلفتان بتضاريس معدنية غير مألوفة. اسحب لتدور حول العالم واستخدم عجلة الفأرة للتقريب.
     </p>
-    <iframe class="world-frame" src="world.html?v=streamed-world-100k-final-20261211" title="STORM WORLD Graylands 3D environment" allow="fullscreen"></iframe>
+    <iframe class="world-frame" src="world.html?v=planet-atlas-no-player-20261212" title="STORM WORLD Graylands 3D environment" allow="fullscreen"></iframe>
     <button class="main-btn" style="margin-top:16px" onclick="showPage('gameMenu')" data-ar="العودة للقائمة" data-en="BACK TO MENU">العودة للقائمة</button>
   </div>
 </section>
 
-<section class="page" id="characters">
-  <div class="content-panel">
-    <h2 data-ar="اختر هويتك" data-en="CHOOSE YOUR IDENTITY">اختر هويتك</h2>
-    <p data-ar="ابدأ رحلتك كإنسان أو روبوت أو كائن فضائي."
-       data-en="Begin your journey as a human, robot, or alien.">
-      ابدأ رحلتك كإنسان أو روبوت أو كائن فضائي.
-    </p>
-    <select id="characterType">
-      <option value="human" data-ar="إنسان" data-en="Human">إنسان</option>
-      <option value="robot" data-ar="روبوت" data-en="Robot">روبوت</option>
-      <option value="alien" data-ar="كائن فضائي" data-en="Alien">كائن فضائي</option>
-    </select>
-    <button class="main-btn" onclick="saveCharacter()" data-ar="حفظ الاختيار" data-en="SAVE CHOICE">حفظ الاختيار</button>
-    <p id="characterMessage" class="message"></p>
-    <button class="secondary-btn" onclick="showPage('gameMenu')" data-ar="رجوع" data-en="BACK">رجوع</button>
-  </div>
-</section>
 
 <section class="page" id="store">
   <div class="content-panel">
@@ -1129,11 +1111,7 @@ async function saveProfileSettings() {
     out.textContent=msg("تعذر الحفظ: ","Could not save: ")+error.message;
   }
 }
-function saveCharacter() {
-  const v=document.getElementById("characterType").value, names={human:msg("إنسان","Human"),robot:msg("روبوت","Robot"),alien:msg("كائن فضائي","Alien")};
-  document.getElementById("characterMessage").textContent=msg("اختيارك: ","Your choice: ")+names[v];
-}
-window.showPage=showPage; window.toggleLanguage=toggleLanguage; window.registerUser=registerUser; window.loginUser=loginUser; window.logoutUser=logoutUser; window.saveCharacter=saveCharacter; window.startPlaying=startPlaying; window.openSettings=openSettings; window.saveAudioSettings=saveAudioSettings; window.saveProfileSettings=saveProfileSettings;
+window.showPage=showPage; window.toggleLanguage=toggleLanguage; window.registerUser=registerUser; window.loginUser=loginUser; window.logoutUser=logoutUser; window.startPlaying=startPlaying; window.openSettings=openSettings; window.saveAudioSettings=saveAudioSettings; window.saveProfileSettings=saveProfileSettings;
 supabase.auth.onAuthStateChange((_event,session) => {
   currentUser=session?.user||null;
   currentProfile=null;
