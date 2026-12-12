@@ -61,7 +61,7 @@ export const planetTerrainVertexShader = `
     float landMask=uUseGeographyMask?texture2D(uGeographyMask,geographicUV).r:1.0;
     float n=noise3(direction*uNoiseScale);
     float detail=noise3(direction*uNoiseScale*3.7)*0.28;
-    float height=(n+detail)*uRelief*landMask;
+    float height=landMask*(35.0+(n+detail)*uRelief)-(1.0-landMask)*35.0;
     vec3 displaced=direction*(uRadius+height);
     vPlanetDirection=direction;
     vHeight=height;
@@ -77,7 +77,7 @@ export const planetTerrainFragmentShader = `
   uniform vec3 uHighlandColor;
   uniform float uSeaLevel;
   void main(){
-    float land=smoothstep(uSeaLevel-1.5,uSeaLevel+1.5,vHeight);
+    float land=smoothstep(uSeaLevel-10.0,uSeaLevel+10.0,vHeight);
     vec3 landColor=mix(uLowlandColor,uHighlandColor,
                        smoothstep(0.15,0.85,clamp(vHeight/120.0,0.0,1.0)));
     gl_FragColor=vec4(mix(uOceanColor,landColor,land),1.0);
