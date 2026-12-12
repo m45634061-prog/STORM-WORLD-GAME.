@@ -33,7 +33,7 @@ const host=document.getElementById('world');
 const scene=new THREE.Scene();
 scene.background=new THREE.Color(0x9aa09a);
 scene.fog=null;
-const camera=new THREE.PerspectiveCamera(52,innerWidth/innerHeight,.1,12000);
+const camera=new THREE.PerspectiveCamera(52,innerWidth/innerHeight,2,12000);
 camera.position.set(7000,5200,7000);
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));
@@ -72,7 +72,7 @@ const continentMask=(x,z,centerZ)=>{
  const radial=Math.sqrt(Math.pow(x/1460,2)+Math.pow(zz/760,2));
  return 1-smoothstep(.91,1.045,radial+coastNoise(x,z)/1250);
 };
-const polarMask=(x,z,sign)=>1-smoothstep(.78,1.08,Math.sqrt(Math.pow(x/420,2)+Math.pow((z-sign*1510)/285,2)));
+const polarMask=(x,z,sign)=>smoothstep(1320,1460,sign*z)*(1-smoothstep(1585,1650,sign*z));
 const landMask=(x,z)=>Math.max(continentMask(x,z,-790),continentMask(x,z,790),polarMask(x,z,-1),polarMask(x,z,1));
 const riftIsland=(x,z,cx)=>gauss(x,cx,115)*gauss(z,0,145);
 const geography=(x,z)=>{
@@ -85,10 +85,11 @@ const geography=(x,z)=>{
  const southHighlands=32*gauss(x,-350,500)*gauss(z,820,430)+25*gauss(x,620,440)*gauss(z,970,360);
  const faradayCut=-72*gauss(x,-950,190)*gauss(z,-760,490)-38*gauss(x,-700,300)*gauss(z,-520,180);
  const magneticDunes=12*Math.sin(x*.018+Math.sin(z*.009)*2)*Math.sin(z*.012);
- const coastShelf=-18*(1-smoothstep(.68,1,land));
+ const coastShelf=0;
  const oceanFloor=-76-22*Math.sin(x*.003)*Math.cos(z*.004);
  const ridgeTrench=-42*gauss(z,0,115);
- let y=oceanFloor*(1-land)+coastShelf*land+(broad+hills+northPlateau*north+southHighlands*south+magneticDunes*north+faradayCut*north)*land;
+ const landRelief=broad+hills+northPlateau*north+southHighlands*south+magneticDunes*north+faradayCut*north;
+ let y=oceanFloor*(1-land)+Math.max(10,landRelief+20)*land;
  // A raised, fractured volcanic chain sits along the central spreading ridge.
  const volcanicChain=(riftIsland(x,z,-760)+riftIsland(x,z,-255)+riftIsland(x,z,260)+riftIsland(x,z,760))*112;
  y+=ridgeTrench*(1-land)+volcanicChain;
