@@ -46,7 +46,7 @@ const RADIUS = 5642;
 const GRAVITY = 9.81 * 1.15;
 const host = document.getElementById('view');
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x02040a);
+scene.background = new THREE.Color(0x03050c);
 const camera = new THREE.PerspectiveCamera(48, innerWidth / innerHeight, 10, 80000);
 camera.position.set(0, 9200, 15800);
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -153,7 +153,7 @@ const material = createHybridTerrainMaterial({
   noiseScale: 1.25,
   geographyMask: mask,
   oceanColor: 0x303b4a,
-  lowlandColor: 0x52613a,
+  lowlandColor: 0x244d21,
   highlandColor: 0x77766f
 });
 const planet = new THREE.Group();
@@ -178,13 +178,17 @@ const ocean = new THREE.Mesh(
 );
 ocean.name = 'Tempestas-4 Leaden Ocean';
 ocean.renderOrder = 1;
-ocean.visible = true; // Restore the ocean after the terrain isolation test.
+ocean.castShadow = false;
+ocean.receiveShadow = false;
+ocean.visible = true;
 planet.add(ocean);
 
 const atmosphere = new THREE.Mesh(
   new THREE.SphereGeometry(RADIUS * 1.012, 48, 32),
   new THREE.MeshBasicMaterial({ color: 0x7897b5, side: THREE.FrontSide, transparent: true, opacity: 0.15, blending: THREE.AdditiveBlending, depthWrite: false })
 );
+atmosphere.castShadow = false;
+atmosphere.receiveShadow = false;
 planet.add(atmosphere);
 
 const clock = new PlanetaryClock({ secondsPerGameHour: 60, startHour: 8 });
