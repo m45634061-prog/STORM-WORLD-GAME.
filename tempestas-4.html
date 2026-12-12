@@ -177,6 +177,7 @@ function animate() {
   requestAnimationFrame(animate);
   const delta = Math.min(timer.getDelta(), 0.05);
   controls.update();
+  planet.rotation.y += delta * (Math.PI * 2 / 1440); // One complete planetary rotation per 24 real minutes.
   const state = clock.update(delta);
   weather.update(state);
   const hour = Math.floor(state.hour);
