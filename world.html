@@ -66,7 +66,7 @@ scene.add(world);
 // a central leaden ocean, a volcanic mid-ocean ridge and six blended biomes.
 const smoothstep=(a,b,v)=>{const t=Math.max(0,Math.min(1,(v-a)/(b-a)));return t*t*(3-2*t);};
 const gauss=(v,center,width)=>Math.exp(-Math.pow((v-center)/width,2));
-const coastNoise=(x,z)=>34*Math.sin(x*.009+Math.abs(z)*.004)+22*Math.sin(x*.017-Math.abs(z)*.008)+13*Math.cos(x*.026+z*.012);
+const coastNoise=(x,z)=>34*Math.sin(x*.009+Math.abs(z)*.004)+22*Math.sin(x*.017-Math.abs(z)*.008)+13*Math.cos(x*.026+Math.abs(z)*.012);
 const continentMask=(x,z,centerZ)=>{
  const zz=Math.abs(z-centerZ);
  const radial=Math.sqrt(Math.pow(x/1460,2)+Math.pow(zz/760,2));
