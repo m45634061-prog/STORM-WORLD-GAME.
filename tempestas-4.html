@@ -167,22 +167,7 @@ const lod = new PlanetLODManager(planet, {
   material
 });
 
-// A separate, perfectly smooth sea-level sphere covers submerged terrain.
-const ocean = new THREE.Mesh(
-  new THREE.SphereGeometry(RADIUS + 0.8, 256, 128),
-  new THREE.MeshStandardMaterial({
-    color: 0x0c4a7e,
-    roughness: 0.3,
-    metalness: 0.1
-  })
-);
-ocean.name = 'Tempestas-4 Leaden Ocean';
-ocean.renderOrder = 1;
-ocean.castShadow = false;
-ocean.receiveShadow = false;
-ocean.visible = true;
-planet.add(ocean);
-
+// Ocean and continents are rendered together by the continuous planet terrain shader.
 const atmosphere = new THREE.Mesh(
   new THREE.SphereGeometry(RADIUS * 1.012, 48, 32),
   new THREE.MeshBasicMaterial({ color: 0x7897b5, side: THREE.FrontSide, transparent: true, opacity: 0.15, blending: THREE.AdditiveBlending, depthWrite: false })
