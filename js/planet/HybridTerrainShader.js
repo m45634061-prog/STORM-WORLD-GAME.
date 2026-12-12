@@ -3,6 +3,7 @@ import * as THREE from 'three';
 export const planetTerrainVertexShader = `
   varying vec3 vPlanetDirection;
   varying float vHeight;
+  varying vec3 vWorldPosition;
   uniform float uRadius;
   uniform float uRelief;
   uniform float uNoiseScale;
@@ -56,10 +57,17 @@ export const planetTerrainVertexShader = `
 
   float terrainFbm(vec3 p){
     float value = 0.0;
-    float amplitude = 0.55;
+    float amplitude = 0.58;
     float frequency = 1.0;
-    for(int octave=0; octave<4; octave++){
-      value += noise3(p * frequency) * amplitude;
+    for(int octave=0; octave<6; octave++){
+      float n = noise3(p * frequency);
+      if(octave < 2){
+        value += n * amplitude;                 // continental-scale relief
+      } else {
+        float ridge = 1.0 - abs(n);              // sharper mountain ridges
+        ridge = ridge * ridge;
+        value += (ridge - 0.24) * amplitude * 0.9;
+      }
       frequency *= 2.0;
       amplitude *= 0.5;
     }
@@ -72,34 +80,54 @@ export const planetTerrainVertexShader = `
                             asin(clamp(direction.y,-1.0,1.0))/3.14159265+0.5);
     float landMask=uUseGeographyMask?texture2D(uGeographyMask,geographicUV).r:1.0;
     float macro=terrainFbm(direction*uNoiseScale);
-    float detail=noise3(direction*uNoiseScale*8.0)*0.10
-                +noise3(direction*uNoiseScale*16.0)*0.035;
-    float landCoverage=smoothstep(0.08,0.92,landMask);
-    float landHeight=48.0+(macro+detail)*uRelief;
-    float height=mix(-42.0,landHeight,landCoverage);
+    float detail=noise3(direction*uNoiseScale*32.0)*0.045
+                +noise3(direction*uNoiseScale*64.0)*0.018;
+    float landCoverage=smoothstep(0.18,0.82,landMask);
+    float landHeight=42.0+(macro+detail)*uRelief;
+    float height=mix(-95.0,landHeight,landCoverage);
     vec3 displaced=direction*(uRadius+height);
+    vec4 worldPosition=modelMatrix*vec4(displaced,1.0);
     vPlanetDirection=direction;
     vHeight=height;
-    gl_Position=projectionMatrix*modelViewMatrix*vec4(displaced,1.0);
+    vWorldPosition=worldPosition.xyz;
+    gl_Position=projectionMatrix*viewMatrix*worldPosition;
   }
 `;
 
 export const planetTerrainFragmentShader = `
   varying vec3 vPlanetDirection;
   varying float vHeight;
+  varying vec3 vWorldPosition;
   uniform vec3 uOceanColor;
   uniform vec3 uLowlandColor;
   uniform vec3 uHighlandColor;
   uniform float uSeaLevel;
   void main(){
-    float land=smoothstep(uSeaLevel-18.0,uSeaLevel+22.0,vHeight);
-    float beach=smoothstep(8.0,52.0,vHeight);
-    float mountain=smoothstep(105.0,245.0,vHeight);
-    float snow=smoothstep(285.0,390.0,vHeight);
-    vec3 shoreColor=mix(uLowlandColor,vec3(0.48,0.39,0.29),beach);
-    vec3 landColor=mix(shoreColor,uHighlandColor,mountain);
-    landColor=mix(landColor,vec3(0.82,0.84,0.82),snow);
-    gl_FragColor=vec4(mix(uOceanColor,landColor,land),1.0);
+    // Derivative-based normal gives per-pixel slope instead of blocky vertex colors.
+    vec3 dx=dFdx(vWorldPosition);
+    vec3 dy=dFdy(vWorldPosition);
+    vec3 surfaceNormal=normalize(cross(dx,dy));
+    vec3 radial=normalize(vWorldPosition);
+    float slope=1.0-abs(dot(surfaceNormal,radial));
+
+    float beach=1.0-smoothstep(5.0,42.0,vHeight);
+    float plains=smoothstep(12.0,65.0,vHeight)*(1.0-smoothstep(150.0,245.0,vHeight));
+    float mountain=smoothstep(125.0,285.0,vHeight);
+    float snow=smoothstep(315.0,430.0,vHeight);
+
+    vec3 sand=vec3(0.48,0.37,0.23);
+    vec3 olive=vec3(0.25,0.29,0.13);
+    vec3 forest=vec3(0.075,0.16,0.105);
+    vec3 volcanic=vec3(0.20,0.205,0.20);
+    vec3 ice=vec3(0.70,0.73,0.72);
+
+    vec3 lowColor=mix(olive,forest,smoothstep(0.15,0.78,plains));
+    vec3 landColor=mix(sand,lowColor,smoothstep(0.0,1.0,plains));
+    landColor=mix(landColor,volcanic,mountain);
+    landColor=mix(landColor,ice,snow);
+    landColor=mix(landColor,vec3(0.16,0.17,0.17),smoothstep(0.22,0.62,slope));
+    landColor=mix(landColor,sand,beach*0.78);
+    gl_FragColor=vec4(landColor,1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }
