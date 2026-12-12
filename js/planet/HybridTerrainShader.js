@@ -108,9 +108,10 @@ export const planetTerrainVertexShader = `
     float mountainBelts=smoothstep(0.12,0.58,ridgeNoise+macro*0.22);
     float landHeight=24.0+continental*uRelief*0.68
                     +mountainBelts*uRelief*0.42+detail*uRelief*0.22;
-    // Match the fragment coastline threshold and place the shoreline at the ocean radius.
+    // Lift the continental shelf decisively above the sea so the land cannot sit visually beneath the ocean.
+    // The smooth mask transition is retained only at the shoreline; inland terrain gets a clear positive elevation.
     float coastElevation=smoothstep(0.38,0.86,landMask);
-    float height=0.8+landHeight*coastElevation;
+    float height=0.8+(90.0+landHeight)*coastElevation;
     vMoisture=clamp(0.5+0.32*noise3(direction*5.2)+0.18*noise3(direction*13.0),0.0,1.0);
     vVolcanic=clamp(0.5+0.34*noise3(direction*8.0+vec3(17.0,3.0,9.0)),0.0,1.0);
     vLatitude=abs(direction.y);
