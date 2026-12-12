@@ -111,7 +111,7 @@ export const planetTerrainVertexShader = `
     // Lift the continental shelf decisively above the sea so the land cannot sit visually beneath the ocean.
     // The smooth mask transition is retained only at the shoreline; inland terrain gets a clear positive elevation.
     float coastElevation=smoothstep(0.38,0.86,landMask);
-    float height=0.8+(90.0+landHeight)*coastElevation;
+    float height=0.8+(220.0+landHeight*1.25)*coastElevation;
     vMoisture=clamp(0.5+0.32*noise3(direction*5.2)+0.18*noise3(direction*13.0),0.0,1.0);
     vVolcanic=clamp(0.5+0.34*noise3(direction*8.0+vec3(17.0,3.0,9.0)),0.0,1.0);
     vLatitude=abs(direction.y);
