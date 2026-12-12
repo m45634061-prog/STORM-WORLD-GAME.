@@ -62,39 +62,80 @@ scene.add(fill);
 const world=new THREE.Group();
 // Standard scale: 1 Three.js unit = 1 metre. The terrain is 3.3 km wide.
 scene.add(world);
-const terrainYBase=(x,z)=>{
- // Broad continuous landforms: the hills and plateaus are the ground itself,
- // not rocks or separate polygon mounds.
- const rolling=2.4*Math.sin(x*.031)+2.1*Math.cos(z*.034)
-   +1.25*Math.sin((x+z)*.052)+.8*Math.cos((x-z)*.071);
- const plateau=(cx,cz,rx,rz,height,edge=9)=>{
-   const d=Math.sqrt(((x-cx)/rx)**2+((z-cz)/rz)**2);
-   const t=Math.max(0,Math.min(1,(1-d)*edge));
-   const smooth=t*t*(3-2*t);
-   return height*smooth;
- };
- const mesaWest=plateau(-60,-38,39,31,10,2.8);
- const mesaEast=plateau(48,42,35,29,8,2.8);
- const highSteppe=plateau(-8,82,31,23,6,2.6);
- const longRidge=5.5*Math.exp(-Math.pow((x+96)/19,2))*(.35+.65*Math.pow(Math.sin(z*.024),2));
- const rollingHills=2.1*Math.sin(x*.082+Math.sin(z*.035))*Math.cos(z*.061);
- const basinA=-5.8*Math.exp(-((x-3)**2/650+(z+48)**2/900));
- const basinB=-3.6*Math.exp(-((x+83)**2/500+(z-12)**2/700));
- const shallowValley=-2.2*Math.exp(-((x-35)**2/1200+(z+5)**2/230));
- return -1.1+rolling+mesaWest+mesaEast+highSteppe+longRidge+rollingHills+basinA+basinB+shallowValley;
+// Procedural planetary geography: two mirrored supercontinent halves,
+// a central leaden ocean, a volcanic mid-ocean ridge and six blended biomes.
+const smoothstep=(a,b,v)=>{const t=Math.max(0,Math.min(1,(v-a)/(b-a)));return t*t*(3-2*t);};
+const gauss=(v,center,width)=>Math.exp(-Math.pow((v-center)/width,2));
+const coastNoise=(x,z)=>34*Math.sin(x*.009+Math.abs(z)*.004)+22*Math.sin(x*.017-Math.abs(z)*.008)+13*Math.cos(x*.026+z*.012);
+const continentMask=(x,z,centerZ)=>{
+ const zz=Math.abs(z-centerZ);
+ const radial=Math.sqrt(Math.pow(x/1460,2)+Math.pow(zz/760,2));
+ return 1-smoothstep(.91,1.045,radial+coastNoise(x,z)/1250);
 };
-// The world is intentionally empty except for its continuous natural ground.
-// Keep 220 x 220 segments while scaling the complete original landform to 3300 m.
-const terrainScale=3300/420;
-const terrainY=(x,z)=>terrainYBase(x/terrainScale,z/terrainScale)*terrainScale;
+const polarMask=(x,z,sign)=>1-smoothstep(.78,1.08,Math.sqrt(Math.pow(x/420,2)+Math.pow((z-sign*1510)/285,2)));
+const landMask=(x,z)=>Math.max(continentMask(x,z,-790),continentMask(x,z,790),polarMask(x,z,-1),polarMask(x,z,1));
+const riftIsland=(x,z,cx)=>gauss(x,cx,115)*gauss(z,0,145);
+const geography=(x,z)=>{
+ const north=continentMask(x,z,-790),south=continentMask(x,z,790);
+ const polar=Math.max(polarMask(x,z,-1),polarMask(x,z,1));
+ const land=Math.max(north,south,polar);
+ const broad=10+15*Math.sin(x*.0028+z*.0017)+11*Math.cos(z*.0035-x*.0012);
+ const hills=18*Math.sin(x*.006+Math.sin(z*.004))*Math.cos(z*.005)+10*Math.sin((x+z)*.009);
+ const northPlateau=34*gauss(x,-520,420)*gauss(z,-880,360)+24*gauss(x,570,520)*gauss(z,-720,390);
+ const southHighlands=32*gauss(x,-350,500)*gauss(z,820,430)+25*gauss(x,620,440)*gauss(z,970,360);
+ const faradayCut=-72*gauss(x,-950,190)*gauss(z,-760,490)-38*gauss(x,-700,300)*gauss(z,-520,180);
+ const magneticDunes=12*Math.sin(x*.018+Math.sin(z*.009)*2)*Math.sin(z*.012);
+ const coastShelf=-18*(1-smoothstep(.68,1,land));
+ const oceanFloor=-76-22*Math.sin(x*.003)*Math.cos(z*.004);
+ const ridgeTrench=-42*gauss(z,0,115);
+ let y=oceanFloor*(1-land)+coastShelf*land+(broad+hills+northPlateau*north+southHighlands*south+magneticDunes*north+faradayCut*north)*land;
+ // A raised, fractured volcanic chain sits along the central spreading ridge.
+ const volcanicChain=(riftIsland(x,z,-760)+riftIsland(x,z,-255)+riftIsland(x,z,260)+riftIsland(x,z,760))*112;
+ y+=ridgeTrench*(1-land)+volcanicChain;
+ // Polar ice shelves rise gently above the surrounding terrain.
+ y+=polar*58;
+ return {y,land,north,south,polar};
+};
+const biomeColor=(x,z,y,g)=>{
+ const colors={
+  basalt:new THREE.Color(0x292d30),forest:new THREE.Color(0x786047),
+  canyon:new THREE.Color(0x4d3c50),fen:new THREE.Color(0x626342),
+  coast:new THREE.Color(0x777b80),ice:new THREE.Color(0xcbd4d8),
+  ocean:new THREE.Color(0x343b49),volcanic:new THREE.Color(0x55404a)
+ };
+ let col=colors.ocean.clone();
+ const land=g.land;
+ const northWeight=g.north*(1-g.polar),southWeight=g.south*(1-g.polar);
+ const fenWeight=northWeight*gauss(x,-1080,390)*gauss(z,-760,470);
+ const canyonWeight=northWeight*gauss(x,-900,300)*gauss(z,-480,440);
+ const basaltWeight=northWeight*(1-smoothstep(-450,150,x))*(1-fenWeight*.65);
+ const forestWeight=southWeight*(.55+.35*gauss(x,-150,900)*gauss(z,850,800));
+ const coastWeight=smoothstep(-28,22,y)*(1-smoothstep(24,90,y));
+ const iceWeight=Math.max(g.polar,smoothstep(1320,1600,Math.abs(z))*.88);
+ const blend=(base,target,w)=>base.lerp(target,Math.max(0,Math.min(.96,w)));
+ col=blend(col,colors.coast,coastWeight*.78);
+ col=blend(col,colors.basalt,basaltWeight*.95);
+ col=blend(col,colors.canyon,canyonWeight*.9);
+ col=blend(col,colors.fen,fenWeight*.92);
+ col=blend(col,colors.forest,forestWeight*.9);
+ col=blend(col,colors.volcanic,Math.max(0,1-g.land)*gauss(z,0,210)*.22);
+ col=blend(col,colors.ice,iceWeight*.98);
+ const elevationTint=Math.max(0,Math.min(.16,(y-90)/500));
+ col.lerp(new THREE.Color(0xb5b6ae),elevationTint);
+ return col;
+};
 const terrainGeo=new THREE.BufferGeometry();
-const terrainVertices=[],terrainIndices=[];
+const terrainVertices=[],terrainIndices=[],terrainColors=[];
 const terrainSegments=220,terrainSize=3300;
 for(let iz=0;iz<=terrainSegments;iz++){
  for(let ix=0;ix<=terrainSegments;ix++){
   const x=-terrainSize/2+terrainSize*ix/terrainSegments;
   const z=-terrainSize/2+terrainSize*iz/terrainSegments;
-  terrainVertices.push(x,terrainY(x,z)-.18,z);
+  const g=geography(x,z);
+  const y=g.y-.22;
+  terrainVertices.push(x,y,z);
+  const color=biomeColor(x,z,y,g);
+  terrainColors.push(color.r,color.g,color.b);
  }
 }
 for(let iz=0;iz<terrainSegments;iz++){
@@ -104,12 +145,25 @@ for(let iz=0;iz<terrainSegments;iz++){
  }
 }
 terrainGeo.setAttribute('position',new THREE.Float32BufferAttribute(terrainVertices,3));
+terrainGeo.setAttribute('color',new THREE.Float32BufferAttribute(terrainColors,3));
 terrainGeo.setIndex(terrainIndices);
 terrainGeo.computeVertexNormals();
-const groundMaterial=new THREE.MeshStandardMaterial({color:0x51574f,roughness:.96,metalness:0});
+const groundMaterial=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.94,metalness:.06});
 const ground=new THREE.Mesh(terrainGeo,groundMaterial);
 ground.receiveShadow=true;
 world.add(ground);
+// Reflective leaden-purple ocean at sea level; the raised continents and islands
+// naturally occlude it while the depressed seabed remains submerged.
+const oceanGeo=new THREE.PlaneGeometry(terrainSize,terrainSize,1,1);
+oceanGeo.rotateX(-Math.PI/2);
+const oceanMaterial=new THREE.MeshStandardMaterial({
+ color:0x777887,roughness:.28,metalness:.48,transparent:true,opacity:.82,
+ side:THREE.DoubleSide,depthWrite:false
+});
+const ocean=new THREE.Mesh(oceanGeo,oceanMaterial);
+ocean.position.y=0;
+ocean.renderOrder=1;
+world.add(ocean);
 function resize(){
  camera.aspect=innerWidth/innerHeight;
  camera.updateProjectionMatrix();
