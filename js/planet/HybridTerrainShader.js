@@ -90,7 +90,7 @@ export const planetTerrainVertexShader = `
       landMask=0.0;
       for(int y=-2;y<=2;y++){
         for(int x=-2;x<=2;x++){
-          landMask+=texture2D(uGeographyMask,geographicUV+texel*vec2(float(x)*4.0,float(y)*4.0)).r;
+          landMask+=texture2D(uGeographyMask,geographicUV+texel*vec2(float(x)*6.0,float(y)*6.0)).r;
         }
       }
       landMask/=25.0;
@@ -122,7 +122,7 @@ export const planetTerrainVertexShader = `
     float ridgeRelief=ridgeA*82.0+ridgeB*38.0+ridgeC*18.0;
     float inlandRelief=clamp(continental*34.0+mountainBelts*66.0+ridgeRelief+fineDetail*2.8,0.0,245.0);
     // A wide, submerged shelf eases into low coastal land; no fixed uplift is applied to the whole continent.
-    float coastalSlope=smoothstep(0.34,0.66,landMask);
+    float coastalSlope=smoothstep(0.30,0.70,landMask);
     float rawHeight=-80.0+coastalSlope*(100.0+inlandRelief);
     // Render ocean and land on one continuous surface: submerged shelf stays below sea level,
     // while the visible mesh is clamped to the exact sea radius until land emerges.
@@ -222,11 +222,11 @@ export const planetTerrainFragmentShader = `
     // Clip with the same interpolated mask used to lower the terrain vertices.
     // This keeps the visible shoreline aligned with the actual displaced mesh.
     float coastMask=vLandMask;
-    float landCoverage=smoothstep(0.38,0.62,coastMask);
+    float landCoverage=smoothstep(0.30,0.70,coastMask);
 
     // Ocean is shaded on the shared planet surface. A brighter ambient floor keeps
     // the night-side water visibly distinct from the black space background.
-    if(coastMask<0.38 || vHeight<uSeaLevel){
+    if(coastMask<0.30 || vHeight<uSeaLevel){
       vec3 viewDirection=normalize(cameraPosition-vWorldPosition);
       vec3 lightDirection=normalize(uLightDirection);
       vec3 reflected=reflect(-lightDirection,waterNormal);
@@ -243,7 +243,7 @@ export const planetTerrainFragmentShader = `
     // A narrow wet-rock shoreline band follows the moving sea level.
     // Heights are in metres; the transition stays smooth across LOD patches.
     float shoreHeight=max(vHeight-uSeaLevel,0.0);
-    float beach=1.0-smoothstep(2.0,26.0,shoreHeight);
+    float beach=1.0-smoothstep(4.0,38.0,shoreHeight);
     float polarIce=smoothstep(0.78,0.94,vLatitude);
     float highPeak=smoothstep(185.0,390.0,vHeight);
 
@@ -268,7 +268,7 @@ export const planetTerrainFragmentShader = `
     float lowlandRust=rustMask*lowlandBand;
     float basaltVariation=smoothstep(-0.12,0.20,macro+ridge*0.22);
     vec3 landColor=mix(coastDark,basaltRock,smoothstep(0.08,0.42,vHeight));
-    landColor=mix(landColor,rustDesert,lowlandRust*0.72);
+    landColor=mix(landColor,rustDesert,lowlandRust*0.88);
     landColor=mix(landColor,basaltRock,basaltVariation*0.28);
     landColor=mix(landColor,highPeakColor,max(highPeak,polarIce)*0.88);
     landColor*=1.0+clamp(micro,-0.035,0.035);
