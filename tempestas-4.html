@@ -391,8 +391,9 @@ scene.add(planet);
 const lod = new PlanetLODManager(planet, {
   radius: RADIUS,
   // Keep the entire globe detailed; LOD adds extra detail near the camera.
-  // The LOD manager enforces a 48-segment root mesh and lighter child patches.
-  segments: 32,
+  // A 96-segment base keeps distant coastlines and mountain silhouettes smooth.
+  // Nearby patches refine locally, using 64 segments at the first child level.
+  segments: 96,
   maxDepth: 2,
   // Distances are metres: use a near-surface threshold compatible with
   // Tempestas-4's 5,642 km radius instead of the old 9 km value.
