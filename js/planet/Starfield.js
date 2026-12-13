@@ -516,139 +516,125 @@ function createConstellationLabel(THREE, name) {
 
 function addConstellationLines(THREE, scene, records) {
   const root = new THREE.Group();
-  root.name = 'Tempestas-4 Visible Constellations';
+  root.name = 'Tempestas-4 Native Constellations';
   scene.add(root);
-  const byHip = new Map(records.filter(row => row.hip).map(row => [String(row.hip), row]));
-  const tracked = [];
-  let added = 0;
-  let segmentCount = 0;
-  const lineRadius = SKY_RADIUS * 0.999;
 
-  for (const pattern of CONSTELLATION_PATTERNS) {
-    const constellation = new THREE.Group();
-    constellation.name = 'Constellation · ' + pattern.name;
-    constellation.visible = false;
-    root.add(constellation);
+  // Build fictional, locally meaningful constellations from the brightest
+  // stars as actually seen from the Tempestas-4 observer position.
+  const names = [
+    'العاصفة الكبرى', 'التاج الرصاصي', 'البوصلة الجنوبية', 'عين المجرة',
+    'التنين الأزرق', 'رمح الشمال', 'حارس الفجر', 'جناح العاصفة',
+    'اللؤلؤة القطبية', 'قوس الضباب', 'منارة الجبار', 'السهم الفضي',
+    'عرش الرياح', 'نبض المجرة', 'الصياد البعيد', 'هلال الرصاص',
+    'طائر الشفق', 'بوابة النجوم', 'تاج الظلال', 'عين العاصفة'
+  ];
+  const lineRadius = SKY_RADIUS * 0.999;
+  const candidates = records
+    .filter(row => Number.isFinite(row.magnitude) && Number.isFinite(row.x) &&
+      Number.isFinite(row.y) && Number.isFinite(row.z))
+    .sort((a, b) => a.magnitude - b.magnitude)
+    .slice(0, 150)
+    .map(row => ({
+      row,
+      direction: equatorialToScene(THREE, row.x, row.y, row.z).normalize()
+    }));
+
+  const minAngle = THREE.MathUtils.degToRad(3);
+  const maxAngle = THREE.MathUtils.degToRad(12);
+  const maxGroupSize = 8;
+  const minGroupSize = 4;
+  const used = new Set();
+  const groups = [];
+
+  // Greedy angular-neighbour grouping: each group is local on this planet's
+  // sky, rather than a distorted Earth stick figure.
+  for (let seedIndex = 0; seedIndex < candidates.length && groups.length < names.length; seedIndex++) {
+    if (used.has(seedIndex)) continue;
+    const seed = candidates[seedIndex];
+    const nearby = [];
+    for (let j = 0; j < candidates.length; j++) {
+      if (j === seedIndex || used.has(j)) continue;
+      const angle = seed.direction.angleTo(candidates[j].direction);
+      if (angle >= minAngle && angle <= maxAngle) nearby.push({ index: j, angle });
+    }
+    nearby.sort((a, b) => a.angle - b.angle);
+    const selected = [seedIndex, ...nearby.slice(0, maxGroupSize - 1).map(x => x.index)];
+    if (selected.length < minGroupSize) continue;
+    selected.forEach(index => used.add(index));
+    groups.push(selected.map(index => candidates[index]));
+  }
+
+  const tracked = [];
+  let segmentCount = 0;
+  groups.forEach((stars, groupIndex) => {
+    const group = new THREE.Group();
+    group.name = 'Tempestas-4 Native Constellation · ' + names[groupIndex];
+    group.visible = false;
+    root.add(group);
+
+    // Prim's minimum-spanning tree, followed by the shortest unused edge
+    // to give each 4–8-star pattern a visually complete closed outline.
+    const connected = new Set([0]);
+    const edges = [];
+    while (connected.size < stars.length) {
+      let best = null;
+      for (const a of connected) {
+        for (let b = 0; b < stars.length; b++) {
+          if (connected.has(b)) continue;
+          const angle = stars[a].direction.angleTo(stars[b].direction);
+          if (!best || angle < best.angle) best = { a, b, angle };
+        }
+      }
+      if (!best) break;
+      edges.push([best.a, best.b]);
+      connected.add(best.b);
+    }
+    let closing = null;
+    for (let a = 0; a < stars.length; a++) {
+      for (let b = a + 1; b < stars.length; b++) {
+        if (edges.some(edge => (edge[0] === a && edge[1] === b) || (edge[0] === b && edge[1] === a))) continue;
+        const angle = stars[a].direction.angleTo(stars[b].direction);
+        if (!closing || angle < closing.angle) closing = { a, b, angle };
+      }
+    }
+    if (closing) edges.push([closing.a, closing.b]);
 
     const vertices = [];
-    const memberDirections = new Map();
-
-    // Keep every catalogue star at its true apparent direction from Tempestas-4.
-    // The stick-figure links follow the published HIP-number sequences exactly;
-    // no visual compression or arbitrary angular cutoff is applied.
-    for (const chain of pattern.lines) {
-      for (const id of chain) {
-        const row = byHip.get(String(id));
-        if (row && !memberDirections.has(String(row.hip))) {
-          memberDirections.set(String(row.hip), equatorialToScene(THREE, row.x, row.y, row.z).normalize());
-        }
+    for (const [a, b] of edges) {
+      const startDirection = stars[a].direction;
+      const endDirection = stars[b].direction;
+      const angle = startDirection.angleTo(endDirection);
+      const steps = Math.max(2, Math.ceil(angle / THREE.MathUtils.degToRad(1.5)));
+      for (let step = 0; step < steps; step++) {
+        const p1 = startDirection.clone().lerp(endDirection, step / steps).normalize().multiplyScalar(lineRadius);
+        const p2 = startDirection.clone().lerp(endDirection, (step + 1) / steps).normalize().multiplyScalar(lineRadius);
+        vertices.push(p1.x,p1.y,p1.z,p2.x,p2.y,p2.z);
       }
     }
 
-    // Mensa and Microscopium have no stick-figure chains in the IAU-style
-    // source used here. Give their names a region-centre anchor only; do not
-    // fabricate constellation lines or pretend this point is a real star.
-    const labelOnlyCentres = {
-      Mensa: { raHours: 5 + 17 / 60, decDegrees: -78 },
-      Microscopium: { raHours: 20 + 58 / 60, decDegrees: -36.5 }
-    };
-    const fallbackCentre = labelOnlyCentres[pattern.name];
-    if (memberDirections.size === 0 && fallbackCentre) {
-      const ra = fallbackCentre.raHours * Math.PI / 12;
-      const dec = THREE.MathUtils.degToRad(fallbackCentre.decDegrees);
-      const distancePc = 1000;
-      const apparent = equatorialToScene(THREE,
-        distancePc * Math.cos(dec) * Math.cos(ra) - 6.203951413,
-        distancePc * Math.cos(dec) * Math.sin(ra) + 35.039538456,
-        distancePc * Math.sin(dec) - 8.687338483
-      ).normalize();
-      memberDirections.set('region-centre-' + pattern.name, apparent);
-    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+    const lines = new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({
+      color: 0x38bdf8, transparent: true, opacity: 0.18,
+      depthTest: true, depthWrite: false, toneMapped: false
+    }));
+    lines.name = 'Native local star links';
+    lines.frustumCulled = false;
+    lines.renderOrder = 3;
+    group.add(lines);
 
-    // Use the actual apparent star directions from Tempestas-4.
-    // Do not compress the stick figures: nearby stars can genuinely shift
-    // relative to one another when the observer is outside the Solar System.
-    const apparentDirection = direction => direction.clone().normalize();
-
-    // Keep only coherent, multi-link fragments. A single surviving edge is
-    // not enough to identify a constellation and creates distracting stray rays.
-    const maxLocalLinkAngle = THREE.MathUtils.degToRad(6);
-    let validPatternEdges = 0;
-
-    for (const chain of pattern.lines) {
-      let run = [];
-      let runEdges = 0;
-      const flushRun = () => {
-        if (runEdges >= 1) {
-          for (const edge of run) vertices.push(...edge);
-          validPatternEdges += runEdges;
-        }
-        run = [];
-        runEdges = 0;
-      };
-
-      for (let i = 0; i < chain.length - 1; i++) {
-        const first = byHip.get(String(chain[i]));
-        const second = byHip.get(String(chain[i + 1]));
-        if (!first || !second) {
-          flushRun();
-          continue;
-        }
-        const start = apparentDirection(equatorialToScene(THREE, first.x, first.y, first.z));
-        const end = apparentDirection(equatorialToScene(THREE, second.x, second.y, second.z));
-        const angle = start.angleTo(end);
-        if (!Number.isFinite(angle) || angle < 0.0001 || angle > maxLocalLinkAngle) {
-          flushRun();
-          continue;
-        }
-
-        const steps = Math.max(2, Math.ceil(angle / THREE.MathUtils.degToRad(1.5)));
-        const edgeVertices = [];
-        for (let step = 0; step < steps; step++) {
-          const p1 = start.clone().lerp(end, step / steps).normalize().multiplyScalar(lineRadius);
-          const p2 = start.clone().lerp(end, (step + 1) / steps).normalize().multiplyScalar(lineRadius);
-          edgeVertices.push(p1.x,p1.y,p1.z,p2.x,p2.y,p2.z);
-        }
-        run.push(edgeVertices);
-        runEdges++;
-      }
-      flushRun();
-    }
-
-    // Count the catalogue's 88 regions, but draw only recognizable patterns.
-    added++;
-    if (memberDirections.size === 0 || validPatternEdges < 1) {
-      constellation.visible = false;
-      continue;
-    }
-    segmentCount += validPatternEdges;
-
-    if (vertices.length) {
-      const geometry = new THREE.BufferGeometry();
-      geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
-      const lines = new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({
-        color: 0x38bdf8, transparent: true, opacity: 0.14,
-        depthTest: true, depthWrite: false, toneMapped: false
-      }));
-      lines.name = 'Catalogue constellation pattern · ' + pattern.name;
-      lines.frustumCulled = false;
-      lines.renderOrder = 3;
-      constellation.add(lines);
-    }
-
-    const label = createConstellationLabel(THREE, pattern.name);
-    constellation.add(label);
-    tracked.push({
-      group: constellation,
-      label,
-      stars: [...memberDirections.values()].map(direction => apparentDirection(direction).multiplyScalar(lineRadius))
-    });
-  }
+    const centre = new THREE.Vector3();
+    stars.forEach(star => centre.add(star.direction));
+    centre.normalize();
+    const label = createConstellationLabel(THREE, names[groupIndex]);
+    label.position.copy(centre).multiplyScalar(lineRadius * 0.985);
+    group.add(label);
+    tracked.push({ group, label, centre });
+    segmentCount += edges.length;
+  });
 
   const frustum = new THREE.Frustum();
   const viewProjection = new THREE.Matrix4();
-  const center = new THREE.Vector3();
-  const centerDirection = new THREE.Vector3();
   const cameraDirection = new THREE.Vector3();
   const maxConstellationAngle = THREE.MathUtils.degToRad(30);
   function updateVisibility(camera, enabled = true) {
@@ -660,32 +646,12 @@ function addConstellationLines(THREE, scene, records) {
     viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     frustum.setFromProjectionMatrix(viewProjection);
     for (const item of tracked) {
-      // Only show constellations whose centre is within 30 degrees of the
-      // camera's viewing direction. Star positions remain catalogue-accurate.
-      if (item.stars.length === 0) {
-        item.group.visible = false;
-        item.label.visible = false;
-        continue;
-      }
-      center.set(0, 0, 0);
-      for (const position of item.stars) center.add(position);
-      if (center.lengthSq() === 0) {
-        item.group.visible = false;
-        item.label.visible = false;
-        continue;
-      }
-      centerDirection.copy(center).normalize();
-      const inPointingCone = cameraDirection.angleTo(centerDirection) <= maxConstellationAngle;
+      const inPointingCone = cameraDirection.angleTo(item.centre) <= maxConstellationAngle;
       item.group.visible = inPointingCone;
-      if (!inPointingCone) {
-        item.label.visible = false;
-        continue;
-      }
-      item.label.position.copy(centerDirection).multiplyScalar(lineRadius * 0.985);
-      item.label.visible = frustum.containsPoint(item.label.position);
+      item.label.visible = inPointingCone && frustum.containsPoint(item.label.position);
     }
   }
-  return { count: added, segments: segmentCount, group: root, updateVisibility };
+  return { count: groups.length, segments: segmentCount, group: root, updateVisibility };
 }
 export async function createTempestasStarfield(THREE, scene, planetConfig) {
   addGalacticGlow(THREE, scene);
