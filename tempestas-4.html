@@ -16,11 +16,29 @@ button{margin-top:12px;border:0;border-radius:7px;padding:10px 14px;background:#
 #hint{position:fixed;bottom:14px;left:14px;max-width:340px;padding:10px 12px;border-radius:9px;background:#10151ddd;border:1px solid #ffffff22;font-size:11px;line-height:1.6;color:#d5d9d0}
 #loading{position:fixed;inset:0;display:grid;place-items:center;background:#11131b;z-index:5;color:#d6c78d}
 @media(max-width:600px){#panel{top:8px;right:8px;padding:12px}#hint{bottom:8px;left:8px;right:8px}}
+#playHud{position:fixed;left:16px;bottom:16px;z-index:4;display:flex;gap:14px;align-items:end;direction:ltr;pointer-events:none}
+#movePad{display:grid;grid-template-columns:52px 52px 52px;grid-template-rows:52px 52px 52px;gap:5px;pointer-events:auto}
+#movePad button,#jumpButton{margin:0;padding:0;width:52px;height:52px;border:1px solid #d6c78d88;border-radius:12px;background:#10151ddd;color:#f5e8b2;font-size:21px;font-weight:bold;touch-action:none;user-select:none}
+#movePad button:active,#jumpButton:active{background:#a98c49;color:#10151d}
+#movePad .up{grid-column:2;grid-row:1}#movePad .left{grid-column:1;grid-row:2}#movePad .down{grid-column:2;grid-row:2}#movePad .right{grid-column:3;grid-row:2}
+#jumpButton{width:66px;height:66px;border-radius:50%;font-size:13px;background:#76653ddd}
+#playerTag{position:fixed;left:16px;top:16px;z-index:3;padding:8px 11px;border:1px solid #d6c78d66;border-radius:9px;background:#10151ddd;color:#e8d99e;font-size:12px}
+@media(max-width:600px){#playHud{left:8px;bottom:8px;gap:8px}#movePad{grid-template-columns:46px 46px 46px;grid-template-rows:46px 46px 46px}#movePad button{width:46px;height:46px}#jumpButton{width:58px;height:58px}#playerTag{top:auto;bottom:165px;left:8px}#hint{bottom:160px;left:8px;right:8px}}
 </style>
 </head>
 <body>
 <div id="view"></div>
 <div id="loading">جاري إنشاء Tempestas-4 الكروي...</div>
+<div id="playerTag">المستكشف · جاهز للتحرك</div>
+<div id="playHud">
+  <div id="movePad">
+    <button class="up" data-move="forward" aria-label="أمام">▲</button>
+    <button class="left" data-move="left" aria-label="يسار">◀</button>
+    <button class="down" data-move="back" aria-label="خلف">▼</button>
+    <button class="right" data-move="right" aria-label="يمين">▶</button>
+  </div>
+  <button id="jumpButton">قفز</button>
+</div>
 <section id="panel">
   <h1>TEMPESTAS-4</h1>
   <p>قارتان موسعتان ومحيط رصاصي — نصف القطر 5.642 كم</p>
@@ -34,7 +52,7 @@ button{margin-top:12px;border:0;border-radius:7px;padding:10px 14px;background:#
   <div class="stat"><span>الجاذبية السطحية</span><b>1.15 g</b></div>
   <button id="storm">تفعيل عاصفة مغناطيسية</button>
 </section>
-<div id="hint">اسحب بالفأرة للدوران حول الكوكب، واستعمل عجلة الفأرة للتقريب والإبعاد. هذه صفحة اختبار مستقلة ولا تستبدل عالم اللعبة الحالي.</div>
+<div id="hint">اسحب بالفأرة للدوران حول الكوكب، واستعمل عجلة الفأرة للتقريب والإبعاد. WASD أو الأسهم للحركة، Space للقفز، واسحب بالفأرة لتدوير الكاميرا. أزرار اللمس متاحة أيضاً.</div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
 <script type="module">
 import * as THREE from 'three';
@@ -315,6 +333,63 @@ for (const cyclone of cycloneActors) {
 const clock = new PlanetaryClock({ secondsPerGameHour: 60, startHour: 8 });
 const weather = new PlanetWeatherSystem({ scene, sunLight: sun });
 const colliders = new DynamicColliderManager({ activationRadius: 200 });
+
+// Playable explorer: a compact suited character standing on the northern continent.
+const player = new THREE.Group();
+player.name = 'Playable Explorer';
+const suitMat = new THREE.MeshStandardMaterial({ color: 0xc8a94e, roughness: 0.78, metalness: 0.12 });
+const darkMat = new THREE.MeshStandardMaterial({ color: 0x18232b, roughness: 0.32, metalness: 0.45 });
+const trimMat = new THREE.MeshStandardMaterial({ color: 0xd9ded8, roughness: 0.5, metalness: 0.25 });
+const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.58, 0.85, 5, 10), suitMat);
+body.position.y = 1.55; player.add(body);
+const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.56, 18, 14), trimMat);
+helmet.position.y = 2.75; player.add(helmet);
+const visor = new THREE.Mesh(new THREE.SphereGeometry(0.43, 18, 12), darkMat);
+visor.scale.set(1,0.72,0.48); visor.position.set(0,2.78,0.36); player.add(visor);
+const pack = new THREE.Mesh(new THREE.BoxGeometry(0.78,1.05,0.42), darkMat);
+pack.position.set(0,1.65,-0.62); player.add(pack);
+for (const side of [-1,1]) {
+  const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.19,0.62,4,8), suitMat);
+  arm.position.set(side*0.72,1.68,0); arm.rotation.z=side*-0.12; player.add(arm);
+  const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.22,0.65,4,8), darkMat);
+  leg.position.set(side*0.29,0.55,0); player.add(leg);
+  const boot = new THREE.Mesh(new THREE.BoxGeometry(0.48,0.25,0.68), trimMat);
+  boot.position.set(side*0.29,0.16,0.12); player.add(boot);
+}
+scene.add(player);
+const playerDirection = new THREE.Vector3(
+  Math.cos(0.42)*Math.cos(-0.55),
+  Math.sin(0.42),
+  Math.cos(0.42)*Math.sin(-0.55)
+).normalize();
+let jumpHeight=0, jumpVelocity=0, grounded=true;
+const moveState={forward:false,back:false,left:false,right:false};
+const playerSpeed=13;
+function surfaceDirection(){ return playerDirection.clone().applyAxisAngle(new THREE.Vector3(0,1,0),planet.rotation.y); }
+function placePlayer(){
+  const up=surfaceDirection();
+  const position=up.clone().multiplyScalar(RADIUS+65+jumpHeight);
+  player.position.copy(position);
+  player.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),up);
+}
+placePlayer();
+const keyMap={KeyW:'forward',ArrowUp:'forward',KeyS:'back',ArrowDown:'back',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right'};
+addEventListener('keydown',e=>{
+  if(keyMap[e.code]){moveState[keyMap[e.code]]=true;e.preventDefault();}
+  if(e.code==='Space'&&!e.repeat&&grounded){jumpVelocity=17;grounded=false;e.preventDefault();}
+});
+addEventListener('keyup',e=>{if(keyMap[e.code])moveState[keyMap[e.code]]=false;});
+document.querySelectorAll('[data-move]').forEach(button=>{
+  const key=button.dataset.move;
+  const release=()=>moveState[key]=false;
+  button.addEventListener('pointerdown',e=>{e.preventDefault();moveState[key]=true;button.setPointerCapture(e.pointerId);});
+  button.addEventListener('pointerup',release);
+  button.addEventListener('pointercancel',release);
+  button.addEventListener('lostpointercapture',release);
+});
+document.getElementById('jumpButton').addEventListener('pointerdown',e=>{
+  e.preventDefault(); if(grounded){jumpVelocity=17;grounded=false;}
+});
 const gravityArrow = new THREE.ArrowHelper(
   new THREE.Vector3(0,-1,0),
   new THREE.Vector3(0,RADIUS+120,0),
@@ -353,8 +428,39 @@ addEventListener('resize', resize);
 function animate() {
   requestAnimationFrame(animate);
   const delta = Math.min(timer.getDelta(), 0.05);
-  controls.update();
-  planet.rotation.y += delta * (Math.PI * 2 / 1440); // One complete planetary rotation per 24 real minutes.
+  // Third-person movement follows the local tangent of the spherical surface.
+  const upBefore=surfaceDirection();
+  const viewForward=new THREE.Vector3();
+  camera.getWorldDirection(viewForward);
+  viewForward.addScaledVector(upBefore,-viewForward.dot(upBefore)).normalize();
+  const viewRight=new THREE.Vector3().crossVectors(viewForward,upBefore).normalize();
+  const movement=new THREE.Vector3();
+  if(moveState.forward) movement.add(viewForward);
+  if(moveState.back) movement.sub(viewForward);
+  if(moveState.right) movement.add(viewRight);
+  if(moveState.left) movement.sub(viewRight);
+  if(movement.lengthSq()>0){
+    movement.normalize();
+    const step=playerSpeed*delta/RADIUS;
+    playerDirection.addScaledVector(movement,step).normalize();
+    const facing=movement.clone().applyAxisAngle(new THREE.Vector3(0,1,0),-planet.rotation.y);
+    const localUp=playerDirection;
+    const localForward=facing.addScaledVector(localUp,-facing.dot(localUp)).normalize();
+    const look=new THREE.Matrix4().lookAt(new THREE.Vector3(),localForward,localUp);
+    player.quaternion.setFromRotationMatrix(look);
+  }
+  if(!grounded){jumpVelocity-=GRAVITY*delta;jumpHeight=Math.max(0,jumpHeight+jumpVelocity*delta);if(jumpHeight===0){grounded=true;jumpVelocity=0;}}
+  planet.rotation.y += delta * (Math.PI * 2 / 1440);
+  placePlayer();
+  const followUp=surfaceDirection();
+  const desiredTarget=player.position.clone();
+  const cameraOffset=followUp.clone().multiplyScalar(11).addScaledVector(viewForward,-19);
+  const desiredCamera=desiredTarget.clone().add(cameraOffset);
+  const followDelta=desiredTarget.clone().sub(controls.target);
+  controls.target.add(followDelta);
+  camera.position.add(followDelta);
+  camera.position.lerp(desiredCamera,Math.min(1,delta*3.2));
+  controls.update(); // One complete planetary rotation per 24 real minutes.
   cloudMaterial.uniforms.uTime.value += delta;
   stormClouds.rotation.y += delta * 0.00085;
   stormClouds.rotation.x = Math.sin(timer.elapsedTime * 0.018) * 0.012;
