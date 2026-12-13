@@ -56,8 +56,8 @@ button{margin-top:12px;border:0;border-radius:7px;padding:10px 14px;background:#
 </div>
 <section id="panel">
   <h1>TEMPESTAS-4</h1>
-  <p>قارتان موسعتان ومحيط رصاصي — نصف القطر 5.642 كم</p>
-  <div class="stat"><span>الجغرافيا</span><b>قارتان + جزر بركانية</b></div>
+  <p>ثلاث قارات متنوعة وبحار زرقاء — نصف القطر 5.642 كم</p>
+  <div class="stat"><span>الجغرافيا</span><b>3 قارات + حزام بركاني</b></div>
   <div class="stat"><span>الموقع المجري</span><b id="galacticLocation">Orion Spur · 120 ly</b></div>
   <div class="stat"><span>شكل العالم</span><b>Cube-Sphere / LOD 64→2048</b></div>
   <div class="stat"><span>وحدات LOD النشطة</span><b id="lod">6</b></div>
@@ -183,10 +183,20 @@ function createGeographyMask() {
     [0.58,-0.77],[0.30,-0.72],[0.10,-0.62],[-0.12,-0.52],
     [-0.28,-0.39]
   ];
+  // Three deliberately different continental silhouettes:
+  // northern shield, southern broken supercontinent, and a rugged far-side continent.
   const ridgeIslands = [
     [-0.30,-0.015],[-0.13,0.025],[0.02,-0.005],[0.18,0.035],
     [0.34,-0.015],[0.48,0.025]
   ];
+  // A sparse volcanic belt wraps around the whole planet rather than stopping
+  // at one visible hemisphere. The deterministic offsets avoid a repetitive ring.
+  const globalVolcanicArc = Array.from({length:12}, (_,n) => {
+    const lon = -Math.PI + (n / 12) * Math.PI * 2;
+    const lat = 0.20 * Math.sin(n * 1.73) + 0.08 * Math.cos(n * 0.91);
+    return [lon, lat, 0.040 + 0.012 * (0.5 + 0.5 * Math.sin(n * 2.17)),
+            0.052 + 0.010 * (0.5 + 0.5 * Math.cos(n * 1.31))];
+  });
   const polygonBounds = poly => {
     let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
     for (const p of poly) {
@@ -302,11 +312,10 @@ function createGeographyMask() {
           islands=Math.max(islands,1-smooth(0.72,1.20,organicDistance));
         }
       }
-      // A broad volcanic island arc occupies the far hemisphere (negative Z longitudes).
+      // A broad volcanic island arc occupies the far hemisphere.
       for (let n=0;n<rearArchipelago.length;n++) {
         const p=rearArchipelago[n];
         const ox=wx-p[0], oy=wy-p[1];
-        // Outside this bound the island's smooth contribution is exactly zero.
         if (Math.abs(ox)<p[2]*1.20 && Math.abs(oy)<p[3]*1.20) {
           const dx=ox/p[2], dy=oy/p[3];
           const angle=Math.atan2(dy,dx);
@@ -317,12 +326,40 @@ function createGeographyMask() {
           islands=Math.max(islands,1-smooth(0.68,1.20,warpedDistance));
         }
       }
+      // The global volcanic belt is intentionally sparse and irregular.
+      for (let n=0;n<globalVolcanicArc.length;n++) {
+        const p=globalVolcanicArc[n];
+        let ox=wx-p[0];
+        if (ox > Math.PI) ox -= Math.PI*2;
+        if (ox < -Math.PI) ox += Math.PI*2;
+        const oy=wy-p[1];
+        if (Math.abs(ox)<p[2]*1.25 && Math.abs(oy)<p[3]*1.25) {
+          const dx=ox/p[2], dy=oy/p[3];
+          const angle=Math.atan2(dy,dx);
+          const d=Math.sqrt(dx*dx+dy*dy)
+            +0.12*Math.sin(angle*3.0+n*1.2)
+            +0.055*Math.sin(angle*5.0-n*0.6);
+          islands=Math.max(islands,1-smooth(0.70,1.22,d));
+        }
+      }
       const polarNorth=smooth(1.30,1.47,lat);
       const polarSouth=smooth(1.30,1.47,-lat);
-      const land=Math.max(north?1:0,south?1:0,rear?1:0,islands*0.96,polarNorth,polarSouth);
+      const land=THREE.MathUtils.clamp(Math.max(north?1:0,south?1:0,rear?1:0,islands*0.96,polarNorth,polarSouth),0,1);
+
+      // Biomes are encoded into the mask's green/blue channels:
+      // G = humid green plains, B = plateau province. Red remains the coast/land mask.
+      const biomeNoise = 0.5 + 0.25*Math.sin(wx*2.7+wy*1.9)
+                           + 0.15*Math.sin(wx*6.1-wy*4.3)
+                           + 0.10*Math.cos(wy*8.2+wx*3.4);
+      const greenBiome = land * smooth(0.43,0.72,biomeNoise);
+      const plateauNoise = 0.5 + 0.25*Math.sin(wx*3.8-wy*2.6)
+                             + 0.25*Math.cos(wy*4.7+wx*1.3);
+      const plateauBiome = land * smooth(0.54,0.78,plateauNoise);
       const i=(y*width+x)*4;
-      const value=Math.round(THREE.MathUtils.clamp(land,0,1)*255);
-      image.data[i]=value; image.data[i+1]=value; image.data[i+2]=value; image.data[i+3]=255;
+      image.data[i]=Math.round(land*255);
+      image.data[i+1]=Math.round(greenBiome*255);
+      image.data[i+2]=Math.round(plateauBiome*255);
+      image.data[i+3]=255;
     }
   }
   ctx.putImageData(image,0,0);
@@ -342,7 +379,7 @@ const material = createHybridTerrainMaterial({
   relief: 500,
   noiseScale: 1.25,
   geographyMask: mask,
-  oceanColor: 0x14222e,
+  oceanColor: 0x0e4d78,
   lowlandColor: 0x36333a,
   highlandColor: 0x9ba8b5,
   lightDirection: new THREE.Vector3(-16000,5200,10500)
