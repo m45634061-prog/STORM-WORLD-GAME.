@@ -88,7 +88,7 @@ export const planetTerrainVertexShader = `
     if(uUseGeographyMask){
       // The 768 x 384 geography mask is smoothly filtered by the GPU.
       // A 3 x 3 neighborhood keeps soft coastlines with far fewer texture reads.
-      vec2 texel=vec2(1.0/768.0,1.0/384.0);
+      vec2 texel=vec2(1.0/1024.0,1.0/512.0);
       landMask=0.0;
       for(int y=-1;y<=1;y++){
         for(int x=-1;x<=1;x++){
