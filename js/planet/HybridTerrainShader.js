@@ -66,14 +66,14 @@ export const planetTerrainVertexShader = `
     float value = 0.0;
     float amplitude = 0.58;
     float frequency = 1.0;
-    for(int octave=0; octave<6; octave++){
+    for(int octave=0; octave<4; octave++){
       float n = noise3(p * frequency);
       if(octave < 2){
         value += n * amplitude;                 // continental-scale relief
       } else {
-        float ridge = 1.0 - abs(n);              // sharper mountain ridges
+        float ridge = 1.0 - abs(n);
         ridge = ridge * ridge;
-        value += (ridge - 0.24) * amplitude * 0.9;
+        value += (ridge - 0.30) * amplitude * 0.55;
       }
       frequency *= 2.0;
       amplitude *= 0.5;
@@ -122,22 +122,22 @@ export const planetTerrainVertexShader = `
     // Keep terrain wavelengths above the vertex sampling limit. The former
     // high-frequency ridge/detail amplitudes aliased on the 96-segment base mesh,
     // producing needle-like spikes instead of continuous mountain slopes.
-    float ridgeRelief=ridgeA*150.0+ridgeB*55.0+ridgeC*12.0;
-    float inlandRelief=continental*105.0
-                      +mountainBelts*235.0
+    float ridgeRelief=ridgeA*90.0+ridgeB*24.0+ridgeC*4.0;
+    float inlandRelief=continental*75.0
+                      +mountainBelts*150.0
                       +ridgeRelief
-                      +fineDetail*2.5;
+                      +fineDetail*1.2;
     // Plateau provinces rise into broad, gently uneven tablelands. Their edges
     // blend into surrounding terrain instead of forming artificial stair steps.
     float plateauField=noise3(terrainDirection*1.35+vec3(21.0,8.0,14.0));
-    float plateauTop=390.0+plateauField*85.0
-                    +noise3(terrainDirection*3.2+vec3(5.0,19.0,2.0))*28.0;
+    float plateauTop=270.0+plateauField*48.0
+                    +noise3(terrainDirection*2.4+vec3(5.0,19.0,2.0))*16.0;
     float plateauWeight=smoothstep(0.30,0.76,vPlateauBiome)*0.82;
     inlandRelief=mix(inlandRelief,max(inlandRelief,plateauTop),plateauWeight);
     // Tectonic basins form broad, deep depressions without flattening whole regions.
     float basinField=noise3(terrainDirection*2.15+vec3(18.0,6.0,11.0));
     float basin=smoothstep(0.50,0.78,basinField)*(1.0-smoothstep(0.76,0.94,vPlateauBiome));
-    inlandRelief=clamp(inlandRelief-basin*95.0,-90.0,850.0);
+    inlandRelief=clamp(inlandRelief-basin*55.0,-55.0,460.0);
     // A wide, submerged shelf eases into low coastal land; no fixed uplift is applied to the whole continent.
     float coastalSlope=smoothstep(0.30,0.70,landMask);
     float rawHeight=-80.0+coastalSlope*(100.0+inlandRelief);
