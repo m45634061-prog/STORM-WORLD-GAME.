@@ -50,6 +50,7 @@ export class SphericalPlayerController {
     this._worldUp = new THREE.Vector3();
     this._localTarget = new THREE.Vector3();
     this._imageData = null;
+    this._terrainSampleElapsed = 0;
     this._bindInput();
   }
 
@@ -209,7 +210,11 @@ export class SphericalPlayerController {
     this.position.addScaledVector(this.velocity, dt);
 
     const surfaceDirection = this.position.clone().normalize();
-    this.surfaceRadius = this.radius + this.terrainSampler.getHeight(surfaceDirection) + this.surfaceOffset;
+    this._terrainSampleElapsed += dt;
+    if (this._terrainSampleElapsed >= 0.08) {
+      this.surfaceRadius = this.radius + this.terrainSampler.getHeight(surfaceDirection) + this.surfaceOffset;
+      this._terrainSampleElapsed = 0;
+    }
     const newRadius = this.position.length();
     if (newRadius <= this.surfaceRadius) {
       this.position.setLength(this.surfaceRadius);
