@@ -580,6 +580,9 @@ const CONSTELLATION_PATTERNS = [
 ];
 
 function addConstellationLines(THREE, scene, records) {
+  const group = new THREE.Group();
+  group.name = 'Tempestas-4 Constellation Lines';
+  scene.add(group);
   const byHip = new Map(records.filter(row => row.hip).map(row => [String(row.hip), row]));
   let added = 0;
   let segmentCount = 0;
@@ -603,19 +606,19 @@ function addConstellationLines(THREE, scene, records) {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
     const lines = new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({
-      color: 0x9bc9ed,
+      color: 0x4a7c9b,
       transparent: true,
-      opacity: 0.52,
+      opacity: 0.18,
       depthWrite: false,
       toneMapped: false
     }));
     lines.name = `Constellation · ${pattern.name} · IAU/HIP`;
     lines.frustumCulled = false;
     lines.renderOrder = 2;
-    scene.add(lines);
+    group.add(lines);
     added++;
   }
-  return { count: added, segments: segmentCount };
+  return { count: added, segments: segmentCount, group };
 }
 
 export async function createTempestasStarfield(THREE, scene, planetConfig) {
@@ -666,9 +669,9 @@ export async function createTempestasStarfield(THREE, scene, planetConfig) {
     }
     catalogCount = (catalog.stars || []).length;
     solIncluded = (catalog.specialStars || []).some(row => row[6] === 'Sol');
-    return { catalogCount, solIncluded, proceduralCount: 6000, constellationCount, constellationSegments: constellationStats.segments, source: catalog.source };
+    return { catalogCount, solIncluded, proceduralCount: 6000, constellationCount, constellationSegments: constellationStats.segments, constellationGroup: constellationStats.group, source: catalog.source };
   } catch (error) {
     console.error('Tempestas-4 HYG sky catalogue could not be loaded:', error);
-    return { catalogCount: 0, solIncluded: false, proceduralCount: 6000, constellationCount: 0, error: String(error) };
+    return { catalogCount: 0, solIncluded: false, proceduralCount: 6000, constellationCount: 0, constellationGroup: null, error: String(error) };
   }
 }
