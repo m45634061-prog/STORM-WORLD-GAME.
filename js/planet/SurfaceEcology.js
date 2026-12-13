@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createTerrainHeightSampler } from './TerrainHeightSampler.js';
 
 /**
  * Lightweight surface-life layer for Tempestas-4.
@@ -19,6 +20,7 @@ export function createSurfaceEcology(THREERef, planetGroup, radius, geographyTex
   const dummy = new THREERef.Object3D();
   const up = new THREERef.Vector3(0, 1, 0);
   const tempNormal = new THREERef.Vector3();
+  const terrainSampler = createTerrainHeightSampler(geographyTexture, 1.25);
   let seed = 741903;
   const random = () => {
     seed = (seed * 1664525 + 1013904223) >>> 0;
@@ -123,7 +125,9 @@ export function createSurfaceEcology(THREERef, planetGroup, radius, geographyTex
     const lat = Math.asin(random() * 2 - 1);
     const biome = sampleBiome(lon, lat);
     if (biome[0] < 0.72 || biome[1] < 0.16) continue;
-    place(grass, grassCount++, lon, lat, 28 + random() * 24,
+    const direction = new THREERef.Vector3(Math.cos(lat)*Math.cos(lon),Math.sin(lat),Math.cos(lat)*Math.sin(lon));
+    const groundHeight = terrainSampler.getHeight(direction);
+    place(grass, grassCount++, lon, lat, groundHeight + 2,
       [0.65 + random() * 0.65, 18 + random() * 23, 0.65 + random() * 0.65], random() * Math.PI * 2);
   }
 
@@ -134,7 +138,9 @@ export function createSurfaceEcology(THREERef, planetGroup, radius, geographyTex
     const lat = Math.asin(random() * 2 - 1);
     const biome = sampleBiome(lon, lat);
     if (biome[0] < 0.78 || biome[1] < 0.48) continue;
-    place(fruits, fruitCount++, lon, lat, 46, 
+    const direction = new THREERef.Vector3(Math.cos(lat)*Math.cos(lon),Math.sin(lat),Math.cos(lat)*Math.sin(lon));
+    const groundHeight = terrainSampler.getHeight(direction);
+    place(fruits, fruitCount++, lon, lat, groundHeight + 17,
       [15 + random() * 8, 11 + random() * 7, 12 + random() * 8], random() * Math.PI);
   }
 
@@ -145,7 +151,9 @@ export function createSurfaceEcology(THREERef, planetGroup, radius, geographyTex
     const lat = Math.asin(random() * 2 - 1);
     const biome = sampleBiome(lon, lat);
     if (biome[0] < 0.78 || biome[2] < 0.43) continue;
-    place(crystals, crystalCount++, lon, lat, 34,
+    const direction = new THREERef.Vector3(Math.cos(lat)*Math.cos(lon),Math.sin(lat),Math.cos(lat)*Math.sin(lon));
+    const groundHeight = terrainSampler.getHeight(direction);
+    place(crystals, crystalCount++, lon, lat, groundHeight + 12,
       [5 + random() * 4, 15 + random() * 16, 5 + random() * 4], random() * Math.PI);
   }
 
@@ -179,7 +187,8 @@ export function createSurfaceEcology(THREERef, planetGroup, radius, geographyTex
   for (let n = 0; n < 4; n++) {
     const lon = -2.5 + n * 1.27;
     const lat = -0.30 + (n % 2) * 0.62;
-    const base = surfacePoint(lon, lat, 170);
+    const lightningDirection = new THREERef.Vector3(Math.cos(lat)*Math.cos(lon),Math.sin(lat),Math.cos(lat)*Math.sin(lon));
+    const base = surfacePoint(lon, lat, terrainSampler.getHeight(lightningDirection) + 170);
     const normal = base.clone().normalize();
     const tangentA = new THREERef.Vector3().crossVectors(normal, new THREERef.Vector3(0,1,0)).normalize();
     if (tangentA.lengthSq() < 0.001) tangentA.set(1,0,0);
@@ -206,7 +215,7 @@ export function createSurfaceEcology(THREERef, planetGroup, radius, geographyTex
   let bubbleElapsed = 0;
   return {
     counts,
-    update(delta, camera, stormIntensity = 0) {
+    update(delta, camera, stormIntensity = 0, tideLevel = 3.2) {
       time += delta;
       const nearSurface = camera.position.length() < radius + 1850;
       for (const mesh of [grass, fruits, crystals, bubbles]) mesh.visible = nearSurface;
@@ -219,7 +228,7 @@ export function createSurfaceEcology(THREERef, planetGroup, radius, geographyTex
         for (let i = 0; i < bubbleCount; i++) {
           const direction = bubbleDirections[i];
           const phase = bubblePhases[i] + time * 0.8;
-          const altitude = 13 + (phase % 1) * 30;
+          const altitude = tideLevel + 13 + (phase % 1) * 30;
           dummy.position.copy(direction).multiplyScalar(radius + altitude);
           dummy.quaternion.setFromUnitVectors(up, direction);
           const scale = 2.0 + (0.5 + 0.5 * Math.sin(phase * Math.PI * 2)) * 2.5;
