@@ -21,6 +21,20 @@ button{margin-top:12px;border:0;border-radius:7px;padding:10px 14px;background:#
 #constellationName{position:fixed;left:50%;top:14px;transform:translateX(-50%);padding:7px 13px;border:1px solid #7dd3fc66;border-radius:9px;background:#07111de8;color:#bae6fd;font-size:14px;font-weight:bold;letter-spacing:.2px;text-shadow:0 0 10px #38bdf8;pointer-events:none;opacity:0;transition:opacity .18s ease;z-index:14;white-space:nowrap;max-width:calc(100vw - 120px);overflow:hidden;text-overflow:ellipsis;unicode-bidi:plaintext;text-align:center}
 #constellationControl{position:fixed;top:58px;left:14px;z-index:14;width:38px;height:38px;margin:0;padding:0;display:grid;place-items:center;border:1px solid #7dd3fc99;border-radius:8px;background:#07111de8;color:#bae6fd;font-size:19px;line-height:1;cursor:pointer;backdrop-filter:blur(8px);box-shadow:0 0 12px #38bdf822}
 #constellationControl[aria-pressed="true"]{background:#0c3550ee;border-color:#38bdf8;box-shadow:0 0 14px #38bdf855}
+#enterSurface{position:fixed;right:18px;bottom:18px;z-index:16;margin:0;background:#0c6b50;color:#f0fff8;border:1px solid #5de0ae;padding:12px 18px;box-shadow:0 8px 28px #0008}
+#playHud{display:none;position:fixed;left:18px;bottom:18px;z-index:16;align-items:flex-end;gap:14px;direction:ltr;touch-action:none}
+body.player-active #playHud{display:flex}
+body.player-active #enterSurface{display:none}
+#movePad{width:150px;height:132px;display:grid;grid-template-columns:repeat(3,44px);grid-template-rows:repeat(3,40px);gap:4px}
+#movePad button,#jumpButton,#exitSurface{margin:0;padding:0;border:1px solid #8be7c2aa;background:#071b18dd;color:#e6fff4;border-radius:10px;font-size:17px;backdrop-filter:blur(8px);touch-action:none;user-select:none}
+#movePad button:active,#jumpButton:active{background:#147a5a}
+#movePad .up{grid-column:2;grid-row:1}#movePad .left{grid-column:1;grid-row:2}#movePad .down{grid-column:2;grid-row:2}#movePad .right{grid-column:3;grid-row:2}
+#jumpButton{height:44px;min-width:64px;padding:0 12px}
+#exitSurface{height:38px;padding:0 10px;font-size:12px}
+#playerTag{display:none;position:fixed;left:18px;top:16px;z-index:16;padding:8px 12px;border:1px solid #5de0ae77;border-radius:9px;background:#071b18dd;color:#c9ffe7;font-size:12px;pointer-events:none}
+body.player-active #playerTag{display:block}
+@media(max-width:600px){#panel{max-height:48vh;overflow:auto}#playHud{left:8px;bottom:8px;gap:8px}#enterSurface{right:8px;bottom:8px}#movePad{transform:scale(.88);transform-origin:bottom left}}
+
 </style>
 </head>
 <body>
@@ -45,6 +59,7 @@ button{margin-top:12px;border:0;border-radius:7px;padding:10px 14px;background:#
   });
 </script>
 <div id="playerTag">المستكشف · جاهز للتحرك</div>
+<button id="enterSurface" type="button">ابدأ الاستكشاف</button>
 <div id="playHud">
   <div id="movePad">
     <button class="up" data-move="forward" aria-label="أمام">▲</button>
@@ -53,6 +68,7 @@ button{margin-top:12px;border:0;border-radius:7px;padding:10px 14px;background:#
     <button class="right" data-move="right" aria-label="يمين">▶</button>
   </div>
   <button id="jumpButton">قفز</button>
+  <button id="exitSurface" type="button">إنهاء الاستكشاف</button>
 </div>
 <section id="panel">
   <h1>TEMPESTAS-4</h1>
@@ -87,6 +103,7 @@ import { PlanetaryClock, PlanetWeatherSystem } from './js/planet/PlanetEnvironme
 import { TEMPESTAS_4_CONFIG } from './js/planet/planet-config.js';
 import { createTempestasStarfield } from './js/planet/Starfield.js';
 import { createSurfaceEcology } from './js/planet/SurfaceEcology.js';
+import { SphericalPlayerController } from './js/planet/SphericalPlayerController.js';
 
 const RADIUS = TEMPESTAS_4_CONFIG.radiusKm * 1000;
 const GRAVITY = 9.81 * TEMPESTAS_4_CONFIG.surfaceGravityG;
@@ -510,6 +527,19 @@ for (const cyclone of cycloneActors) {
   planet.add(cyclone.group);
 }
 
+const playerController = new SphericalPlayerController({
+  camera,
+  planet,
+  radius: RADIUS,
+  gravity: GRAVITY,
+  geographyMask: mask,
+  orbitControls: controls,
+  surfaceOffset: 120,
+  eyeHeight: 18
+});
+document.getElementById('enterSurface').addEventListener('click', () => playerController.start());
+document.getElementById('exitSurface').addEventListener('click', () => playerController.stop());
+
 const clock = new PlanetaryClock({ secondsPerGameHour: 60, startHour: 8 });
 const weather = new PlanetWeatherSystem({ scene, sunLight: sun, preserveBackground: true });
 const colliders = new DynamicColliderManager({ activationRadius: 200 });
@@ -575,7 +605,8 @@ addEventListener('resize', resize);
 function animate() {
   requestAnimationFrame(animate);
   const delta = Math.min(timer.getDelta(), 0.05);
-  controls.update();
+  if (playerController.active) playerController.update(delta);
+  else controls.update();
   constellationLookupElapsed += delta;
   if (identifyTempestasConstellation && constellationLookupElapsed >= 0.12) {
     constellationLookupElapsed = 0;
