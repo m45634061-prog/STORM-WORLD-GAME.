@@ -64,6 +64,7 @@ button{margin-top:12px;border:0;border-radius:7px;padding:10px 14px;background:#
   <div class="stat"><span>نشاط الأعاصير</span><b id="cyclones">منخفض</b></div>
   <div class="stat"><span>الجاذبية السطحية</span><b>1.15 g</b></div>
   <button id="storm">تفعيل عاصفة مغناطيسية</button>
+  <button id="constellationToggle" type="button">إخفاء خطوط الكوكبات</button>
 </section>
 <div id="hint">اسحب بالفأرة للدوران حول الكوكب، واستعمل عجلة الفأرة للتقريب والإبعاد.</div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
@@ -86,6 +87,17 @@ scene.background = new THREE.Color(0x03050a);
 // Astronomical sky: HYG stars recalculated from Tempestas-4's heliocentric
 // Galactic position, plus a separate procedural Milky Way background layer.
 const skyStats = await createTempestasStarfield(THREE, scene, TEMPESTAS_4_CONFIG);
+const constellationToggle = document.getElementById('constellationToggle');
+if (constellationToggle) {
+  constellationToggle.addEventListener('click', () => {
+    const group = skyStats.constellationGroup;
+    if (!group) return;
+    group.visible = !group.visible;
+    constellationToggle.textContent = group.visible
+      ? 'إخفاء خطوط الكوكبات'
+      : 'إظهار خطوط الكوكبات';
+  });
+}
 document.getElementById('realStars').textContent = skyStats.solIncluded
   ? `${skyStats.catalogCount.toLocaleString('en-US')} + Sol`
   : skyStats.catalogCount.toLocaleString('en-US');
