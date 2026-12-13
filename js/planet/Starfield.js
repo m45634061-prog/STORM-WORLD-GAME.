@@ -586,22 +586,56 @@ function addConstellationLines(THREE, scene, records) {
   const byHip = new Map(records.filter(row => row.hip).map(row => [String(row.hip), row]));
   let added = 0;
   let segmentCount = 0;
+  const lineRadius = SKY_RADIUS * 0.996;
+  const maxConnectionAngle = THREE.MathUtils.degToRad(32);
+  const arcStepAngle = THREE.MathUtils.degToRad(2);
+
+  // Draw each connection as a short great-circle arc on the celestial sphere.
+  // This prevents long straight chords from cutting across the sky.
+  const appendArc = (vertices, start, end, angle) => {
+    const sinAngle = Math.sin(angle);
+    const steps = Math.max(1, Math.ceil(angle / arcStepAngle));
+    const pointAt = t => {
+      let direction;
+      if (angle < 1e-6 || Math.abs(sinAngle) < 1e-6) {
+        direction = start.clone().lerp(end, t).normalize();
+      } else {
+        const wa = Math.sin((1 - t) * angle) / sinAngle;
+        const wb = Math.sin(t * angle) / sinAngle;
+        direction = start.clone().multiplyScalar(wa).addScaledVector(end, wb).normalize();
+      }
+      return direction.multiplyScalar(lineRadius);
+    };
+    for (let step = 0; step < steps; step++) {
+      const a = pointAt(step / steps);
+      const b = pointAt((step + 1) / steps);
+      vertices.push(a.x, a.y, a.z, b.x, b.y, b.z);
+    }
+    return steps;
+  };
 
   for (const pattern of CONSTELLATION_PATTERNS) {
     const vertices = [];
+    let hasCatalogConnections = false;
     for (const polyline of pattern.lines) {
       for (let i = 0; i < polyline.length - 1; i++) {
         const a = byHip.get(String(polyline[i]));
         const b = byHip.get(String(polyline[i + 1]));
         if (!a || !b) continue;
+        hasCatalogConnections = true;
 
-        const da = new THREE.Vector3(a.x, a.y, a.z).normalize().multiplyScalar(SKY_RADIUS * 0.996);
-        const db = new THREE.Vector3(b.x, b.y, b.z).normalize().multiplyScalar(SKY_RADIUS * 0.996);
-        vertices.push(da.x, da.y, da.z, db.x, db.y, db.z);
-        segmentCount++;
+        const da = new THREE.Vector3(a.x, a.y, a.z).normalize();
+        const db = new THREE.Vector3(b.x, b.y, b.z).normalize();
+        const angle = Math.acos(THREE.MathUtils.clamp(da.dot(db), -1, 1));
+
+        // Ignore only exceptionally wide links; keep the constellation itself
+        // in the catalogue/count, so the total number of constellations is stable.
+        if (angle > maxConnectionAngle) continue;
+        segmentCount += appendArc(vertices, da, db, angle);
       }
     }
 
+    if (hasCatalogConnections) added++;
     if (!vertices.length) continue;
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
@@ -616,7 +650,6 @@ function addConstellationLines(THREE, scene, records) {
     lines.frustumCulled = false;
     lines.renderOrder = 2;
     group.add(lines);
-    added++;
   }
   return { count: added, segments: segmentCount, group };
 }
