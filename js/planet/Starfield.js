@@ -228,7 +228,7 @@ function addConstellationLines(THREE, scene) {
     const hv=THREE.MathUtils.degToRad(camera.fov*.5),hh=Math.atan(Math.tan(hv)*camera.aspect);
     return !nearest||nearestAngle>Math.max(hv,hh)*.82?null:{code:nearest.code,name:nearest.name,season:nearest.season,isSun:false};}
   function updateVisibility(camera,enabled=true,activeCode=''){root.visible=enabled;if(!enabled)return;camera.updateMatrixWorld(true);camera.matrixWorldInverse.copy(camera.matrixWorld).invert();vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);frustum.setFromProjectionMatrix(vp);
-    const active=tracked.find(x=>x.code===activeCode);for(const item of tracked){const on=item===active;item.group.visible=on;item.lineMaterial.opacity=on?.92:0;item.label.visible=on&&frustum.containsPoint(item.label.position);}}
+    const active=tracked.find(x=>x.code===activeCode);for(const item of tracked){const on=item===active;item.group.visible=on;item.lineMaterial.opacity=on ? 0.92 : 0;item.label.visible=on&&frustum.containsPoint(item.label.position);}}
   return {count:tracked.length,segments:segmentCount,group:root,updateVisibility,identifyConstellation,missingConstellations:[]};
 }
 
