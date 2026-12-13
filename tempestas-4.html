@@ -91,7 +91,7 @@ body.player-active #hint{display:none}
   <div class="stat"><span>ظواهر البيئة</span><b>فقاعات بحرية · برق عاصفي</b></div>
   <button id="storm">تفعيل عاصفة مغناطيسية</button>
 </section>
-<div id="hint">اضغط «ابدأ الاستكشاف» للهبوط على Tempestas-4. تحرّك عبر WASD أو الأسهم، واستعمل أزرار الاتجاه والقفز على الشاشة. اجمع ثمار بيضة النور لاستعادة الطاقة وتجنّب البحر الحمضي. اضغط ✦ ووجّه الكاميرا نحو السماء لاكتشاف الكوكبات الخيالية. صُممت 57 كوكبة خيالية برسومات نجمية مختلفة تناسب أسماءها. النجوم الاصطناعية موزعة بشكل غير منتظم مع حزام مجري وتجمعات طبيعية، وليست شبكة نقاط. تظهر نجوم HYG الحقيقية كطبقة مستقلة. / Press ✦ and aim at the sky to discover 57 original fictional Tempestas-4 constellations. Each constellation has its own distinct name-matching star drawing. Synthetic stars form an irregular galactic band with natural-looking clusters, not a grid. Real HYG stars remain a separate layer.</div>
+<div id="hint">اضغط «ابدأ الاستكشاف» للهبوط على Tempestas-4. تحرّك عبر WASD أو الأسهم، واسحب بالفأرة لتوجيه النظر، واستعمل أزرار الاتجاه والقفز على الشاشة. اجمع ثمار بيضة النور لاستعادة الطاقة وتجنّب البحر الحمضي. اضغط ✦ ووجّه الكاميرا نحو السماء لاكتشاف الكوكبات الخيالية. صُممت 57 كوكبة خيالية برسومات نجمية مختلفة تناسب أسماءها. النجوم الاصطناعية موزعة بشكل غير منتظم مع حزام مجري وتجمعات طبيعية، وليست شبكة نقاط. تظهر نجوم HYG الحقيقية كطبقة مستقلة. / Press ✦ and aim at the sky to discover 57 original fictional Tempestas-4 constellations. Each constellation has its own distinct name-matching star drawing. Synthetic stars form an irregular galactic band with natural-looking clusters, not a grid. Real HYG stars remain a separate layer.</div>
 <button id="interfaceToggle" type="button" aria-pressed="false">إخفاء الواجهة</button>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
 <script type="module">
@@ -536,7 +536,8 @@ const playerController = new SphericalPlayerController({
   geographyMask: mask,
   orbitControls: controls,
   surfaceOffset: 12,
-  eyeHeight: 18
+  eyeHeight: 18,
+  viewElement: renderer.domElement
 });
 document.getElementById('enterSurface').addEventListener('click', () => playerController.start());
 document.getElementById('exitSurface').addEventListener('click', () => playerController.stop());
