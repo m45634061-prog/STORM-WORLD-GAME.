@@ -60,8 +60,8 @@ import { PlanetaryClock, PlanetWeatherSystem } from './js/planet/PlanetEnvironme
 import { TEMPESTAS_4_CONFIG } from './js/planet/planet-config.js';
 import { createTempestasStarfield } from './js/planet/Starfield.js';
 
-const RADIUS = 5642;
-const GRAVITY = 9.81 * 1.15;
+const RADIUS = TEMPESTAS_4_CONFIG.radiusKm * 1000;
+const GRAVITY = 9.81 * TEMPESTAS_4_CONFIG.surfaceGravityG;
 const host = document.getElementById('view');
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x03050a);
