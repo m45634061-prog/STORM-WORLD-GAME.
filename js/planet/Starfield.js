@@ -215,21 +215,16 @@ function addConstellationLines(THREE, scene, records, figureData) {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
     // Each constellation owns its material so its brightness can change independently.
-    const lineMaterial = new THREE.LineDashedMaterial({
+    const lineMaterial = new THREE.LineBasicMaterial({
       color: 0x38bdf8,
       transparent: true,
       opacity: 0.2,
-      dashSize: 180,
-      gapSize: 120,
-      scale: 1,
-      linewidth: 1,
       depthTest: true,
       depthWrite: false,
       toneMapped: false
     });
     const lines = new THREE.LineSegments(geometry, lineMaterial);
-    lines.computeLineDistances();
-    lines.name = 'Official HIP star connections · dashed';
+    lines.name = 'Official HIP star connections · continuous';
     lines.frustumCulled = false;
     lines.renderOrder = 3;
     group.add(lines);
@@ -246,7 +241,6 @@ function addConstellationLines(THREE, scene, records, figureData) {
   const frustum = new THREE.Frustum();
   const viewProjection = new THREE.Matrix4();
   const cameraDirection = new THREE.Vector3();
-  const maxConstellationAngle = THREE.MathUtils.degToRad(30);
 
   function updateVisibility(camera, enabled = true, activeCode = '') {
     root.visible = enabled;
@@ -260,9 +254,7 @@ function addConstellationLines(THREE, scene, records, figureData) {
 
     // Show exactly one constellation: the IAU region at the centre of the screen.
     // All other constellation groups remain fully hidden to prevent giant overlapping patterns.
-    const activeItem = tracked.find(item =>
-      item.code === activeCode && cameraDirection.angleTo(item.centre) <= maxConstellationAngle
-    );
+    const activeItem = tracked.find(item => item.code === activeCode);
 
     for (const item of tracked) {
       const isActive = item === activeItem;
