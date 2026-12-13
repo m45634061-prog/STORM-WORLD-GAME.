@@ -86,15 +86,16 @@ export const planetTerrainVertexShader = `
     // Average nearby mask texels so coarse LOD vertices receive a smooth coastal ramp.
     float landMask=1.0;
     if(uUseGeographyMask){
-      // Geography canvas is 1536 x 768; sample in its actual texel units.
-      vec2 texel=vec2(1.0/1024.0,1.0/512.0);
+      // The 768 x 384 geography mask is smoothly filtered by the GPU.
+      // A 3 x 3 neighborhood keeps soft coastlines with far fewer texture reads.
+      vec2 texel=vec2(1.0/768.0,1.0/384.0);
       landMask=0.0;
-      for(int y=-2;y<=2;y++){
-        for(int x=-2;x<=2;x++){
+      for(int y=-1;y<=1;y++){
+        for(int x=-1;x<=1;x++){
           landMask+=texture2D(uGeographyMask,geographicUV+texel*vec2(float(x)*1.5,float(y)*1.5)).r;
         }
       }
-      landMask/=25.0;
+      landMask/=9.0;
     }
     // Low-amplitude 3D domain warp breaks up repeated, stamp-like noise patterns.
     vec3 warp=vec3(
