@@ -123,7 +123,12 @@ export class SphericalPlayerController {
     const data = context.getImageData(0, 0, canvas.width, canvas.height).data;
     const width = canvas.width;
     const height = canvas.height;
-    const preferred = this.camera.position.clone().normalize();
+    // Camera coordinates are world-space; convert them to planet-local space
+    // before comparing against directions sampled from the geography mask.
+    this.planet.updateMatrixWorld(true);
+    const preferred = this.planet.worldToLocal(
+      this.camera.getWorldPosition(new THREE.Vector3())
+    ).normalize();
     let bestScore = -Infinity;
     let best = new THREE.Vector3(1, 0, 0);
 
