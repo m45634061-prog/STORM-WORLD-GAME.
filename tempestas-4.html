@@ -394,7 +394,9 @@ const lod = new PlanetLODManager(planet, {
   // A 128-segment base prevents the far-side hemisphere from looking blocky.
   segments: 64,
   maxDepth: 4,
-  splitDistance: 9000,
+  // Distances are metres: use a near-surface threshold compatible with
+  // Tempestas-4's 5,642 km radius instead of the old 9 km value.
+  splitDistance: 450000,
   mergeFactor: 1.3,
   material
 });
