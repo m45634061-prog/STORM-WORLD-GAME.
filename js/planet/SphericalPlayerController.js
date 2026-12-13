@@ -216,10 +216,11 @@ export class SphericalPlayerController {
       const terrainHeight = this.terrainSampler.getHeight(surfaceDirection);
       const biome = this.terrainSampler.getBiome(surfaceDirection);
       this.acidExposure = biome[0] < 0.30 || terrainHeight < tideLevel;
+      const terrainDelta = this._terrainSampleElapsed;
       this.surfaceRadius = this.radius + Math.max(terrainHeight, tideLevel) + this.surfaceOffset;
       this.energy = this.acidExposure
-        ? Math.max(0, this.energy - dt * 8)
-        : Math.min(100, this.energy + dt * 0.35);
+        ? Math.max(0, this.energy - terrainDelta * 8)
+        : Math.min(100, this.energy + terrainDelta * 0.35);
       this._terrainSampleElapsed = 0;
     }
     const newRadius = this.position.length();
