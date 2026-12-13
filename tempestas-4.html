@@ -438,7 +438,7 @@ document.getElementById('constellationControl').addEventListener('click', event 
   event.currentTarget.title = constellationsVisible
     ? 'إخفاء الكوكبات / Hide constellations'
     : 'إظهار الكوكبات / Show constellations';
-  if (updateConstellationVisibility) updateConstellationVisibility(camera, constellationsVisible);
+  if (updateConstellationVisibility) updateConstellationVisibility(camera, constellationsVisible, lastIauConstellationCode);
   constellationNameLabel.style.opacity = constellationsVisible && lastIauConstellation ? '1' : '0';
 });
 
@@ -484,7 +484,7 @@ function animate() {
     }
     constellationNameLabel.style.opacity = label && constellationsVisible ? '1' : '0';
   }
-  if (updateConstellationVisibility) updateConstellationVisibility(camera, constellationsVisible);
+  if (updateConstellationVisibility) updateConstellationVisibility(camera, constellationsVisible, lastIauConstellationCode);
   planet.rotation.y += delta * (Math.PI * 2 / 1440); // One complete planetary rotation per 24 real minutes.
   cloudMaterial.uniforms.uTime.value += delta;
   stormClouds.rotation.y += delta * 0.00085;
