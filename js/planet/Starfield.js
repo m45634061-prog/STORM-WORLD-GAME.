@@ -139,52 +139,25 @@ function addGalacticGlow(THREE, scene) {
 }
 
 function addProceduralBackgroundStars(THREE, scene, count = 5000) {
-  // Lightweight, deterministic Fibonacci-sphere filler. These are explicitly
-  // background stars, not catalogued or named astronomical objects.
-  const positions = new Float32Array(count * 3);
-  const colors = new Float32Array(count * 3);
-  const goldenAngle = Math.PI * (3 - Math.sqrt(5));
-  let seed = 0x51a7f00d;
-  const random = () => {
-    seed = (seed * 1664525 + 1013904223) >>> 0;
-    return seed / 4294967296;
-  };
-
-  for (let i = 0; i < count; i++) {
-    const y = 1 - 2 * ((i + 0.5) / count);
-    const ringRadius = Math.sqrt(Math.max(0, 1 - y * y));
-    const angle = i * goldenAngle;
-    const x = Math.cos(angle) * ringRadius;
-    const z = Math.sin(angle) * ringRadius;
-    positions[i * 3] = x * SKY_RADIUS;
-    positions[i * 3 + 1] = y * SKY_RADIUS;
-    positions[i * 3 + 2] = z * SKY_RADIUS;
-
-    const brightness = 0.42 + random() * 0.34;
-    const tint = random();
-    colors[i * 3] = brightness * (0.88 + tint * 0.12);
-    colors[i * 3 + 1] = brightness * (0.91 + (1 - tint) * 0.09);
-    colors[i * 3 + 2] = brightness;
+  // Stochastic starfield: uneven galactic belt, loose star clouds, and scattered stars.
+  let seed=0x7a31c9e5;const random=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
+  const gaussian=()=>{const a=Math.max(1e-8,random());return Math.sqrt(-2*Math.log(a))*Math.cos(2*Math.PI*random());};
+  const pole=equatorialToScene(THREE,...GALACTIC_NORTH_POLE_EQUATORIAL).normalize(),axis=Math.abs(pole.y)>.9?new THREE.Vector3(1,0,0):new THREE.Vector3(0,1,0);
+  const a=new THREE.Vector3().crossVectors(pole,axis).normalize(),b=new THREE.Vector3().crossVectors(pole,a).normalize();
+  const clouds=[new THREE.Vector3(.82,.18,-.54).normalize(),new THREE.Vector3(-.48,.72,.5).normalize(),new THREE.Vector3(.12,-.91,.38).normalize(),new THREE.Vector3(-.88,-.25,-.4).normalize()];
+  const positions=[[],[],[]],colors=[[],[],[]];
+  for(let i=0;i<count;i++){let d;const mode=random();
+    if(mode<.48){const az=random()*Math.PI*2,lat=gaussian()*.105;d=a.clone().multiplyScalar(Math.cos(az)*Math.cos(lat)).addScaledVector(b,Math.sin(az)*Math.cos(lat)).addScaledVector(pole,Math.sin(lat));}
+    else if(mode<.72){const c=clouds[Math.floor(random()*clouds.length)],h=Math.abs(c.y)>.9?new THREE.Vector3(1,0,0):new THREE.Vector3(0,1,0),u=new THREE.Vector3().crossVectors(c,h).normalize(),v=new THREE.Vector3().crossVectors(c,u).normalize(),spread=.10+random()*.18;d=c.clone().addScaledVector(u,gaussian()*spread).addScaledVector(v,gaussian()*spread).normalize();}
+    else{const z=random()*2-1,az=random()*Math.PI*2,r=Math.sqrt(1-z*z);d=new THREE.Vector3(r*Math.cos(az),z,r*Math.sin(az));}
+    const q=random(),tier=q<.08?0:q<.38?1:2,brightness=tier===0?.82+random()*.18:tier===1?.58+random()*.32:.30+random()*.34,tint=random();
+    const color=new THREE.Color(brightness*(.82+tint*.18),brightness*(.86+(1-tint)*.14),brightness*(.92+tint*.08));
+    positions[tier].push(d.x*SKY_RADIUS,d.y*SKY_RADIUS,d.z*SKY_RADIUS);colors[tier].push(color.r,color.g,color.b);
   }
-
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  const points = new THREE.Points(geometry, new THREE.PointsMaterial({
-    size: 1.15,
-    sizeAttenuation: false,
-    vertexColors: true,
-    transparent: true,
-    opacity: 0.58,
-    depthTest: true,
-    depthWrite: false,
-    toneMapped: false,
-    blending: THREE.AdditiveBlending
-  }));
-  points.name = 'Procedural background stars · uniformly distributed full-sky filler';
-  points.frustumCulled = false;
-  points.renderOrder = 2;
-  scene.add(points);
+  [{size:2.35,opacity:.86,name:'synthetic distant stars · bright'},{size:1.55,opacity:.72,name:'synthetic distant stars · medium'},{size:1.05,opacity:.55,name:'synthetic distant stars · faint'}].forEach((layer,i)=>{if(!positions[i].length)return;
+    const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions[i],3));geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors[i],3));
+    const points=new THREE.Points(geometry,new THREE.PointsMaterial({size:layer.size,sizeAttenuation:false,vertexColors:true,transparent:true,opacity:layer.opacity,depthTest:true,depthWrite:false,toneMapped:false,blending:THREE.AdditiveBlending}));
+    points.name=layer.name;points.frustumCulled=false;points.renderOrder=2;scene.add(points);});
   return count;
 }
 
@@ -213,50 +186,49 @@ function createConstellationLabel(THREE, name) {
 }
 
 function addConstellationLines(THREE, scene) {
-  // Original fictional constellations designed for the distant Tempestas-4 sky.
-  const definitions=[{"code":"T01","name":"حوت الزجاج","season":"الشتاء"},{"code":"T02","name":"تاج الجمر","season":"الشتاء"},{"code":"T03","name":"شراع الليل","season":"الشتاء"},{"code":"T04","name":"مالك الحزين الجليدي","season":"الشتاء"},{"code":"T05","name":"الفانوس الأزرق","season":"الشتاء"},{"code":"T06","name":"المخلب الفضي","season":"الشتاء"},{"code":"T07","name":"العملاق الحالم","season":"الشتاء"},{"code":"T08","name":"الجسر الجليدي","season":"الشتاء"},{"code":"T09","name":"الثعلب البلوري","season":"الشتاء"},{"code":"T10","name":"قيثارة الغسق","season":"الشتاء"},{"code":"T11","name":"مصهر النجوم","season":"الشتاء"},{"code":"T12","name":"التنين الهادئ","season":"الشتاء"},{"code":"T13","name":"سفينة القمر","season":"الشتاء"},{"code":"T14","name":"الحارس البعيد","season":"الشتاء"},{"code":"T15","name":"الورقة المتجمدة","season":"الشتاء"},{"code":"T16","name":"فارس الرياح","season":"الربيع"},{"code":"T17","name":"البذرة الذهبية","season":"الربيع"},{"code":"T18","name":"سلحفاة السحاب","season":"الربيع"},{"code":"T19","name":"بوابة النهر","season":"الربيع"},{"code":"T20","name":"اللهب الراقص","season":"الربيع"},{"code":"T21","name":"الجناح العاجي","season":"الربيع"},{"code":"T22","name":"البوصلة الضائعة","season":"الربيع"},{"code":"T23","name":"ناسج الضباب","season":"الربيع"},{"code":"T24","name":"المذنب الأخضر","season":"الربيع"},{"code":"T25","name":"الجبل الأجوف","season":"الربيع"},{"code":"T26","name":"قوس المطر","season":"الربيع"},{"code":"T27","name":"الأسد النائم","season":"الربيع"},{"code":"T28","name":"المفتاح التائه","season":"الربيع"},{"code":"T29","name":"زهرة الفضاء","season":"الربيع"},{"code":"T30","name":"طائر الرعد","season":"الصيف"},{"code":"T31","name":"برج المرجان","season":"الصيف"},{"code":"T32","name":"المدار الأحمر","season":"الصيف"},{"code":"T33","name":"طائرة البحر","season":"الصيف"},{"code":"T34","name":"قناع العنقاء","season":"الصيف"},{"code":"T35","name":"الماسة الداكنة","season":"الصيف"},{"code":"T36","name":"التاج الغارق","season":"الصيف"},{"code":"T37","name":"قوس الصدى","season":"الصيف"},{"code":"T38","name":"المذنب الجامح","season":"الصيف"},{"code":"T39","name":"مرساة السماء","season":"الصيف"},{"code":"T40","name":"الأيل البنفسجي","season":"الصيف"},{"code":"T41","name":"عجلة النار","season":"الصيف"},{"code":"T42","name":"العملاق الأزرق","season":"الصيف"},{"code":"T43","name":"نصل الأفق","season":"الصيف"},{"code":"T44","name":"درج الكهرمان","season":"الخريف"},{"code":"T45","name":"بجعة الظلال","season":"الخريف"},{"code":"T46","name":"الشجرة النحاسية","season":"الخريف"},{"code":"T47","name":"مفتاح الحلم","season":"الخريف"},{"code":"T48","name":"الذئب الصامت","season":"الخريف"},{"code":"T49","name":"سفينة الشفق","season":"الخريف"},{"code":"T50","name":"الهالة المكسورة","season":"الخريف"},{"code":"T51","name":"قلعة السحاب","season":"الخريف"},{"code":"T52","name":"النهر الأرجواني","season":"الخريف"},{"code":"T53","name":"العين الخفية","season":"الخريف"},{"code":"T54","name":"الفراشة الحديدية","season":"الخريف"},{"code":"T55","name":"المشعل الأخير","season":"الخريف"},{"code":"T56","name":"بوصلة النجوم","season":"الخريف"},{"code":"T57","name":"بوابة منتصف الليل","season":"الخريف"}];
-  const templates=[[[-1,0],[-0.4,0.6],[0.2,0.2],[0.8,0.6],[1,0],[0.3,-0.3],[-0.4,-0.7],[-0.8,-0.3]],[[-1,0.5],[-0.3,0],[0.3,0.7],[0.9,0.1],[0.3,-0.6],[-0.4,-0.2],[-0.9,-0.7]],[[-0.9,0],[-0.3,0.7],[0.2,0.1],[0.8,0.5],[0.4,-0.5],[-0.2,-0.7],[-0.7,-0.2]],[[-1,-0.5],[-0.4,0.2],[0,0.8],[0.5,0.1],[1,0.5],[0.5,-0.6],[0,-0.2]],[[-0.8,0.6],[-0.2,0.3],[0.4,0.7],[0.9,0.1],[0.3,-0.2],[-0.3,-0.7],[-0.8,-0.2]],[[-1,0.1],[-0.5,0.7],[0.1,0.2],[0.7,-0.4],[0.95,0.4],[0.25,0.7],[-0.4,-0.6]]];
-  const edges=[[0,1],[1,2],[2,3],[3,4],[2,5],[5,6]];
-  const root=new THREE.Group(); root.name='Tempestas-4 · 57 fictional constellations'; scene.add(root);
-  const tracked=[]; let segmentCount=0;
-  const golden=Math.PI*(3-Math.sqrt(5));
-  definitions.forEach((def,i)=>{
-    const y=1-2*((i+.5)/definitions.length), rr=Math.sqrt(1-y*y), az=i*golden;
-    const centre=new THREE.Vector3(Math.cos(az)*rr,y,Math.sin(az)*rr).normalize();
-    const ref=Math.abs(centre.y)>.88?new THREE.Vector3(1,0,0):new THREE.Vector3(0,1,0);
-    const u=new THREE.Vector3().crossVectors(ref,centre).normalize();
-    const v=new THREE.Vector3().crossVectors(centre,u).normalize();
-    const rot=(i*2.399963229728653)%(Math.PI*2), scale=THREE.MathUtils.degToRad(2.2+(i%3)*.3);
-    const pts=templates[i%templates.length].map(([x,y])=>{
-      const rx=x*Math.cos(rot)-y*Math.sin(rot), ry=x*Math.sin(rot)+y*Math.cos(rot);
-      return centre.clone().addScaledVector(u,rx*scale).addScaledVector(v,ry*scale).normalize().multiplyScalar(SKY_RADIUS*.999);
-    });
-    const group=new THREE.Group(); group.name='Fictional constellation · '+def.name; group.visible=false; root.add(group);
-    const pos=[];
-    for(const [a,b] of edges){const steps=Math.max(2,Math.ceil(pts[a].angleTo(pts[b])/THREE.MathUtils.degToRad(1)));for(let k=0;k<steps;k++){const p=pts[a].clone().lerp(pts[b],k/steps).normalize().multiplyScalar(SKY_RADIUS*.999),q=pts[a].clone().lerp(pts[b],(k+1)/steps).normalize().multiplyScalar(SKY_RADIUS*.999);pos.push(p.x,p.y,p.z,q.x,q.y,q.z);}}
-    const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
-    const lineMaterial=new THREE.LineBasicMaterial({color:0x7dd3fc,transparent:true,opacity:0,depthTest:true,depthWrite:false,toneMapped:false});
-    const lines=new THREE.LineSegments(geo,lineMaterial);lines.frustumCulled=false;lines.renderOrder=4;group.add(lines);
-    const starPos=new Float32Array(pts.length*3);pts.forEach((p,j)=>{starPos[j*3]=p.x;starPos[j*3+1]=p.y;starPos[j*3+2]=p.z;});
-    const sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.BufferAttribute(starPos,3));
-    const stars=new THREE.Points(sg,new THREE.PointsMaterial({color:0xe4f6ff,size:3.2,sizeAttenuation:false,transparent:true,opacity:.98,depthTest:true,depthWrite:false,toneMapped:false,blending:THREE.AdditiveBlending}));stars.frustumCulled=false;stars.renderOrder=5;group.add(stars);
-    const dir=pts.reduce((a,p)=>a.add(p.clone().normalize()),new THREE.Vector3()).normalize();
-    const label=createConstellationLabel(THREE,def.name);label.position.copy(dir).multiplyScalar(SKY_RADIUS*.985);group.add(label);
-    tracked.push({group,label,centre:dir,lineMaterial,code:def.code,name:def.name,season:def.season});segmentCount+=edges.length;
+  // 57 separately authored silhouettes, designed to match each invented name.
+  const definitions=[{"code":"T01","name":"حوت الزجاج","season":"الشتاء"},{"code":"T02","name":"تاج الجمر","season":"الشتاء"},{"code":"T03","name":"شراع الليل","season":"الشتاء"},{"code":"T04","name":"مالك الحزين الجليدي","season":"الشتاء"},{"code":"T05","name":"الفانوس الأزرق","season":"الشتاء"},{"code":"T06","name":"المخلب الفضي","season":"الشتاء"},{"code":"T07","name":"العملاق الحالم","season":"الشتاء"},{"code":"T08","name":"الجسر الجليدي","season":"الشتاء"},{"code":"T09","name":"الثعلب البلوري","season":"الشتاء"},{"code":"T10","name":"قيثارة الغسق","season":"الشتاء"},{"code":"T11","name":"مصهر النجوم","season":"الشتاء"},{"code":"T12","name":"التنين الهادئ","season":"الشتاء"},{"code":"T13","name":"سفينة القمر","season":"الشتاء"},{"code":"T14","name":"الحارس البعيد","season":"الشتاء"},{"code":"T15","name":"الورقة المتجمدة","season":"الشتاء"},{"code":"T16","name":"فارس الرياح","season":"الربيع"},{"code":"T17","name":"البذرة الذهبية","season":"الربيع"},{"code":"T18","name":"سلحفاة السحاب","season":"الربيع"},{"code":"T19","name":"بوابة النهر","season":"الربيع"},{"code":"T20","name":"اللهب الراقص","season":"الربيع"},{"code":"T21","name":"الجناح العاجي","season":"الربيع"},{"code":"T22","name":"البوصلة الضائعة","season":"الربيع"},{"code":"T23","name":"ناسج الضباب","season":"الربيع"},{"code":"T24","name":"المذنب الأخضر","season":"الربيع"},{"code":"T25","name":"الجبل الأجوف","season":"الربيع"},{"code":"T26","name":"قوس المطر","season":"الربيع"},{"code":"T27","name":"الأسد النائم","season":"الربيع"},{"code":"T28","name":"المفتاح التائه","season":"الربيع"},{"code":"T29","name":"زهرة الفضاء","season":"الربيع"},{"code":"T30","name":"طائر الرعد","season":"الصيف"},{"code":"T31","name":"برج المرجان","season":"الصيف"},{"code":"T32","name":"المدار الأحمر","season":"الصيف"},{"code":"T33","name":"طائرة البحر","season":"الصيف"},{"code":"T34","name":"قناع العنقاء","season":"الصيف"},{"code":"T35","name":"الماسة الداكنة","season":"الصيف"},{"code":"T36","name":"التاج الغارق","season":"الصيف"},{"code":"T37","name":"قوس الصدى","season":"الصيف"},{"code":"T38","name":"المذنب الجامح","season":"الصيف"},{"code":"T39","name":"مرساة السماء","season":"الصيف"},{"code":"T40","name":"الأيل البنفسجي","season":"الصيف"},{"code":"T41","name":"عجلة النار","season":"الصيف"},{"code":"T42","name":"العملاق الأزرق","season":"الصيف"},{"code":"T43","name":"نصل الأفق","season":"الصيف"},{"code":"T44","name":"درج الكهرمان","season":"الخريف"},{"code":"T45","name":"بجعة الظلال","season":"الخريف"},{"code":"T46","name":"الشجرة النحاسية","season":"الخريف"},{"code":"T47","name":"مفتاح الحلم","season":"الخريف"},{"code":"T48","name":"الذئب الصامت","season":"الخريف"},{"code":"T49","name":"سفينة الشفق","season":"الخريف"},{"code":"T50","name":"الهالة المكسورة","season":"الخريف"},{"code":"T51","name":"قلعة السحاب","season":"الخريف"},{"code":"T52","name":"النهر الأرجواني","season":"الخريف"},{"code":"T53","name":"العين الخفية","season":"الخريف"},{"code":"T54","name":"الفراشة الحديدية","season":"الخريف"},{"code":"T55","name":"المشعل الأخير","season":"الخريف"},{"code":"T56","name":"بوصلة النجوم","season":"الخريف"},{"code":"T57","name":"بوابة منتصف الليل","season":"الخريف"}];;
+  const drawings=[["12,48 24,28 48,20 70,30 88,48 70,66 45,75 23,65 12,48","70,30 84,16 94,24","48,20 43,10"],["15,55 30,40 45,55 60,40 75,55 90,40","30,40 30,20 45,8 60,20 60,40","75,55 75,72 90,82"],["10,75 25,55 40,35 55,15 82,10 72,42 55,68 30,82 10,75","25,55 68,60"],["18,78 28,45 35,18 43,48 56,15 63,48 75,24 83,78 60,68 42,70 18,78"],["25,75 25,35 50,15 75,35 75,75 25,75","25,35 75,35","50,15 50,75"],["15,75 32,55 45,30 60,15 55,42 80,32 67,58 88,72 60,68 42,88 45,62 15,75"],["50,8 50,30 34,43 22,68 42,63 50,90 58,63 78,68 66,43 50,30"],["10,65 28,65 42,35 58,35 72,65 90,65","28,65 28,80 72,80 72,65"],["15,70 28,45 48,32 67,45 85,35 76,60 55,72 35,65 15,70","28,45 20,25 48,32 58,15 67,45"],["20,80 20,45 35,20 50,45 65,20 80,45 80,80","20,45 50,58 80,45"],["15,70 35,55 50,25 65,55 85,70 50,80 15,70","35,55 35,25 65,25 65,55"],["10,60 25,45 40,55 55,35 72,45 88,25 78,60 60,78 40,68 25,80 10,60"],["12,65 30,45 55,45 78,25 90,45 72,65 45,70 12,65","30,45 28,25 55,45"],["50,8 50,32 32,48 18,72 42,65 50,90 58,65 82,72 68,48 50,32"],["15,75 28,55 40,30 50,10 60,30 72,55 85,75 65,68 50,82 35,68 15,75"],["12,72 30,55 48,30 68,18 85,28 68,42 48,55 30,78 12,72"],["50,10 60,35 82,48 60,62 50,88 40,62 18,48 40,35 50,10"],["18,35 38,25 62,25 82,35 90,62 70,80 30,80 10,62 18,35","30,25 30,55 70,55 70,25"],["15,80 15,25 85,25 85,80","15,25 50,8 85,25"],["50,88 35,62 18,45 40,42 50,10 60,42 82,45 65,62 50,88"],["12,45 35,25 55,35 78,12 88,35 65,52 48,75 22,82 12,45"],["50,8 50,92 8,50 92,50 20,20 80,80 20,80 80,20"],["15,75 30,55 45,35 60,55 78,30 88,50 65,75 45,85 15,75"],["10,80 30,70 45,55 60,35 82,12","10,80 35,80 60,35"],["15,80 35,60 50,38 65,60 85,80","35,60 35,35 50,18 65,35 65,60"],["12,70 22,48 40,38 60,38 78,48 88,70","22,48 40,20 60,20 78,48"],["15,70 28,45 45,35 62,42 82,28 75,55 58,70 35,72 15,70"],["15,80 15,30 50,10 85,30 85,80 15,80","15,30 85,30"],["50,8 58,30 82,35 62,52 70,78 50,63 30,78 38,52 18,35 42,30 50,8"],["12,75 25,45 40,55 50,20 60,55 75,45 88,75 65,68 50,88 35,68 12,75"],["15,80 15,25 50,10 85,25 85,80 15,80","15,25 85,80","85,25 15,80"],["15,55 30,25 45,55 60,25 75,55 90,25","30,25 30,75 75,75 75,55"],["50,8 50,35 25,50 50,65 75,50 50,35 50,8","25,50 15,75 50,88 85,75 75,50"],["15,65 30,45 50,20 70,45 85,65 50,80 15,65","30,45 50,50 70,45"],["15,75 35,60 50,25 65,60 85,75 65,82 50,70 35,82 15,75"],["10,50 30,30 50,50 70,30 90,50 70,70 50,50 30,70 10,50"],["12,70 28,52 45,30 60,52 82,70 60,82 40,68 12,70"],["15,78 35,58 50,40 68,20 88,12","15,78 45,78 68,20"],["15,65 32,45 50,55 68,35 85,50 68,70 50,55 32,80 15,65"],["15,75 30,50 50,20 70,50 85,75 65,70 50,88 35,70 15,75"],["50,8 62,32 88,38 68,55 75,82 50,68 25,82 32,55 12,38 38,32 50,8"],["20,80 20,20 80,20 80,80","20,20 50,8 80,20","35,80 35,45 65,45 65,80"],["10,70 30,55 50,35 70,55 90,70","30,55 30,30 50,10 70,30 70,55"],["15,75 30,50 45,30 60,50 75,25 88,48 72,75 50,88 30,75 15,75"],["15,80 15,25 35,25 35,80 15,80","35,25 60,25 60,80 35,80","60,25 85,25 85,80"],["12,78 30,60 48,40 65,25 85,12","12,78 40,78 65,25"],["20,80 20,30 50,10 80,30 80,80","20,30 80,80","80,30 20,80"],["15,75 35,55 50,20 65,55 85,75 65,70 50,88 35,70 15,75"],["10,65 30,45 50,30 70,45 90,65 70,80 50,65 30,80 10,65"],["15,80 30,60 45,40 60,20 75,40 90,60 75,80 60,60 45,80 30,60 15,80"],["10,70 30,55 50,35 70,55 90,70","30,55 30,25 50,8 70,25 70,55"],["15,80 35,60 50,35 65,60 85,80","35,60 35,30 50,12 65,30 65,60"],["15,75 35,55 50,25 65,55 85,75 65,82 50,68 35,82 15,75"],["50,8 50,92 20,70 80,70 20,30 80,30"],["15,80 15,25 50,8 85,25 85,80 15,80","15,25 85,80","85,25 15,80"],["50,8 60,35 88,45 65,58 72,85 50,68 28,85 35,58 12,45 40,35 50,8"],["15,78 30,58 45,38 60,18 75,38 90,58 75,78 60,58 45,78 30,58 15,78"]];
+  const root=new THREE.Group();root.name='Tempestas-4 · 57 original illustrated constellations';scene.add(root);
+  const tracked=[];let segmentCount=0;
+  let seed=0x91a72b4d;const random=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
+  const centres=[];
+  for(let i=0;i<definitions.length;i++){const z=1-2*((i+.5)/definitions.length),az=i*2.399963229728653,r=Math.sqrt(1-z*z);centres.push(new THREE.Vector3(r*Math.cos(az),z,r*Math.sin(az)).normalize());}
+  definitions.forEach((def,index)=>{
+    const centre=centres[index],helper=Math.abs(centre.y)>.9?new THREE.Vector3(1,0,0):new THREE.Vector3(0,1,0);
+    const tangent=new THREE.Vector3().crossVectors(helper,centre).normalize(),bitangent=new THREE.Vector3().crossVectors(centre,tangent).normalize();
+    const rotation=(random()-.5)*Math.PI*2,scale=THREE.MathUtils.degToRad(2.4+(index%4)*.25),pointMap=new Map(),points=[],edges=[];
+    for(const path of drawings[index]){
+      const ids=path.split(' ').map(pair=>{
+        const [sx,sy]=pair.split(',').map(Number),key=sx+','+sy;
+        if(!pointMap.has(key)){const x=(sx-50)/50,y=(50-sy)/50,rx=x*Math.cos(rotation)-y*Math.sin(rotation),ry=x*Math.sin(rotation)+y*Math.cos(rotation);
+          pointMap.set(key,points.length);points.push(centre.clone().addScaledVector(tangent,rx*scale).addScaledVector(bitangent,ry*scale).normalize().multiplyScalar(SKY_RADIUS*.999));}
+        return pointMap.get(key);
+      });
+      for(let j=0;j<ids.length-1;j++)edges.push([ids[j],ids[j+1]]);
+    }
+    const group=new THREE.Group();group.name='Fictional constellation · '+def.name;group.visible=false;root.add(group);
+    const vertices=[];
+    for(const [a,b] of edges){const steps=Math.max(2,Math.ceil(points[a].angleTo(points[b])/THREE.MathUtils.degToRad(1)));
+      for(let k=0;k<steps;k++){const p=points[a].clone().lerp(points[b],k/steps).normalize().multiplyScalar(SKY_RADIUS*.999),q=points[a].clone().lerp(points[b],(k+1)/steps).normalize().multiplyScalar(SKY_RADIUS*.999);vertices.push(p.x,p.y,p.z,q.x,q.y,q.z);}}
+    const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
+    const lineMaterial=new THREE.LineBasicMaterial({color:0x8bdcff,transparent:true,opacity:0,depthTest:true,depthWrite:false,toneMapped:false});
+    const lines=new THREE.LineSegments(geometry,lineMaterial);lines.frustumCulled=false;lines.renderOrder=4;group.add(lines);
+    const starPositions=new Float32Array(points.length*3);points.forEach((p,i)=>{starPositions[i*3]=p.x;starPositions[i*3+1]=p.y;starPositions[i*3+2]=p.z;});
+    const starGeometry=new THREE.BufferGeometry();starGeometry.setAttribute('position',new THREE.BufferAttribute(starPositions,3));
+    const stars=new THREE.Points(starGeometry,new THREE.PointsMaterial({color:0xe8f7ff,size:3.5,sizeAttenuation:false,transparent:true,opacity:1,depthTest:true,depthWrite:false,toneMapped:false,blending:THREE.AdditiveBlending}));
+    stars.frustumCulled=false;stars.renderOrder=5;group.add(stars);
+    const direction=points.reduce((sum,p)=>sum.add(p.clone().normalize()),new THREE.Vector3()).normalize();
+    const label=createConstellationLabel(THREE,def.name);label.position.copy(direction).multiplyScalar(SKY_RADIUS*.985);group.add(label);
+    tracked.push({group,label,centre:direction,lineMaterial,code:def.code,name:def.name,season:def.season});segmentCount+=edges.length;
   });
-  const frustum=new THREE.Frustum(), vp=new THREE.Matrix4(), camDir=new THREE.Vector3();
-  function identifyConstellation(camera){
-    camera.updateMatrixWorld(true);camera.getWorldDirection(camDir);
-    let nearest=null,angle=Infinity;
-    for(const item of tracked){const d=item.centre.clone().multiplyScalar(SKY_RADIUS).sub(camera.position).normalize(),a=d.angleTo(camDir);if(a<angle){angle=a;nearest=item;}}
-    const hv=THREE.MathUtils.degToRad(camera.fov*.5),hh=Math.atan(Math.tan(hv)*camera.aspect),limit=Math.max(hv,hh)*.82;
-    return !nearest||angle>limit?null:{code:nearest.code,name:nearest.name,season:nearest.season,isSun:false};
-  }
-  function updateVisibility(camera,enabled=true,activeCode=''){
-    root.visible=enabled;if(!enabled)return;camera.updateMatrixWorld(true);camera.matrixWorldInverse.copy(camera.matrixWorld).invert();vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);frustum.setFromProjectionMatrix(vp);
-    const active=tracked.find(x=>x.code===activeCode);
-    for(const item of tracked){const on=item===active;item.group.visible=on;item.lineMaterial.opacity=on ? 0.88 : 0;item.label.visible=on&&frustum.containsPoint(item.label.position);}
-  }
+  const frustum=new THREE.Frustum(),vp=new THREE.Matrix4(),cameraDirection=new THREE.Vector3();
+  function identifyConstellation(camera){camera.updateMatrixWorld(true);camera.getWorldDirection(cameraDirection);let nearest=null,nearestAngle=Infinity;
+    for(const item of tracked){const d=item.centre.clone().multiplyScalar(SKY_RADIUS).sub(camera.position).normalize(),a=d.angleTo(cameraDirection);if(a<nearestAngle){nearestAngle=a;nearest=item;}}
+    const hv=THREE.MathUtils.degToRad(camera.fov*.5),hh=Math.atan(Math.tan(hv)*camera.aspect);
+    return !nearest||nearestAngle>Math.max(hv,hh)*.82?null:{code:nearest.code,name:nearest.name,season:nearest.season,isSun:false};}
+  function updateVisibility(camera,enabled=true,activeCode=''){root.visible=enabled;if(!enabled)return;camera.updateMatrixWorld(true);camera.matrixWorldInverse.copy(camera.matrixWorld).invert();vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);frustum.setFromProjectionMatrix(vp);
+    const active=tracked.find(x=>x.code===activeCode);for(const item of tracked){const on=item===active;item.group.visible=on;item.lineMaterial.opacity=on?.92:0;item.label.visible=on&&frustum.containsPoint(item.label.position);}}
   return {count:tracked.length,segments:segmentCount,group:root,updateVisibility,identifyConstellation,missingConstellations:[]};
 }
 
