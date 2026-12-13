@@ -32,7 +32,7 @@ export const TEMPESTAS_4_CONFIG = Object.freeze({
     name: "Sol",
     spectralType: "G2V",
     absoluteVisualMagnitude: 4.83,
-    apparentVisualMagnitudeFromTempestas4: 7.66
+    apparentVisualMagnitudeFromTempestas4: 7.65
   }),
 
   radiusKm: 5.642,
