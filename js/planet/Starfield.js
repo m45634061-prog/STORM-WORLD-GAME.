@@ -12,12 +12,13 @@
 
 const GALACTIC_NORTH_POLE_EQUATORIAL = [-0.8676661490, -0.1980763734, 0.4559837762];
 const SKY_RADIUS = 55800;
+const MAX_CONSTELLATION_SEGMENT_ANGLE = 15 * Math.PI / 180;
 
 const SEASONAL_CONSTELLATION_CODES = Object.freeze({
   "الشتاء": ["Ori","Tau","Gem","Aur","Per","CMa","CMi","Lep","Eri","For","Col","Mon","Cnc","Lyn","Hyi"],
   "الربيع": ["Leo","Vir","Boo","UMa","UMi","CVn","Com","Crv","Crt","Hya","Sex","Cha","Cen","Lup"],
-  "الصيف": ["Sco","Sgr","Lyr","Cyg","Aql","Her","Oph","Ser","Del","Vul","Sge","CrA","CrB","TrA"],
-  "الخريف": ["Peg","And","Psc","Aqr","Cap","Cet","Cas","Cep","Lac","Equ","Gru","Tuc","Phe","PsA"]
+  "الصيف": ["Sco","Sgr","Lyr","Cyg","Aql","Her","Oph","Ser","Del","Vul","Dra","CrA","CrB","TrA"],
+  "الخريف": ["Peg","And","Psc","Aqr","Cap","Cet","Tri","Cep","Lac","Equ","Gru","Tuc","Phe","PsA"]
 });
 const CONSTELLATION_SEASON_BY_CODE = new Map(
   Object.entries(SEASONAL_CONSTELLATION_CODES).flatMap(([season, codes]) => codes.map(code => [code, season]))
@@ -207,7 +208,7 @@ function addConstellationLines(THREE, scene, records, figureData, observerEquato
       const startDirection = equatorialToScene(THREE, starA.x, starA.y, starA.z).normalize();
       const endDirection = equatorialToScene(THREE, starB.x, starB.y, starB.z).normalize();
       const angle = startDirection.angleTo(endDirection);
-      if (!Number.isFinite(angle) || angle < 1e-7) continue;
+      if (!Number.isFinite(angle) || angle < 1e-7 || angle > MAX_CONSTELLATION_SEGMENT_ANGLE) continue;
 
       const steps = Math.max(2, Math.ceil(angle / THREE.MathUtils.degToRad(1.5)));
       for (let step = 0; step < steps; step++) {
