@@ -656,7 +656,7 @@ function addConstellationLines(THREE, scene, records) {
       const geometry = new THREE.BufferGeometry();
       geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
       const lines = new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({
-        color: 0xd6c78d, transparent: true, opacity: 0.34,
+        color: 0x55aaff, transparent: true, opacity: 0.26,
         depthTest: true, depthWrite: false, toneMapped: false
       }));
       lines.name = 'Catalogue constellation pattern · ' + pattern.name;
@@ -683,13 +683,14 @@ function addConstellationLines(THREE, scene, records) {
     viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     frustum.setFromProjectionMatrix(viewProjection);
     for (const item of tracked) {
-      const visibleStars = item.stars.filter(position => frustum.containsPoint(position));
-      const visible = visibleStars.length >= 2;
-      item.group.visible = visible;
-      item.label.visible = visible;
-      if (!visible) continue;
+      // Show a constellation as one complete object: hide the entire group
+      // unless every catalogue star in its pattern is inside the camera view.
+      const allStarsInView = item.stars.length >= 2 &&
+        item.stars.every(position => frustum.containsPoint(position));
+      item.group.visible = allStarsInView;
+      if (!allStarsInView) continue;
       center.set(0, 0, 0);
-      for (const position of visibleStars) center.add(position);
+      for (const position of item.stars) center.add(position);
       if (center.lengthSq() > 0) {
         item.label.position.copy(center.normalize().multiplyScalar(lineRadius * 0.985));
       }
