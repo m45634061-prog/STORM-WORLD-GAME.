@@ -579,51 +579,70 @@ const CONSTELLATION_PATTERNS = [
   }
 ];
 
+function createConstellationLabel(THREE, name) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 128;
+  const context = canvas.getContext('2d');
+  context.clearRect(0, 0, canvas.width, canvas.height);
+  context.font = 'bold 54px Arial, sans-serif';
+  context.textAlign = 'center';
+  context.textBaseline = 'middle';
+  context.shadowColor = '#75cfff';
+  context.shadowBlur = 18;
+  context.fillStyle = '#eaf7ff';
+  context.fillText(name, canvas.width / 2, canvas.height / 2);
+  context.shadowBlur = 0;
+  context.lineWidth = 5;
+  context.strokeStyle = 'rgba(5, 15, 28, 0.85)';
+  context.strokeText(name, canvas.width / 2, canvas.height / 2);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: texture, transparent: true, depthWrite: false, toneMapped: false
+  }));
+  sprite.scale.set(1900, 475, 1);
+  sprite.renderOrder = 5;
+  sprite.visible = false;
+  return sprite;
+}
+
 function addConstellationLines(THREE, scene, records) {
-  const group = new THREE.Group();
-  group.name = 'Tempestas-4 Constellation Lines';
-  scene.add(group);
+  const root = new THREE.Group();
+  root.name = 'Tempestas-4 Camera-Tracked Constellations';
+  scene.add(root);
 
   const byHip = new Map(records.filter(row => row.hip).map(row => [String(row.hip), row]));
+  const tracked = [];
   let added = 0;
   let segmentCount = 0;
   const lineRadius = SKY_RADIUS * 0.996;
   const maxConnectionAngle = THREE.MathUtils.degToRad(10);
   const maxLinksPerStar = 2;
 
-  // Rebuild each constellation from its own member stars as actually seen
-  // from Tempestas-4. The old Earth-view stick-figure order is deliberately
-  // not reused: it becomes misleading after moving the observer 120 light-years.
   for (const pattern of CONSTELLATION_PATTERNS) {
     const hipIds = [...new Set(pattern.lines.flat().map(String))];
-    const stars = hipIds
-      .map(hip => byHip.get(hip))
-      .filter(Boolean)
-      .map(row => ({
-        hip: String(row.hip),
-        direction: new THREE.Vector3(row.x, row.y, row.z).normalize()
-      }));
-
-    // Keep the catalogue count stable: these are the same 79 groups that
-    // contain at least two catalogue member stars.
+    const stars = hipIds.map(hip => byHip.get(hip)).filter(Boolean).map(row => ({
+      hip: String(row.hip),
+      direction: new THREE.Vector3(row.x, row.y, row.z).normalize()
+    }));
     if (stars.length < 2) continue;
     added++;
 
-    // Generate only short, nearest angular candidates within this group.
-    // A shortest-first, degree-limited forest forms simple chains/pairs rather
-    // than a dense web of crossing or arbitrary-looking connections.
+    const constellation = new THREE.Group();
+    constellation.name = 'Constellation · ' + pattern.name;
+    constellation.visible = false;
+    root.add(constellation);
+
     const candidates = [];
     for (let i = 0; i < stars.length; i++) {
       for (let j = i + 1; j < stars.length; j++) {
-        const dot = THREE.MathUtils.clamp(
-          stars[i].direction.dot(stars[j].direction), -1, 1
-        );
+        const dot = THREE.MathUtils.clamp(stars[i].direction.dot(stars[j].direction), -1, 1);
         const angle = Math.acos(dot);
         if (angle <= maxConnectionAngle) candidates.push({ i, j, angle });
       }
     }
     candidates.sort((a, b) => a.angle - b.angle);
-
     const parent = stars.map((_, index) => index);
     const findRoot = index => {
       while (parent[index] !== index) {
@@ -640,12 +659,9 @@ function addConstellationLines(THREE, scene, records) {
       const rootA = findRoot(edge.i);
       const rootB = findRoot(edge.j);
       if (rootA === rootB) continue;
-
       parent[rootB] = rootA;
       degree[edge.i]++;
       degree[edge.j]++;
-
-      // Draw the short great-circle arc on the celestial sphere.
       const start = stars[edge.i].direction;
       const end = stars[edge.j].direction;
       const sinAngle = Math.sin(edge.angle);
@@ -653,8 +669,8 @@ function addConstellationLines(THREE, scene, records) {
       const pointAt = t => {
         const wa = Math.sin((1 - t) * edge.angle) / sinAngle;
         const wb = Math.sin(t * edge.angle) / sinAngle;
-        return start.clone().multiplyScalar(wa)
-          .addScaledVector(end, wb).normalize().multiplyScalar(lineRadius);
+        return start.clone().multiplyScalar(wa).addScaledVector(end, wb)
+          .normalize().multiplyScalar(lineRadius);
       };
       for (let step = 0; step < steps; step++) {
         const a = pointAt(step / steps);
@@ -664,24 +680,51 @@ function addConstellationLines(THREE, scene, records) {
       segmentCount += steps;
     }
 
-    if (!vertices.length) continue;
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
-    const lines = new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({
-      color: 0x4a7c9b,
-      transparent: true,
-      opacity: 0.22,
-      depthWrite: false,
-      toneMapped: false
-    }));
-    lines.name = `Constellation · ${pattern.name} · Tempestas-4 apparent sky`;
-    lines.frustumCulled = false;
-    lines.renderOrder = 2;
-    group.add(lines);
-  }
-  return { count: added, segments: segmentCount, group };
-}
+    if (vertices.length) {
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+      const lines = new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({
+        color: 0x79c9ee, transparent: true, opacity: 0.72,
+        depthWrite: false, toneMapped: false
+      }));
+      lines.name = 'Constellation lines · ' + pattern.name;
+      lines.frustumCulled = false;
+      lines.renderOrder = 4;
+      constellation.add(lines);
+    }
 
+    const label = createConstellationLabel(THREE, pattern.name);
+    constellation.add(label);
+    tracked.push({
+      group: constellation,
+      label,
+      stars: stars.map(star => star.direction.clone().multiplyScalar(lineRadius))
+    });
+  }
+
+  const frustum = new THREE.Frustum();
+  const viewProjection = new THREE.Matrix4();
+  const visibleCenter = new THREE.Vector3();
+  function updateVisibility(camera) {
+    camera.updateMatrixWorld();
+    viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    frustum.setFromProjectionMatrix(viewProjection);
+    for (const item of tracked) {
+      const visibleStars = item.stars.filter(position => frustum.containsPoint(position));
+      const isVisible = visibleStars.length >= 2;
+      item.group.visible = isVisible;
+      item.label.visible = isVisible;
+      if (!isVisible) continue;
+      visibleCenter.set(0, 0, 0);
+      for (const position of visibleStars) visibleCenter.add(position);
+      if (visibleCenter.lengthSq() > 0) {
+        visibleCenter.normalize().multiplyScalar(lineRadius * 0.992);
+        item.label.position.copy(visibleCenter);
+      }
+    }
+  }
+  return { count: added, segments: segmentCount, group: root, updateVisibility };
+}
 export async function createTempestasStarfield(THREE, scene, planetConfig) {
   addGalacticGlow(THREE, scene);
   createProceduralBackground(THREE, scene, 6000);
