@@ -84,26 +84,30 @@ const host = document.getElementById('view');
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x03050a);
 
-// Astronomical sky: HYG stars recalculated from Tempestas-4's heliocentric
-// Galactic position, plus a separate procedural Milky Way background layer.
-const skyStats = await createTempestasStarfield(THREE, scene, TEMPESTAS_4_CONFIG);
+// Start the astronomical sky immediately, but do not block planet setup
+// while the HYG star catalogue is being downloaded and parsed.
+const skyStatsPromise = createTempestasStarfield(THREE, scene, TEMPESTAS_4_CONFIG);
 const constellationToggle = document.getElementById('constellationToggle');
-if (constellationToggle) {
-  constellationToggle.addEventListener('click', () => {
-    const group = skyStats.constellationGroup;
-    if (!group) return;
-    group.visible = !group.visible;
-    constellationToggle.textContent = group.visible
-      ? 'إخفاء خطوط الكوكبات'
-      : 'إظهار خطوط الكوكبات';
-  });
-}
-document.getElementById('realStars').textContent = skyStats.solIncluded
-  ? `${skyStats.catalogCount.toLocaleString('en-US')} + Sol`
-  : skyStats.catalogCount.toLocaleString('en-US');
-document.getElementById('backgroundStars').textContent = skyStats.proceduralCount.toLocaleString('en-US');
-document.getElementById('constellationCount').textContent = skyStats.constellationCount ?? 0;
-document.getElementById('galacticLocation').textContent = `${TEMPESTAS_4_CONFIG.galacticRegion} · ${TEMPESTAS_4_CONFIG.canonicalDistanceFromSolLY} ly`;
+if (constellationToggle) constellationToggle.disabled = true;
+skyStatsPromise.then(skyStats => {
+  if (constellationToggle) {
+    constellationToggle.disabled = !skyStats.constellationGroup;
+    constellationToggle.addEventListener('click', () => {
+      const group = skyStats.constellationGroup;
+      if (!group) return;
+      group.visible = !group.visible;
+      constellationToggle.textContent = group.visible
+        ? 'إخفاء خطوط الكوكبات'
+        : 'إظهار خطوط الكوكبات';
+    });
+  }
+  document.getElementById('realStars').textContent = skyStats.solIncluded
+    ? `${skyStats.catalogCount.toLocaleString('en-US')} + Sol`
+    : skyStats.catalogCount.toLocaleString('en-US');
+  document.getElementById('backgroundStars').textContent = skyStats.proceduralCount.toLocaleString('en-US');
+  document.getElementById('constellationCount').textContent = skyStats.constellationCount ?? 0;
+  document.getElementById('galacticLocation').textContent = `${TEMPESTAS_4_CONFIG.galacticRegion} · ${TEMPESTAS_4_CONFIG.canonicalDistanceFromSolLY} ly`;
+}).catch(error => console.error('Tempestas-4 sky initialization failed:', error));
 const camera = new THREE.PerspectiveCamera(48, innerWidth / innerHeight, 10, 80000);
 camera.position.set(0, 9200, 15800);
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
