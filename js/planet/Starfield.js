@@ -654,11 +654,10 @@ function addConstellationLines(THREE, scene, records) {
       }
     }
 
-    if (memberDirections.size < 2) {
-      root.remove(constellation);
-      continue;
-    }
+    // Count every IAU constellation, including regions without a published
+    // stick figure or with catalogue stars missing from this local subset.
     added++;
+    if (memberDirections.size === 0) continue;
 
     if (vertices.length) {
       const geometry = new THREE.BufferGeometry();
@@ -693,7 +692,7 @@ function addConstellationLines(THREE, scene, records) {
     for (const item of tracked) {
       // Keep the constellation visible when any of its member stars enters
       // the camera view; requiring every star to fit hid most patterns.
-      const anyStarInView = item.stars.length >= 2 &&
+      const anyStarInView = item.stars.length >= 1 &&
         item.stars.some(position => frustum.containsPoint(position));
       item.group.visible = anyStarInView;
       if (!anyStarInView) {
