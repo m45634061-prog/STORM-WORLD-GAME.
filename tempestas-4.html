@@ -327,7 +327,9 @@ const planet = new THREE.Group();
 scene.add(planet);
 const lod = new PlanetLODManager(planet, {
   radius: RADIUS,
-  segments: 64,
+  // Keep the entire globe detailed; LOD adds extra detail near the camera.
+  // A 128-segment base prevents the far-side hemisphere from looking blocky.
+  segments: 128,
   maxDepth: 5,
   splitDistance: 17000,
   mergeFactor: 1.3,
