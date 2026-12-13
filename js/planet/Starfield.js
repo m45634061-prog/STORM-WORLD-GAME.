@@ -355,7 +355,7 @@ function addConstellationLines(THREE, scene, records, figureData) {
     for (const item of tracked) {
       const isActive = item === activeItem;
       item.group.visible = isActive;
-      item.lineMaterial.opacity = isActive ? 0.2 : 0;
+      item.lineMaterial.opacity = isActive ? 0.82 : 0;
       item.label.visible = isActive && frustum.containsPoint(item.label.position);
     }
   }
