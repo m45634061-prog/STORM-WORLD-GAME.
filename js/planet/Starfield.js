@@ -634,6 +634,26 @@ function addConstellationLines(THREE, scene, records) {
       }
     }
 
+    // Mensa and Microscopium have no stick-figure chains in the IAU-style
+    // source used here. Give their names a region-centre anchor only; do not
+    // fabricate constellation lines or pretend this point is a real star.
+    const labelOnlyCentres = {
+      Mensa: { raHours: 5 + 17 / 60, decDegrees: -78 },
+      Microscopium: { raHours: 20 + 58 / 60, decDegrees: -36.5 }
+    };
+    const fallbackCentre = labelOnlyCentres[pattern.name];
+    if (memberDirections.size === 0 && fallbackCentre) {
+      const ra = fallbackCentre.raHours * Math.PI / 12;
+      const dec = THREE.MathUtils.degToRad(fallbackCentre.decDegrees);
+      const distancePc = 1000;
+      const apparent = new THREE.Vector3(
+        distancePc * Math.cos(dec) * Math.cos(ra) - 6.203951413,
+        distancePc * Math.cos(dec) * Math.sin(ra) + 35.039538456,
+        distancePc * Math.sin(dec) - 8.687338483
+      ).normalize();
+      memberDirections.set('region-centre-' + pattern.name, apparent);
+    }
+
     for (const chain of pattern.lines) {
       for (let i = 0; i < chain.length - 1; i++) {
         const first = byHip.get(String(chain[i]));
