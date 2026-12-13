@@ -306,8 +306,9 @@ export const planetTerrainFragmentShader = `
 
     // Warm mineral sand forms a naturally irregular coastal strip.
     // A restrained noise tint prevents the beach from reading as a flat outline.
-    vec3 beachSand=vec3(0.39,0.32,0.22);
-    beachSand*=1.0+clamp(macro*0.16+mineral*0.10,-0.10,0.10);
+    // Pale cool-gray mineral sand: no yellow or brown tint.
+    vec3 beachSand=vec3(0.48,0.50,0.52);
+    beachSand*=1.0+clamp(macro*0.10+mineral*0.07,-0.07,0.07);
     landColor=mix(landColor,beachSand,clamp(beach,0.0,0.92));
     // The waterline remains slightly darker and damp, just inside the sand.
     landColor=mix(landColor,coastDark,wetShore*0.18*(1.0-beach));
