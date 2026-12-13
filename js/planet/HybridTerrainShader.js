@@ -262,7 +262,12 @@ export const planetTerrainFragmentShader = `
     // A narrow wet-rock shoreline band follows the moving sea level.
     // Heights are in metres; the transition stays smooth across LOD patches.
     float shoreHeight=max(vHeight-uSeaLevel,0.0);
-    float beach=1.0-smoothstep(4.0,38.0,shoreHeight);
+    // The beach follows the land-mask transition, not a fixed world-space ring.
+    // This keeps the sandy coast visible on the current coarse base mesh and across LODs.
+    float beach= smoothstep(0.62,0.70,coastMask)
+               *(1.0-smoothstep(0.84,0.94,coastMask))
+               *(1.0-smoothstep(95.0,180.0,shoreHeight));
+    float wetShore=1.0-smoothstep(0.0,14.0,shoreHeight);
     float polarIce=smoothstep(0.78,0.94,vLatitude);
     float highPeak=smoothstep(1250.0,2050.0,vHeight);
 
@@ -298,7 +303,14 @@ export const planetTerrainFragmentShader = `
     landColor=mix(landColor,basaltRock,basaltVariation*0.28);
     landColor=mix(landColor,highPeakColor,max(highPeak,polarIce)*0.88);
     landColor*=1.0+clamp(micro,-0.035,0.035);
-    landColor=mix(landColor,coastDark,beach*0.76);
+
+    // Warm mineral sand forms a naturally irregular coastal strip.
+    // A restrained noise tint prevents the beach from reading as a flat outline.
+    vec3 beachSand=vec3(0.39,0.32,0.22);
+    beachSand*=1.0+clamp(macro*0.16+mineral*0.10,-0.10,0.10);
+    landColor=mix(landColor,beachSand,clamp(beach,0.0,0.92));
+    // The waterline remains slightly darker and damp, just inside the sand.
+    landColor=mix(landColor,coastDark,wetShore*0.18*(1.0-beach));
     vec3 finalColor=landColor;
     gl_FragColor=vec4(finalColor*terrainLight,1.0);
     #include <tonemapping_fragment>
