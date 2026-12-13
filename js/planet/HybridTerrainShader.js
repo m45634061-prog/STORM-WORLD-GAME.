@@ -122,25 +122,25 @@ export const planetTerrainVertexShader = `
     // Keep terrain wavelengths above the vertex sampling limit. The former
     // high-frequency ridge/detail amplitudes aliased on the 96-segment base mesh,
     // producing needle-like spikes instead of continuous mountain slopes.
-    float ridgeRelief=ridgeA*90.0+ridgeB*24.0+ridgeC*4.0;
-    float inlandRelief=continental*75.0
-                      +mountainBelts*150.0
+    float ridgeRelief=ridgeA*24.0+ridgeB*6.0+ridgeC*1.0;
+    float inlandRelief=continental*28.0
+                      +mountainBelts*48.0
                       +ridgeRelief
-                      +fineDetail*1.2;
+                      +fineDetail*0.35;
     // Plateau provinces rise into broad, gently uneven tablelands. Their edges
     // blend into surrounding terrain instead of forming artificial stair steps.
     float plateauField=noise3(terrainDirection*1.35+vec3(21.0,8.0,14.0));
-    float plateauTop=270.0+plateauField*48.0
-                    +noise3(terrainDirection*2.4+vec3(5.0,19.0,2.0))*16.0;
+    float plateauTop=105.0+plateauField*22.0
+                    +noise3(terrainDirection*2.0+vec3(5.0,19.0,2.0))*7.0;
     float plateauWeight=smoothstep(0.30,0.76,vPlateauBiome)*0.82;
     inlandRelief=mix(inlandRelief,max(inlandRelief,plateauTop),plateauWeight);
     // Tectonic basins form broad, deep depressions without flattening whole regions.
     float basinField=noise3(terrainDirection*2.15+vec3(18.0,6.0,11.0));
     float basin=smoothstep(0.50,0.78,basinField)*(1.0-smoothstep(0.76,0.94,vPlateauBiome));
-    inlandRelief=clamp(inlandRelief-basin*55.0,-55.0,460.0);
+    inlandRelief=clamp(inlandRelief-basin*22.0,-22.0,180.0);
     // A wide, submerged shelf eases into low coastal land; no fixed uplift is applied to the whole continent.
-    float coastalSlope=smoothstep(0.30,0.70,landMask);
-    float rawHeight=-80.0+coastalSlope*(100.0+inlandRelief);
+    float coastalSlope=smoothstep(0.24,0.76,landMask);
+    float rawHeight=-24.0+coastalSlope*(30.0+inlandRelief);
     // Render ocean and land on one continuous surface: submerged shelf stays below sea level,
     // while the visible mesh is clamped to the exact sea radius until land emerges.
     float height=max(uSeaLevel,rawHeight);
