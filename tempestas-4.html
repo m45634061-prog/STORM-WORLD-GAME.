@@ -200,23 +200,46 @@ function createGeographyMask() {
     const center = poly.reduce((sum,p) => [sum[0]+p[0]/poly.length, sum[1]+p[1]/poly.length], [0,0]);
     return poly.map(([x,y]) => [center[0]+(x-center[0])*factor, center[1]+(y-center[1])*factor]);
   };
+  // Smooth each hand-planned coastline with a closed Catmull-Rom curve.
+  // This preserves the continental centers and broad silhouettes while removing
+  // the straight, polygonal edges that made the land look like stacked blocks.
+  const smoothClosedPolygon = (poly, steps = 12) => {
+    const result = [];
+    for (let i = 0; i < poly.length; i++) {
+      const p0 = poly[(i - 1 + poly.length) % poly.length];
+      const p1 = poly[i];
+      const p2 = poly[(i + 1) % poly.length];
+      const p3 = poly[(i + 2) % poly.length];
+      for (let j = 0; j < steps; j++) {
+        const t = j / steps, t2 = t * t, t3 = t2 * t;
+        const x = 0.5 * ((2*p1[0]) + (-p0[0]+p2[0])*t +
+          (2*p0[0]-5*p1[0]+4*p2[0]-p3[0])*t2 +
+          (-p0[0]+3*p1[0]-3*p2[0]+p3[0])*t3);
+        const y = 0.5 * ((2*p1[1]) + (-p0[1]+p2[1])*t +
+          (2*p0[1]-5*p1[1]+4*p2[1]-p3[1])*t2 +
+          (-p0[1]+3*p1[1]-3*p2[1]+p3[1])*t3);
+        result.push([x,y]);
+      }
+    }
+    return result;
+  };
   // Enlarge both story continents without moving their centers or changing the ocean between them.
-  const expandedNorthContinent = scalePolygon(northContinent, 1.18);
-  const expandedSouthContinent = scalePolygon(southContinent, 1.18);
+  const expandedNorthContinent = smoothClosedPolygon(scalePolygon(northContinent, 1.18));
+  const expandedSouthContinent = smoothClosedPolygon(scalePolygon(southContinent, 1.18));
   const smooth = (a,b,v) => {
     const t=THREE.MathUtils.clamp((v-a)/(b-a),0,1);
     return t*t*(3-2*t);
   };
   // Broad domain warping bends the coastlines into coves, peninsulas and broken shelves.
   const coastNoise = (x,y) =>
-    0.010*Math.sin(x*37+y*19)+0.007*Math.sin(x*71-y*43)+0.004*Math.cos(y*97+x*23);
+    0.014*Math.sin(x*31+y*17)+0.010*Math.sin(x*67-y*39)+0.006*Math.cos(y*103+x*29)+0.0035*Math.sin(x*151+y*127);
   const rearContinent = [
     [-2.82,0.54],[-2.55,0.66],[-2.25,0.61],[-2.02,0.48],
     [-1.88,0.25],[-1.98,0.05],[-1.82,-0.16],[-1.98,-0.42],
     [-2.24,-0.55],[-2.53,-0.47],[-2.78,-0.27],[-2.96,-0.02],
     [-3.02,0.25]
   ];
-  const expandedRearContinent = scalePolygon(rearContinent, 1.10);
+  const expandedRearContinent = smoothClosedPolygon(scalePolygon(rearContinent, 1.10));
   const rearArchipelago = [
     [-1.62,0.72,0.085,0.075],[-1.48,0.47,0.10,0.08],
     [-1.58,0.12,0.075,0.10],[-1.48,-0.25,0.09,0.11],
