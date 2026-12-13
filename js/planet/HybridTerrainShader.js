@@ -115,18 +115,26 @@ export const planetTerrainVertexShader = `
     float ridgeA=pow(1.0-abs(noise3(terrainDirection*uNoiseScale*3.2)),2.15);
     float ridgeB=pow(1.0-abs(noise3(terrainDirection*uNoiseScale*7.0+vec3(11.0,4.0,7.0))),2.35);
     float ridgeC=pow(1.0-abs(noise3(terrainDirection*uNoiseScale*14.0+vec3(3.0,17.0,5.0))),2.55);
-    float continental=max(0.0,macro+0.12);
-    float mountainBelts=smoothstep(0.12,0.52,ridgeA+macro*0.24);
-    // Layered ridges create narrow crests, steep flanks and connected mountain chains.
-    float ridgeRelief=ridgeA*82.0+ridgeB*38.0+ridgeC*18.0;
-    float inlandRelief=clamp(continental*34.0+mountainBelts*66.0+ridgeRelief+fineDetail*2.8,0.0,245.0);
-    // Broad tectonic basins create deep inland depressions, while selected provinces
-    // become stepped plateaus. Both are low-frequency so they remain coherent at distance.
+    // Large-scale continental relief: broad uplands remain readable from orbit,
+    // while the higher-frequency terms add connected mountain systems.
+    float continental=smoothstep(-0.18,0.48,macro);
+    float mountainBelts=smoothstep(0.16,0.46,ridgeA+macro*0.30);
+    float ridgeRelief=ridgeA*520.0+ridgeB*230.0+ridgeC*95.0;
+    float inlandRelief=continental*360.0
+                      +mountainBelts*720.0
+                      +ridgeRelief
+                      +fineDetail*18.0;
+    // Plateau provinces rise into broad, gently uneven tablelands. Their edges
+    // blend into surrounding terrain instead of forming artificial stair steps.
+    float plateauField=noise3(terrainDirection*1.35+vec3(21.0,8.0,14.0));
+    float plateauTop=760.0+plateauField*210.0
+                    +noise3(terrainDirection*4.2+vec3(5.0,19.0,2.0))*65.0;
+    float plateauWeight=smoothstep(0.30,0.76,vPlateauBiome)*0.82;
+    inlandRelief=mix(inlandRelief,max(inlandRelief,plateauTop),plateauWeight);
+    // Tectonic basins form broad, deep depressions without flattening whole regions.
     float basinField=noise3(terrainDirection*2.15+vec3(18.0,6.0,11.0));
     float basin=smoothstep(0.50,0.78,basinField)*(1.0-smoothstep(0.76,0.94,vPlateauBiome));
-    float terracedHeight=floor(inlandRelief/32.0)*32.0;
-    inlandRelief=mix(inlandRelief,terracedHeight,smoothstep(0.38,0.78,vPlateauBiome)*0.72);
-    inlandRelief=max(-42.0,inlandRelief-basin*92.0);
+    inlandRelief=clamp(inlandRelief-basin*260.0,-180.0,2200.0);
     // A wide, submerged shelf eases into low coastal land; no fixed uplift is applied to the whole continent.
     float coastalSlope=smoothstep(0.30,0.70,landMask);
     float rawHeight=-80.0+coastalSlope*(100.0+inlandRelief);
@@ -253,7 +261,7 @@ export const planetTerrainFragmentShader = `
     float shoreHeight=max(vHeight-uSeaLevel,0.0);
     float beach=1.0-smoothstep(4.0,38.0,shoreHeight);
     float polarIce=smoothstep(0.78,0.94,vLatitude);
-    float highPeak=smoothstep(185.0,390.0,vHeight);
+    float highPeak=smoothstep(1250.0,2050.0,vHeight);
 
     // Broad geological masks first; the final fine layer is low amplitude only.
     float macro=rockFbm(normalize(vPlanetDirection)*4.5);
@@ -270,7 +278,7 @@ export const planetTerrainFragmentShader = `
     vec3 rustDesert=vec3(0.107,0.056,0.032);
     vec3 highPeakColor=vec3(0.65,0.70,0.75);
 
-    float lowlandBand=1.0-smoothstep(55.0,155.0,vHeight);
+    float lowlandBand=1.0-smoothstep(180.0,520.0,vHeight);
     float rustMask=smoothstep(0.025,0.19,macro+mineral*0.42)
                   *(1.0-smoothstep(0.70,0.94,vLatitude));
     float lowlandRust=rustMask*lowlandBand;
@@ -283,7 +291,7 @@ export const planetTerrainFragmentShader = `
     float greenCoverage=vGreenBiome*(1.0-smoothstep(95.0,190.0,vHeight));
     landColor=mix(landColor,greenPlain,clamp(greenCoverage*0.92,0.0,0.92));
     vec3 plateauStone=vec3(0.24,0.20,0.15);
-    landColor=mix(landColor,plateauStone,vPlateauBiome*smoothstep(55.0,135.0,vHeight)*0.46);
+    landColor=mix(landColor,plateauStone,vPlateauBiome*smoothstep(420.0,1050.0,vHeight)*0.52);
     landColor=mix(landColor,basaltRock,basaltVariation*0.28);
     landColor=mix(landColor,highPeakColor,max(highPeak,polarIce)*0.88);
     landColor*=1.0+clamp(micro,-0.035,0.035);
