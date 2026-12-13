@@ -18,10 +18,12 @@ button{margin-top:12px;border:0;border-radius:7px;padding:10px 14px;background:#
 .ui-hidden{display:none!important}
 #loading{position:fixed;inset:0;display:grid;place-items:center;background:#02040a;z-index:5;color:#d6c78d}
 @media(max-width:600px){#panel{top:8px;right:8px;padding:12px}#hint{bottom:8px;left:8px;right:8px}}
-#constellationName{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);padding:8px 14px;border:1px solid #7dd3fc66;border-radius:9px;background:#07111dcc;color:#bae6fd;font-size:15px;font-weight:bold;letter-spacing:.4px;text-shadow:0 0 10px #38bdf8;pointer-events:none;opacity:0;transition:opacity .18s ease;z-index:4;white-space:nowrap}\n</style>
+#constellationName{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);padding:8px 14px;border:1px solid #7dd3fc66;border-radius:9px;background:#07111dcc;color:#bae6fd;font-size:15px;font-weight:bold;letter-spacing:.4px;text-shadow:0 0 10px #38bdf8;pointer-events:none;opacity:0;transition:opacity .18s ease;z-index:4;white-space:nowrap}
+</style>
 </head>
 <body>
-<div id="view"></div>\n<div id="constellationName" aria-live="polite"></div>
+<div id="view"></div>
+<div id="constellationName" aria-live="polite"></div>
 <div id="loading">جاري إنشاء Tempestas-4 الكروي...</div>
 <script>
   // Surface startup failures instead of leaving the loading screen spinning forever.
@@ -79,7 +81,8 @@ import { createHybridTerrainMaterial } from './js/planet/HybridTerrainShader.js'
 import { getPlanetGravity, DynamicColliderManager } from './js/planet/SphericalPhysics.js';
 import { PlanetaryClock, PlanetWeatherSystem } from './js/planet/PlanetEnvironment.js';
 import { TEMPESTAS_4_CONFIG } from './js/planet/planet-config.js';
-import { createTempestasStarfield } from './js/planet/Starfield.js';\nimport { createIauConstellationRecognizer } from './js/planet/IauConstellationRecognizer.js';
+import { createTempestasStarfield } from './js/planet/Starfield.js';
+import { createIauConstellationRecognizer } from './js/planet/IauConstellationRecognizer.js';
 
 const RADIUS = TEMPESTAS_4_CONFIG.radiusKm * 1000;
 const GRAVITY = 9.81 * TEMPESTAS_4_CONFIG.surfaceGravityG;
@@ -89,7 +92,11 @@ scene.background = new THREE.Color(0x02040a);
 
 // Start the astronomical sky immediately, but do not block planet setup
 // while the HYG star catalogue is being downloaded and parsed.
-let updateConstellationVisibility = null;\nlet identifyIauConstellation = null;\nlet lastIauConstellation = '';\nconst constellationNameLabel = document.getElementById('constellationName');\ncreateIauConstellationRecognizer().then(recognizer => { identifyIauConstellation = recognizer.identify; }).catch(error => console.error('IAU constellation recognition unavailable:', error));
+let updateConstellationVisibility = null;
+let identifyIauConstellation = null;
+let lastIauConstellation = '';
+const constellationNameLabel = document.getElementById('constellationName');
+createIauConstellationRecognizer().then(recognizer => { identifyIauConstellation = recognizer.identify; }).catch(error => console.error('IAU constellation recognition unavailable:', error));
 let constellationsVisible = true;
 const skyStatsPromise = createTempestasStarfield(THREE, scene, TEMPESTAS_4_CONFIG);
 skyStatsPromise.then(skyStats => {
