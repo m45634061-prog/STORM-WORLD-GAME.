@@ -235,9 +235,13 @@ function addConstellationLines(THREE, scene) {
 export async function createTempestasStarfield(THREE, scene, planetConfig) {
   addGalacticGlow(THREE, scene);
 
-
+  // Build fictional constellations independently of the optional HYG catalogue.
+  // A catalogue/network/coordinate error must never prevent the silhouettes from rendering.
+  const constellationStats = addConstellationLines(THREE, scene);
+  const constellationCount = constellationStats.count;
   let catalogCount = 0;
   let solIncluded = false;
+  let proceduralCount = 0;
   try {
     const response = await fetch('./js/planet/data/tempestas-hyg-stars.json', { cache: 'no-store' });
     if (!response.ok) throw new Error(`HYG catalogue request failed: ${response.status}`);
@@ -255,10 +259,6 @@ export async function createTempestasStarfield(THREE, scene, planetConfig) {
       magnitude: row[4], colorIndex: row[5], name: row[6] || '',
       hip: row[7] || ''
     })).filter(row => [row.x, row.y, row.z, row.magnitude].every(Number.isFinite));
-
-    const constellationStats = addConstellationLines(THREE, scene);
-    const constellationCount = constellationStats.count;
-
 
     const bins = [
       { max: 1.5, size: 3.0, opacity: 0.96, name: 'HYG real stars · brightest' },
@@ -281,7 +281,7 @@ export async function createTempestasStarfield(THREE, scene, planetConfig) {
     }
     catalogCount = (catalog.stars || []).length;
     solIncluded = (catalog.specialStars || []).some(row => row[6] === 'Sol');
-    const proceduralCount = addProceduralBackgroundStars(THREE, scene, 5000);
+    proceduralCount = addProceduralBackgroundStars(THREE, scene, 5000);
     return {
       catalogCount,
       solIncluded,
@@ -295,6 +295,17 @@ export async function createTempestasStarfield(THREE, scene, planetConfig) {
     };
   } catch (error) {
     console.error('Tempestas-4 HYG sky catalogue could not be loaded:', error);
-    return { catalogCount: 0, solIncluded: false, proceduralCount: 0, constellationCount: 0, constellationGroup: null, error: String(error) };
+    // Keep the fictional constellation layer usable even when HYG data fails.
+    return {
+      catalogCount: 0,
+      solIncluded: false,
+      proceduralCount,
+      constellationCount,
+      constellationSegments: constellationStats.segments,
+      constellationGroup: constellationStats.group,
+      updateConstellationVisibility: constellationStats.updateVisibility,
+      identifyConstellation: constellationStats.identifyConstellation,
+      error: String(error)
+    };
   }
 }
