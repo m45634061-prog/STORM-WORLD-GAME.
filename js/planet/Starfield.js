@@ -654,25 +654,18 @@ function addConstellationLines(THREE, scene, records) {
       memberDirections.set('region-centre-' + pattern.name, apparent);
     }
 
-    // Keep the catalogue stars at their true positions, but render the
-    // traditional stick figure as a compact schematic around its own centre.
-    // Perspective from Tempestas-4 can spread nearby stars across a very large
-    // angle; this scale affects only the guide lines and their visibility anchors.
-    const shapeScale = 0.35;
-    const shapeCenter = new THREE.Vector3();
-    for (const direction of memberDirections.values()) shapeCenter.add(direction);
-    if (shapeCenter.lengthSq() > 1e-10) shapeCenter.normalize();
-    else shapeCenter.set(0, 0, 1);
-    const compactDirection = direction =>
-      direction.clone().lerp(shapeCenter, 1 - shapeScale).normalize();
+    // Use the actual apparent star directions from Tempestas-4.
+    // Do not compress the stick figures: nearby stars can genuinely shift
+    // relative to one another when the observer is outside the Solar System.
+    const apparentDirection = direction => direction.clone().normalize();
 
     for (const chain of pattern.lines) {
       for (let i = 0; i < chain.length - 1; i++) {
         const first = byHip.get(String(chain[i]));
         const second = byHip.get(String(chain[i + 1]));
         if (!first || !second) continue;
-        const start = compactDirection(new THREE.Vector3(first.x, first.y, first.z).normalize());
-        const end = compactDirection(new THREE.Vector3(second.x, second.y, second.z).normalize());
+        const start = apparentDirection(new THREE.Vector3(first.x, first.y, first.z));
+        const end = apparentDirection(new THREE.Vector3(second.x, second.y, second.z));
         const angle = start.angleTo(end);
         if (!Number.isFinite(angle) || angle < 0.0001) continue;
 
@@ -709,7 +702,7 @@ function addConstellationLines(THREE, scene, records) {
     tracked.push({
       group: constellation,
       label,
-      stars: [...memberDirections.values()].map(direction => compactDirection(direction).multiplyScalar(lineRadius))
+      stars: [...memberDirections.values()].map(direction => apparentDirection(direction).multiplyScalar(lineRadius))
     });
   }
 
