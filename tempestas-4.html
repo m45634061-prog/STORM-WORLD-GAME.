@@ -58,7 +58,7 @@ const RADIUS = 5642;
 const GRAVITY = 9.81 * 1.15;
 const host = document.getElementById('view');
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x04060c);
+scene.background = new THREE.Color(0x03050a);
 
 // Sparse, subtle star field around the planet (kept behind the camera's full zoom range).
 const starPositions = new Float32Array(1500 * 3);
@@ -97,7 +97,7 @@ controls.target.set(0, 0, 0);
 
 scene.add(new THREE.HemisphereLight(0x777184, 0x17151d, 0.82));
 scene.add(new THREE.AmbientLight(0xffffff, 0.28));
-const sun = new THREE.DirectionalLight(0xffc28a, 2.8);
+const sun = new THREE.DirectionalLight(0xfff5e4, 2.2);
 sun.position.set(-16000, 5200, 10500);
 scene.add(sun);
 
@@ -380,6 +380,9 @@ function animate() {
   stormClouds.rotation.x = Math.sin(timer.elapsedTime * 0.018) * 0.012;
   const state = clock.update(delta);
   const environmentState = weather.update(delta, state);
+  // Keep the custom terrain shader's directional light synchronized with the moving sun.
+  material.uniforms.uLightDirection.value.copy(sun.position).normalize();
+  material.uniforms.uTime.value += delta;
   material.uniforms.uSeaLevel.value = environmentState.tideLevel;
   cloudMaterial.uniforms.uStormIntensity.value = environmentState.stormIntensity;
   document.getElementById('tide').textContent = environmentState.tideLevel.toFixed(1) + ' م';
