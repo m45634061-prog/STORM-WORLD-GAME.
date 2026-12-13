@@ -2,9 +2,9 @@
  * Tempestas-4 sky renderer.
  *
  * Real nearby stars: HYG v4.1, recalculated from the Tempestas-4 observer origin.
- * Constellation recognition: official IAU boundaries in J2000.
- * Constellation stick figures: HIP star connections projected from the
- * Tempestas-4 observer origin; missing HIP anchors are supplemented by astrometry.
+ * Exactly 57 seasonal constellation patterns are selected from the compact HIP figure data.
+ * Their lines use the same Tempestas-relative star vectors as the rendered stars.
+ * Connections wider than 15 degrees are omitted to prevent misleading long links.
  *
  * HYG source: https://github.com/astronexus/HYG-Database
  * HYG v4.1 licence: CC BY-SA 4.0
@@ -12,6 +12,17 @@
 
 const GALACTIC_NORTH_POLE_EQUATORIAL = [-0.8676661490, -0.1980763734, 0.4559837762];
 const SKY_RADIUS = 55800;
+const MAX_CONSTELLATION_SEGMENT_ANGLE = 15 * Math.PI / 180;
+
+const SEASONAL_CONSTELLATION_CODES = Object.freeze({
+  "الشتاء": ["Ori","Tau","Gem","Aur","Per","CMa","Car","Lep","Eri","Pup","Col","Mon","Cnc","Lyn","Hyi"],
+  "الربيع": ["Leo","Vir","Boo","UMa","LMi","Lib","Hor","Crv","Crt","Hya","Sex","Cha","Cen","Lup"],
+  "الصيف": ["Sco","Sgr","Lyr","Cyg","Aql","Her","Oph","Ser","Del","Ara","Dra","Mus","Vel","Pav"],
+  "الخريف": ["Peg","And","Psc","Aqr","Cap","Cet","Tri","Cep","Lac","Ari","Gru","Tuc","Phe","PsA"]
+});
+const CONSTELLATION_SEASON_BY_CODE = new Map(
+  Object.entries(SEASONAL_CONSTELLATION_CODES).flatMap(([season, codes]) => codes.map(code => [code, season]))
+);
 
 // HYG uses equatorial Cartesian axes: +X at RA 0h, +Y at RA 6h,
 // +Z at the north celestial pole. Three.js scene uses +Y as world-up.
@@ -159,9 +170,9 @@ function createConstellationLabel(THREE, name) {
   return sprite;
 }
 
-function addConstellationLines(THREE, scene, records, figureData, observerEquatorialPC) {
+function addConstellationLines(THREE, scene, records, figureData) {
   const root = new THREE.Group();
-  root.name = 'IAU 88 Constellation Stick Figures';
+  root.name = 'Tempestas-4 · 57 seasonal constellation patterns';
   scene.add(root);
 
   const byHip = new Map();
@@ -174,9 +185,10 @@ function addConstellationLines(THREE, scene, records, figureData, observerEquato
   const tracked = [];
   let segmentCount = 0;
   const lineRadius = SKY_RADIUS * 0.999;
-  for (const definition of figureData.constellations || []) {
+  const selectedDefinitions = (figureData.constellations || []).filter(definition => CONSTELLATION_SEASON_BY_CODE.has(definition.code));
+  for (const definition of selectedDefinitions) {
     const group = new THREE.Group();
-    group.name = 'IAU Constellation · ' + definition.name + ' (' + definition.code + ')';
+    group.name = 'Tempestas constellation · ' + definition.name + ' (' + definition.code + ') · ' + CONSTELLATION_SEASON_BY_CODE.get(definition.code);
     group.visible = false;
     root.add(group);
 
@@ -190,22 +202,11 @@ function addConstellationLines(THREE, scene, records, figureData, observerEquato
       const starB = byHip.get(String(pair[1]));
       if (!starA || !starB) continue;
 
-      // Reference stick figures use the original heliocentric (Earth/Sol) directions.
-      // The star points themselves remain calculated from the Tempestas-4 observer origin.
-      const startDirection = equatorialToScene(
-        THREE,
-        starA.x + observerEquatorialPC[0],
-        starA.y + observerEquatorialPC[1],
-        starA.z + observerEquatorialPC[2]
-      ).normalize();
-      const endDirection = equatorialToScene(
-        THREE,
-        starB.x + observerEquatorialPC[0],
-        starB.y + observerEquatorialPC[1],
-        starB.z + observerEquatorialPC[2]
-      ).normalize();
+      // Draw from the real star vectors measured at Tempestas-4, matching the star points.
+      const startDirection = equatorialToScene(THREE, starA.x, starA.y, starA.z).normalize();
+      const endDirection = equatorialToScene(THREE, starB.x, starB.y, starB.z).normalize();
       const angle = startDirection.angleTo(endDirection);
-      if (!Number.isFinite(angle) || angle < 1e-7) continue;
+      if (!Number.isFinite(angle) || angle < 1e-7 || angle > MAX_CONSTELLATION_SEGMENT_ANGLE) continue;
 
       const steps = Math.max(2, Math.ceil(angle / THREE.MathUtils.degToRad(1.5)));
       for (let step = 0; step < steps; step++) {
@@ -240,7 +241,7 @@ function addConstellationLines(THREE, scene, records, figureData, observerEquato
     });
     const lines = new THREE.LineSegments(geometry, lineMaterial);
     lines.computeLineDistances();
-    lines.name = 'Earth-view IAU reference stick figure · dashed';
+    lines.name = 'Tempestas-4 observer-view constellation · dashed';
     lines.frustumCulled = false;
     lines.renderOrder = 3;
     group.add(lines);
@@ -250,28 +251,57 @@ function addConstellationLines(THREE, scene, records, figureData, observerEquato
     label.position.copy(centre).multiplyScalar(lineRadius * 0.985);
     group.add(label);
 
-    tracked.push({ group, label, centre, lineMaterial, code: definition.code });
+    tracked.push({ group, label, centre, lineMaterial, code: definition.code, name: definition.name, season: CONSTELLATION_SEASON_BY_CODE.get(definition.code) });
     segmentCount += groupSegments;
+  }
+
+  const solRow = records.find(row => row.name === 'Sol');
+  let sunLabel = null;
+  if (solRow) {
+    const solDirection = equatorialToScene(THREE, solRow.x, solRow.y, solRow.z).normalize();
+    sunLabel = createConstellationLabel(THREE, 'SUN · Sol');
+    sunLabel.position.copy(solDirection).multiplyScalar(lineRadius * 0.985);
+    root.add(sunLabel);
   }
 
   const frustum = new THREE.Frustum();
   const viewProjection = new THREE.Matrix4();
   const cameraDirection = new THREE.Vector3();
 
+  function identifyConstellation(camera) {
+    camera.updateMatrixWorld(true);
+    camera.getWorldDirection(cameraDirection);
+    let nearest = null;
+    let nearestAngle = Infinity;
+    for (const item of tracked) {
+      const direction = item.centre.clone().multiplyScalar(lineRadius).sub(camera.position).normalize();
+      const angle = direction.angleTo(cameraDirection);
+      if (angle < nearestAngle) { nearestAngle = angle; nearest = item; }
+    }
+    const halfVertical = THREE.MathUtils.degToRad(camera.fov * 0.5);
+    const halfHorizontal = Math.atan(Math.tan(halfVertical) * camera.aspect);
+    const selectionLimit = Math.max(halfVertical, halfHorizontal) * 0.82;
+    if (sunLabel) {
+      const sunDirection = sunLabel.position.clone().sub(camera.position).normalize();
+      const sunAngle = sunDirection.angleTo(cameraDirection);
+      if (sunAngle <= selectionLimit && sunAngle < nearestAngle) {
+        return { code: 'SUN', name: 'SUN · Sol', season: 'النجم المركزي', isSun: true };
+      }
+    }
+    if (!nearest || nearestAngle > selectionLimit) return null;
+    return { code: nearest.code, name: nearest.name, season: nearest.season, isSun: false };
+  }
+
   function updateVisibility(camera, enabled = true, activeCode = '') {
     root.visible = enabled;
     if (!enabled) return;
-
     camera.updateMatrixWorld(true);
     camera.getWorldDirection(cameraDirection);
     camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
     viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     frustum.setFromProjectionMatrix(viewProjection);
-
-    // Show exactly one constellation: the IAU region at the centre of the screen.
-    // All other constellation groups remain fully hidden to prevent giant overlapping patterns.
     const activeItem = tracked.find(item => item.code === activeCode);
-
+    if (sunLabel) sunLabel.visible = activeCode === 'SUN' && frustum.containsPoint(sunLabel.position);
     for (const item of tracked) {
       const isActive = item === activeItem;
       item.group.visible = isActive;
@@ -285,8 +315,9 @@ function addConstellationLines(THREE, scene, records, figureData, observerEquato
     segments: segmentCount,
     group: root,
     updateVisibility,
-    missingConstellations: (figureData.constellations || []).filter(definition =>
-      !tracked.some(item => item.group.name.includes('(' + definition.code + ')'))
+    identifyConstellation,
+    missingConstellations: selectedDefinitions.filter(definition =>
+      !tracked.some(item => item.code === definition.code)
     ).map(definition => definition.code)
   };
 }
@@ -323,9 +354,10 @@ export async function createTempestasStarfield(THREE, scene, planetConfig) {
     if (!Array.isArray(observer) || observer.length !== 3 || !observer.every(Number.isFinite)) {
       throw new Error('Tempestas-4 observer equatorial coordinates are missing from the HYG catalogue');
     }
-    if (!Array.isArray(figureData.constellations) || figureData.constellations.length !== 88) {
-      throw new Error('Expected stick-figure definitions for all 88 IAU constellations');
-    }
+    if (!Array.isArray(figureData.constellations)) throw new Error('Constellation stick-figure definitions are missing');
+    if (CONSTELLATION_SEASON_BY_CODE.size !== 57) throw new Error('Seasonal configuration must contain exactly 57 unique constellations');
+    const selectedDefinitions = figureData.constellations.filter(definition => CONSTELLATION_SEASON_BY_CODE.has(definition.code));
+    if (selectedDefinitions.length !== 57) throw new Error('Expected exactly 57 available seasonal constellation definitions; found ' + selectedDefinitions.length);
     const existingHip = new Set(records.map(row => String(row.hip || '')));
     const supplementaryStars = (figureData.supplementaryStars || [])
       .filter(star => !existingHip.has(String(star.hip)))
@@ -353,10 +385,11 @@ export async function createTempestasStarfield(THREE, scene, planetConfig) {
       });
     records.push(...supplementaryStars);
 
-    const constellationStats = addConstellationLines(THREE, scene, records, figureData, observer);
-    if (constellationStats.count !== 88) {
-      console.warn('IAU constellation stick figures loaded:', constellationStats.count,
-        'of 88; missing:', constellationStats.missingConstellations);
+    const seasonalFigureData = { ...figureData, constellations: selectedDefinitions };
+    const constellationStats = addConstellationLines(THREE, scene, records, seasonalFigureData);
+    if (constellationStats.count !== 57) {
+      console.warn('Tempestas seasonal constellation patterns loaded:', constellationStats.count,
+        'of 57; missing:', constellationStats.missingConstellations);
     }
     const constellationCount = constellationStats.count;
 

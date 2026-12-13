@@ -72,7 +72,7 @@ button{margin-top:12px;border:0;border-radius:7px;padding:10px 14px;background:#
   <div class="stat"><span>الجاذبية السطحية</span><b>1.15 g</b></div>
   <button id="storm">تفعيل عاصفة مغناطيسية</button>
 </section>
-<div id="hint">اضغط زر ✦ لإظهار الكوكبات. الخطوط المتقطعة شكل مرجعي للكوكبات من منظور الأرض، أما النجوم فتُعرض وفق اتجاهها من موقع ستورم / Dashed lines show Earth-view constellation references; stars use the Tempestas sky.</div>
+<div id="hint">اضغط زر ✦ لإظهار الكوكبات. يعرض Tempestas-4 عدد 57 تشكيلاً نجمياً موزعاً على فصول الرؤية الأربعة. الخطوط تتبع مواقع النجوم من منظور الكوكب، وتُحذف الوصلات التي تتجاوز 15° لمنع الخطوط الطويلة. SUN علامة مستقلة للشمس وليست كوكبة. / Press ✦ to show 57 seasonal star patterns projected from Tempestas-4. Connections longer than 15° are omitted. SUN is a separate marker for Sol, not a constellation.</div>
 <button id="interfaceToggle" type="button" aria-pressed="false">إخفاء الواجهة</button>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
 <script type="module">
@@ -84,7 +84,6 @@ import { getPlanetGravity, DynamicColliderManager } from './js/planet/SphericalP
 import { PlanetaryClock, PlanetWeatherSystem } from './js/planet/PlanetEnvironment.js';
 import { TEMPESTAS_4_CONFIG } from './js/planet/planet-config.js';
 import { createTempestasStarfield } from './js/planet/Starfield.js';
-import { createIauConstellationRecognizer } from './js/planet/IauConstellationRecognizer.js';
 
 const RADIUS = TEMPESTAS_4_CONFIG.radiusKm * 1000;
 const GRAVITY = 9.81 * TEMPESTAS_4_CONFIG.surfaceGravityG;
@@ -95,11 +94,10 @@ scene.background = new THREE.Color(0x02040a);
 // Start the astronomical sky immediately, but do not block planet setup
 // while the HYG star catalogue is being downloaded and parsed.
 let updateConstellationVisibility = null;
-let identifyIauConstellation = null;
-let lastIauConstellation = '';
-let lastIauConstellationCode = '';
+let identifyTempestasConstellation = null;
+let lastConstellationLabel = '';
+let lastConstellationCode = '';
 const constellationNameLabel = document.getElementById('constellationName');
-createIauConstellationRecognizer().then(recognizer => { identifyIauConstellation = recognizer.identify; }).catch(error => console.error('IAU constellation recognition unavailable:', error));
 const constellationArabicNames = {
   And:'المرأة المسلسلة', Ant:'آلة الهواء', Aps:'طائر الفردوس', Aqr:'الدلو', Aql:'العقاب',
   Ara:'المجمرة', Ari:'الحمل', Aur:'ممسك الأعنة', Boo:'العوّاء', Cae:'الإزميل',
@@ -124,7 +122,8 @@ let constellationsVisible = false;
 const skyStatsPromise = createTempestasStarfield(THREE, scene, TEMPESTAS_4_CONFIG);
 skyStatsPromise.then(skyStats => {
   updateConstellationVisibility = skyStats.updateConstellationVisibility;
-  updateConstellationVisibility(camera, constellationsVisible, lastIauConstellationCode);
+  identifyTempestasConstellation = skyStats.identifyConstellation;
+  if (updateConstellationVisibility) updateConstellationVisibility(camera, constellationsVisible, lastConstellationCode);
   if (skyStats.error) {
     console.error('Tempestas sky data error:', skyStats.error);
     document.getElementById('realStars').textContent = 'خطأ تحميل';
@@ -445,8 +444,8 @@ document.getElementById('constellationControl').addEventListener('click', event 
   event.currentTarget.title = constellationsVisible
     ? 'إخفاء الكوكبات / Hide constellations'
     : 'إظهار الكوكبات / Show constellations';
-  if (updateConstellationVisibility) updateConstellationVisibility(camera, constellationsVisible, lastIauConstellationCode);
-  constellationNameLabel.style.opacity = constellationsVisible && lastIauConstellation ? '1' : '0';
+  if (updateConstellationVisibility) updateConstellationVisibility(camera, constellationsVisible, lastConstellationCode);
+  constellationNameLabel.style.opacity = constellationsVisible && lastConstellationLabel ? '1' : '0';
 });
 
 // Keep the naturally generated weather cycle disabled until the magnetic-storm control is used.
@@ -475,23 +474,21 @@ function animate() {
   const delta = Math.min(timer.getDelta(), 0.05);
   controls.update();
   constellationLookupElapsed += delta;
-  if (identifyIauConstellation && constellationLookupElapsed >= 0.12) {
+  if (identifyTempestasConstellation && constellationLookupElapsed >= 0.12) {
     constellationLookupElapsed = 0;
-    const look = camera.getWorldDirection(new THREE.Vector3());
-    const ra = ((Math.atan2(-look.z, look.x) * 12 / Math.PI) % 24 + 24) % 24;
-    const dec = Math.asin(THREE.MathUtils.clamp(look.y, -1, 1)) * 180 / Math.PI;
-    const region = identifyIauConstellation(ra, dec);
-    const label = region ? region.name + ' (' + region.code + ')' : '';
-    if (label !== lastIauConstellation) {
-      lastIauConstellation = label;
-      lastIauConstellationCode = region?.code || '';
+    const region = identifyTempestasConstellation(camera);
+    const label = region ? region.name + ' (' + region.code + ') · ' + region.season : '';
+    if (label !== lastConstellationLabel) {
+      lastConstellationLabel = label;
+      lastConstellationCode = region?.code || '';
       constellationNameLabel.textContent = region
-        ? (constellationArabicNames[region.code] || region.name) + ' · ' + region.name + ' (' + region.code + ')'
+        ? (region.code === 'SUN' ? 'SUN · الشمس' : (constellationArabicNames[region.code] || region.name))
+          + ' · ' + region.name + ' (' + region.code + ') · ' + region.season
         : '';
     }
     constellationNameLabel.style.opacity = label && constellationsVisible ? '1' : '0';
   }
-  if (updateConstellationVisibility) updateConstellationVisibility(camera, constellationsVisible, lastIauConstellationCode);
+  if (updateConstellationVisibility) updateConstellationVisibility(camera, constellationsVisible, lastConstellationCode);
   planet.rotation.y += delta * (Math.PI * 2 / 1440); // One complete planetary rotation per 24 real minutes.
   cloudMaterial.uniforms.uTime.value += delta;
   stormClouds.rotation.y += delta * 0.00085;
