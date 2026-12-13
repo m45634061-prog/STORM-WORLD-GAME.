@@ -125,11 +125,18 @@ const skyStatsPromise = createTempestasStarfield(THREE, scene, TEMPESTAS_4_CONFI
 skyStatsPromise.then(skyStats => {
   updateConstellationVisibility = skyStats.updateConstellationVisibility;
   updateConstellationVisibility(camera, constellationsVisible, lastIauConstellationCode);
-  document.getElementById('realStars').textContent = skyStats.solIncluded
-    ? `${skyStats.catalogCount.toLocaleString('en-US')} + Sol`
-    : skyStats.catalogCount.toLocaleString('en-US');
+  if (skyStats.error) {
+    console.error('Tempestas sky data error:', skyStats.error);
+    document.getElementById('realStars').textContent = 'خطأ تحميل';
+    document.getElementById('constellationCount').textContent = 'خطأ تحميل';
+    document.getElementById('hint').textContent = 'تعذّر تحميل النجوم والكوكبات: ' + skyStats.error;
+  } else {
+    document.getElementById('realStars').textContent = skyStats.solIncluded
+      ? `${skyStats.catalogCount.toLocaleString('en-US')} + Sol`
+      : skyStats.catalogCount.toLocaleString('en-US');
+    document.getElementById('constellationCount').textContent = skyStats.constellationCount ?? 0;
+  }
   document.getElementById('backgroundStars').textContent = skyStats.proceduralCount.toLocaleString('en-US');
-  document.getElementById('constellationCount').textContent = skyStats.constellationCount ?? 0;
   document.getElementById('galacticLocation').textContent = `${TEMPESTAS_4_CONFIG.galacticRegion} · ${TEMPESTAS_4_CONFIG.canonicalDistanceFromSolLY} ly`;
 }).catch(error => console.error('Tempestas-4 sky initialization failed:', error));
 const camera = new THREE.PerspectiveCamera(48, innerWidth / innerHeight, 10, 80000);
