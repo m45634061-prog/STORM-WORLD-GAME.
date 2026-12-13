@@ -2,9 +2,9 @@
  * Tempestas-4 sky renderer.
  *
  * Real nearby stars: HYG v4.1, recalculated from the Tempestas-4 observer origin.
- * Constellation recognition: official IAU boundaries in J2000.
- * Constellation stick figures: HIP star connections projected from the
- * Tempestas-4 observer origin; missing HIP anchors are supplemented by astrometry.
+ * Exactly 57 seasonal constellation patterns are selected from the compact HIP figure data.
+ * Their lines use the same Tempestas-relative star vectors as the rendered stars.
+ * Connections wider than 15 degrees are omitted to prevent misleading long links.
  *
  * HYG source: https://github.com/astronexus/HYG-Database
  * HYG v4.1 licence: CC BY-SA 4.0
@@ -15,10 +15,10 @@ const SKY_RADIUS = 55800;
 const MAX_CONSTELLATION_SEGMENT_ANGLE = 15 * Math.PI / 180;
 
 const SEASONAL_CONSTELLATION_CODES = Object.freeze({
-  "الشتاء": ["Ori","Tau","Gem","Aur","Per","CMa","CMi","Lep","Eri","For","Col","Mon","Cnc","Lyn","Hyi"],
-  "الربيع": ["Leo","Vir","Boo","UMa","UMi","CVn","Com","Crv","Crt","Hya","Sex","Cha","Cen","Lup"],
-  "الصيف": ["Sco","Sgr","Lyr","Cyg","Aql","Her","Oph","Ser","Del","Vul","Dra","CrA","CrB","TrA"],
-  "الخريف": ["Peg","And","Psc","Aqr","Cap","Cet","Tri","Cep","Lac","Equ","Gru","Tuc","Phe","PsA"]
+  "الشتاء": ["Ori","Tau","Gem","Aur","Per","CMa","Car","Lep","Eri","Pup","Col","Mon","Cnc","Lyn","Hyi"],
+  "الربيع": ["Leo","Vir","Boo","UMa","LMi","Lib","Hor","Crv","Crt","Hya","Sex","Cha","Cen","Lup"],
+  "الصيف": ["Sco","Sgr","Lyr","Cyg","Aql","Her","Oph","Ser","Del","Ara","Dra","Mus","Vel","Pav"],
+  "الخريف": ["Peg","And","Psc","Aqr","Cap","Cet","Tri","Cep","Lac","Ari","Gru","Tuc","Phe","PsA"]
 });
 const CONSTELLATION_SEASON_BY_CODE = new Map(
   Object.entries(SEASONAL_CONSTELLATION_CODES).flatMap(([season, codes]) => codes.map(code => [code, season]))
@@ -170,7 +170,7 @@ function createConstellationLabel(THREE, name) {
   return sprite;
 }
 
-function addConstellationLines(THREE, scene, records, figureData, observerEquatorialPC) {
+function addConstellationLines(THREE, scene, records, figureData) {
   const root = new THREE.Group();
   root.name = 'Tempestas-4 · 57 seasonal constellation patterns';
   scene.add(root);
@@ -202,8 +202,6 @@ function addConstellationLines(THREE, scene, records, figureData, observerEquato
       const starB = byHip.get(String(pair[1]));
       if (!starA || !starB) continue;
 
-      // Reference stick figures use the original heliocentric (Earth/Sol) directions.
-      // The star points themselves remain calculated from the Tempestas-4 observer origin.
       // Draw from the real star vectors measured at Tempestas-4, matching the star points.
       const startDirection = equatorialToScene(THREE, starA.x, starA.y, starA.z).normalize();
       const endDirection = equatorialToScene(THREE, starB.x, starB.y, starB.z).normalize();
@@ -388,7 +386,7 @@ export async function createTempestasStarfield(THREE, scene, planetConfig) {
     records.push(...supplementaryStars);
 
     const seasonalFigureData = { ...figureData, constellations: selectedDefinitions };
-    const constellationStats = addConstellationLines(THREE, scene, records, seasonalFigureData, observer);
+    const constellationStats = addConstellationLines(THREE, scene, records, seasonalFigureData);
     if (constellationStats.count !== 57) {
       console.warn('Tempestas seasonal constellation patterns loaded:', constellationStats.count,
         'of 57; missing:', constellationStats.missingConstellations);
