@@ -28,7 +28,9 @@ button{margin-top:12px;border:0;border-radius:7px;padding:10px 14px;background:#
   <div class="stat"><span>شكل العالم</span><b>Cube-Sphere / LOD 64→2048</b></div>
   <div class="stat"><span>وحدات LOD النشطة</span><b id="lod">6</b></div>
   <div class="stat"><span>الوقت المحلي</span><b id="time">08:00</b></div>
-  <div class="stat"><span>الطقس</span><b id="weather">هادئ</b></div>
+  <div class="stat"><span>الطقس</span><b id="weather">يتغير</b></div>
+  <div class="stat"><span>المد العاصفي</span><b id="tide">2 م</b></div>
+  <div class="stat"><span>نشاط الأعاصير</span><b id="cyclones">منخفض</b></div>
   <div class="stat"><span>الجاذبية السطحية</span><b>1.15 g</b></div>
   <button id="storm">تفعيل عاصفة مغناطيسية</button>
 </section>
@@ -219,7 +221,7 @@ planet.add(atmosphere);
 
 // Procedural, animated storm-cloud shell. It sits above the maximum terrain height.
 const cloudMaterial = new THREE.ShaderMaterial({
-  uniforms: { uTime: { value: 0 } },
+  uniforms: { uTime: { value: 0 }, uStormIntensity: { value: 0.08 } },
   vertexShader: `
     varying vec2 vUv;
     void main(){
@@ -230,6 +232,7 @@ const cloudMaterial = new THREE.ShaderMaterial({
   fragmentShader: `
     varying vec2 vUv;
     uniform float uTime;
+    uniform float uStormIntensity;
     float hash(vec2 p){
       return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);
     }
@@ -257,8 +260,10 @@ const cloudMaterial = new THREE.ShaderMaterial({
                                   cos(flow.x*0.6-uTime*0.02))*1.1);
       float bands=fbm(flow*1.45+vec2(uTime*0.018,-uTime*0.012));
       float cloud=spiral*0.68+bands*0.32;
-      float alpha=smoothstep(0.57,0.73,cloud)*0.23;
-      gl_FragColor=vec4(vec3(0.48,0.51,0.58),alpha);
+      float density=mix(0.12,0.42,uStormIntensity);
+      float alpha=smoothstep(0.54-uStormIntensity*0.07,0.73-uStormIntensity*0.08,cloud)*density;
+      vec3 cloudColor=mix(vec3(0.35,0.39,0.48),vec3(0.22,0.25,0.34),uStormIntensity);
+      gl_FragColor=vec4(cloudColor,alpha);
     }
   `,
   transparent: true,
@@ -273,6 +278,30 @@ stormClouds.name = 'Tempestas-4 Animated Storm Clouds';
 stormClouds.castShadow = false;
 stormClouds.receiveShadow = false;
 planet.add(stormClouds);
+
+// Three moving surface cyclones. These are environmental actors; craft/player
+// forces can query the same cyclone field from SphericalPhysics.js.
+const cycloneActors = [
+  { lat: 0.18, lon: -1.55, speed: 0.00010, phase: 0.0, group: new THREE.Group() },
+  { lat: -0.24, lon: -2.15, speed: -0.000075, phase: 2.1, group: new THREE.Group() },
+  { lat: 0.34, lon: -2.55, speed: 0.000065, phase: 4.0, group: new THREE.Group() }
+];
+for (const cyclone of cycloneActors) {
+  for (let ringIndex = 0; ringIndex < 3; ringIndex++) {
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(145 + ringIndex * 76, 158 + ringIndex * 76, 64),
+      new THREE.MeshBasicMaterial({
+        color: ringIndex === 1 ? 0x9b82b8 : 0x71889a,
+        transparent: true, opacity: 0, side: THREE.DoubleSide,
+        depthWrite: false, blending: THREE.AdditiveBlending
+      })
+    );
+    ring.userData.ringIndex = ringIndex;
+    cyclone.group.add(ring);
+  }
+  cyclone.group.visible = false;
+  planet.add(cyclone.group);
+}
 
 const clock = new PlanetaryClock({ secondsPerGameHour: 60, startHour: 8 });
 const weather = new PlanetWeatherSystem({ scene, sunLight: sun });
@@ -298,7 +327,7 @@ document.getElementById('storm').addEventListener('click', () => {
   stormOn = !stormOn;
   weather.setStorm(stormOn ? 0.8 : 0);
   document.getElementById('storm').textContent = stormOn ? 'إيقاف العاصفة' : 'تفعيل عاصفة مغناطيسية';
-  document.getElementById('weather').textContent = stormOn ? 'عاصفة مغناطيسية' : 'هادئ';
+  document.getElementById('weather').textContent = stormOn ? 'عاصفة مغناطيسية' : 'دورة طبيعية';
 });
 
 const clockLabel = document.getElementById('time');
@@ -321,7 +350,29 @@ function animate() {
   stormClouds.rotation.y += delta * 0.00085;
   stormClouds.rotation.x = Math.sin(timer.elapsedTime * 0.018) * 0.012;
   const state = clock.update(delta);
-  weather.update(state);
+  const environmentState = weather.update(delta, state);
+  material.uniforms.uSeaLevel.value = environmentState.tideLevel;
+  cloudMaterial.uniforms.uStormIntensity.value = environmentState.stormIntensity;
+  document.getElementById('tide').textContent = environmentState.tideLevel.toFixed(1) + ' م';
+  document.getElementById('cyclones').textContent =
+    environmentState.cycloneActivity > 0.65 ? 'نشط' :
+    environmentState.cycloneActivity > 0.2 ? 'يتكوّن' : 'منخفض';
+
+  for (const cyclone of cycloneActors) {
+    cyclone.lon += cyclone.speed * delta * (1 + environmentState.cycloneActivity * 2.5);
+    const direction = new THREE.Vector3(
+      Math.cos(cyclone.lat) * Math.cos(cyclone.lon),
+      Math.sin(cyclone.lat),
+      Math.cos(cyclone.lat) * Math.sin(cyclone.lon)
+    ).normalize();
+    cyclone.group.position.copy(direction).multiplyScalar(RADIUS + 35);
+    cyclone.group.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), direction);
+    cyclone.group.visible = environmentState.cycloneActivity > 0.08;
+    cyclone.group.children.forEach((ring, index) => {
+      ring.rotation.z += delta * (index % 2 === 0 ? 0.28 : -0.19);
+      ring.material.opacity = environmentState.cycloneActivity * (0.10 + index * 0.035);
+    });
+  }
   const hour = Math.floor(state.hour);
   const minute = Math.floor((state.hour-hour)*60);
   clockLabel.textContent = String(hour).padStart(2,'0')+':'+String(minute).padStart(2,'0');
