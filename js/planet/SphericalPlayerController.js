@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createTerrainHeightSampler } from './TerrainHeightSampler.js';
 
 /**
  * Lightweight spherical first-person controller for Tempestas-4.
@@ -26,6 +27,8 @@ export class SphericalPlayerController {
     this.gravity = gravity;
     this.geographyMask = geographyMask;
     this.orbitControls = orbitControls;
+    this.surfaceOffset = surfaceOffset;
+    this.terrainSampler = createTerrainHeightSampler(geographyMask, 1.25);
     this.surfaceRadius = radius + surfaceOffset;
     this.eyeHeight = eyeHeight;
     this.moveAcceleration = moveAcceleration;
@@ -124,6 +127,7 @@ export class SphericalPlayerController {
   start() {
     if (this.active) return;
     const spawnDirection = this._findGreenLandDirection();
+    this.surfaceRadius = this.radius + this.terrainSampler.getHeight(spawnDirection) + this.surfaceOffset;
     this.position.copy(spawnDirection).multiplyScalar(this.surfaceRadius);
     this.up.copy(spawnDirection);
     this.heading.set(0, 0, -1).addScaledVector(this.up, -this.up.z);
@@ -204,6 +208,8 @@ export class SphericalPlayerController {
     this.velocity.addScaledVector(this.up, -gravityNow * dt);
     this.position.addScaledVector(this.velocity, dt);
 
+    const surfaceDirection = this.position.clone().normalize();
+    this.surfaceRadius = this.radius + this.terrainSampler.getHeight(surfaceDirection) + this.surfaceOffset;
     const newRadius = this.position.length();
     if (newRadius <= this.surfaceRadius) {
       this.position.setLength(this.surfaceRadius);
