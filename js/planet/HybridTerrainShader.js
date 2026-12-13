@@ -85,18 +85,11 @@ export const planetTerrainVertexShader = `
     vec3 direction=normalize(position);
     vec2 geographicUV=vec2(atan(direction.z,direction.x)/6.2831853+0.5,
                             asin(clamp(direction.y,-1.0,1.0))/3.14159265+0.5);
-    // Average nearby mask texels so coarse LOD vertices receive a smooth coastal ramp.
+    // One bilinear texture lookup per vertex. The 1024x512 mask already
+    // carries smoothed coastlines, so the old 3x3 neighbourhood was redundant.
     vec4 geographyData=vec4(1.0,0.0,0.0,1.0);
     if(uUseGeographyMask){
-      // Smoothly sample land, biome and plateau channels together.
-      vec2 texel=vec2(1.0/1024.0,1.0/512.0);
-      geographyData=vec4(0.0);
-      for(int y=-1;y<=1;y++){
-        for(int x=-1;x<=1;x++){
-          geographyData+=texture2D(uGeographyMask,geographicUV+texel*vec2(float(x)*1.5,float(y)*1.5));
-        }
-      }
-      geographyData/=9.0;
+      geographyData=texture2D(uGeographyMask, geographicUV);
     }
     float landMask=geographyData.r;
     vGreenBiome=geographyData.g;
