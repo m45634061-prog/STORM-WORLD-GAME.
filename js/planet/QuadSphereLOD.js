@@ -78,9 +78,11 @@ export class PlanetLODManager {
     // Keep the full-resolution base mesh for the distant hemisphere, but use
     // lighter child patches. Their smaller surface area still increases local
     // geometric detail as LOD subdivides, without multiplying vertex counts.
+    // Coastlines are displaced on mesh vertices, not in a fragment-only pass.
+    // Keep a dense base grid so small islands and coves do not become angular tiles.
     const patchSegments = depth <= 1
-      ? this.segments
-      : Math.max(32, Math.floor(this.segments / 2));
+      ? Math.max(this.segments, 192)
+      : Math.max(96, Math.floor(this.segments * 0.5));
     const mesh = new THREE.Mesh(
       createQuadSpherePatch(face, u, v, size, this.radius, patchSegments),
       this.material
