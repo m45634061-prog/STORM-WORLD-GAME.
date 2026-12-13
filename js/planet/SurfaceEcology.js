@@ -104,6 +104,11 @@ export function createSurfaceEcology(THREERef, planetGroup, radius, geographyTex
   const bubblePhases = [];
 
   let grassCount = 0, fruitCount = 0, crystalCount = 0, bubbleCount = 0;
+  const collectedFruits = new Uint8Array(88);
+  const fruitMatrix = new THREERef.Matrix4();
+  const fruitPosition = new THREERef.Vector3();
+  const fruitQuaternion = new THREERef.Quaternion();
+  const fruitScale = new THREERef.Vector3();
   const place = (mesh, index, lon, lat, altitude, scale, yaw = 0) => {
     const normal = tempNormal.set(
       Math.cos(lat) * Math.cos(lon), Math.sin(lat), Math.cos(lat) * Math.sin(lon)
@@ -127,6 +132,7 @@ export function createSurfaceEcology(THREERef, planetGroup, radius, geographyTex
     if (biome[0] < 0.72 || biome[1] < 0.16) continue;
     const direction = new THREERef.Vector3(Math.cos(lat)*Math.cos(lon),Math.sin(lat),Math.cos(lat)*Math.sin(lon));
     const groundHeight = terrainSampler.getHeight(direction);
+    if (groundHeight < 12) continue;
     place(grass, grassCount++, lon, lat, groundHeight + 2,
       [0.65 + random() * 0.65, 18 + random() * 23, 0.65 + random() * 0.65], random() * Math.PI * 2);
   }
@@ -140,6 +146,7 @@ export function createSurfaceEcology(THREERef, planetGroup, radius, geographyTex
     if (biome[0] < 0.78 || biome[1] < 0.48) continue;
     const direction = new THREERef.Vector3(Math.cos(lat)*Math.cos(lon),Math.sin(lat),Math.cos(lat)*Math.sin(lon));
     const groundHeight = terrainSampler.getHeight(direction);
+    if (groundHeight < 12) continue;
     place(fruits, fruitCount++, lon, lat, groundHeight + 17,
       [15 + random() * 8, 11 + random() * 7, 12 + random() * 8], random() * Math.PI);
   }
@@ -153,6 +160,7 @@ export function createSurfaceEcology(THREERef, planetGroup, radius, geographyTex
     if (biome[0] < 0.78 || biome[2] < 0.43) continue;
     const direction = new THREERef.Vector3(Math.cos(lat)*Math.cos(lon),Math.sin(lat),Math.cos(lat)*Math.sin(lon));
     const groundHeight = terrainSampler.getHeight(direction);
+    if (groundHeight < 12) continue;
     place(crystals, crystalCount++, lon, lat, groundHeight + 12,
       [5 + random() * 4, 15 + random() * 16, 5 + random() * 4], random() * Math.PI);
   }
@@ -215,6 +223,25 @@ export function createSurfaceEcology(THREERef, planetGroup, radius, geographyTex
   let bubbleElapsed = 0;
   return {
     counts,
+    collectFruit(localPlayerPosition, collectRadius = 55) {
+      let collected = 0;
+      const radiusSq = collectRadius * collectRadius;
+      for (let i = 0; i < fruitCount; i++) {
+        if (collectedFruits[i]) continue;
+        fruits.getMatrixAt(i, fruitMatrix);
+        fruitMatrix.decompose(fruitPosition, fruitQuaternion, fruitScale);
+        if (fruitPosition.distanceToSquared(localPlayerPosition) > radiusSq) continue;
+        collectedFruits[i] = 1;
+        dummy.position.copy(fruitPosition);
+        dummy.quaternion.copy(fruitQuaternion);
+        dummy.scale.set(0,0,0);
+        dummy.updateMatrix();
+        fruits.setMatrixAt(i, dummy.matrix);
+        collected++;
+      }
+      if (collected) fruits.instanceMatrix.needsUpdate = true;
+      return collected;
+    },
     update(delta, camera, stormIntensity = 0, tideLevel = 3.2) {
       time += delta;
       const nearSurface = camera.position.length() < radius + 1850;
