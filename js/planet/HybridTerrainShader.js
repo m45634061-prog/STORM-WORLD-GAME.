@@ -8,6 +8,8 @@ export const planetTerrainVertexShader = `
   varying float vMoisture;
   varying float vVolcanic;
   varying float vLatitude;
+  varying float vGreenBiome;
+  varying float vPlateauBiome;
   uniform float uRadius;
   uniform float uRelief;
   uniform float uNoiseScale;
@@ -84,19 +86,21 @@ export const planetTerrainVertexShader = `
     vec2 geographicUV=vec2(atan(direction.z,direction.x)/6.2831853+0.5,
                             asin(clamp(direction.y,-1.0,1.0))/3.14159265+0.5);
     // Average nearby mask texels so coarse LOD vertices receive a smooth coastal ramp.
-    float landMask=1.0;
+    vec4 geographyData=vec4(1.0,0.0,0.0,1.0);
     if(uUseGeographyMask){
-      // The 768 x 384 geography mask is smoothly filtered by the GPU.
-      // A 3 x 3 neighborhood keeps soft coastlines with far fewer texture reads.
+      // Smoothly sample land, biome and plateau channels together.
       vec2 texel=vec2(1.0/1024.0,1.0/512.0);
-      landMask=0.0;
+      geographyData=vec4(0.0);
       for(int y=-1;y<=1;y++){
         for(int x=-1;x<=1;x++){
-          landMask+=texture2D(uGeographyMask,geographicUV+texel*vec2(float(x)*1.5,float(y)*1.5)).r;
+          geographyData+=texture2D(uGeographyMask,geographicUV+texel*vec2(float(x)*1.5,float(y)*1.5));
         }
       }
-      landMask/=9.0;
+      geographyData/=9.0;
     }
+    float landMask=geographyData.r;
+    vGreenBiome=geographyData.g;
+    vPlateauBiome=geographyData.b;
     // Low-amplitude 3D domain warp breaks up repeated, stamp-like noise patterns.
     vec3 warp=vec3(
       noise3(direction*2.1+vec3(4.0,1.0,7.0)),
@@ -123,6 +127,13 @@ export const planetTerrainVertexShader = `
     // Layered ridges create narrow crests, steep flanks and connected mountain chains.
     float ridgeRelief=ridgeA*82.0+ridgeB*38.0+ridgeC*18.0;
     float inlandRelief=clamp(continental*34.0+mountainBelts*66.0+ridgeRelief+fineDetail*2.8,0.0,245.0);
+    // Broad tectonic basins create deep inland depressions, while selected provinces
+    // become stepped plateaus. Both are low-frequency so they remain coherent at distance.
+    float basinField=noise3(terrainDirection*2.15+vec3(18.0,6.0,11.0));
+    float basin=smoothstep(0.50,0.78,basinField)*(1.0-smoothstep(0.76,0.94,vPlateauBiome));
+    float terracedHeight=floor(inlandRelief/32.0)*32.0;
+    inlandRelief=mix(inlandRelief,terracedHeight,smoothstep(0.38,0.78,vPlateauBiome)*0.72);
+    inlandRelief=max(-42.0,inlandRelief-basin*92.0);
     // A wide, submerged shelf eases into low coastal land; no fixed uplift is applied to the whole continent.
     float coastalSlope=smoothstep(0.30,0.70,landMask);
     float rawHeight=-80.0+coastalSlope*(100.0+inlandRelief);
@@ -150,6 +161,8 @@ export const planetTerrainFragmentShader = `
   varying float vMoisture;
   varying float vVolcanic;
   varying float vLatitude;
+  varying float vGreenBiome;
+  varying float vPlateauBiome;
   uniform vec3 uOceanColor;
   uniform vec3 uLowlandColor;
   uniform vec3 uHighlandColor;
@@ -271,6 +284,13 @@ export const planetTerrainFragmentShader = `
     float basaltVariation=smoothstep(-0.12,0.20,macro+ridge*0.22);
     vec3 landColor=mix(coastDark,basaltRock,smoothstep(0.08,0.42,vHeight));
     landColor=mix(landColor,rustDesert,lowlandRust*0.88);
+    // Humid green plains contrast with iron-rich rust steppes; plateaus retain a
+    // muted mineral top so the large-scale geography reads clearly from orbit.
+    vec3 greenPlain=vec3(0.035,0.155,0.082);
+    float greenCoverage=vGreenBiome*(1.0-smoothstep(95.0,190.0,vHeight));
+    landColor=mix(landColor,greenPlain,clamp(greenCoverage*0.92,0.0,0.92));
+    vec3 plateauStone=vec3(0.24,0.20,0.15);
+    landColor=mix(landColor,plateauStone,vPlateauBiome*smoothstep(55.0,135.0,vHeight)*0.46);
     landColor=mix(landColor,basaltRock,basaltVariation*0.28);
     landColor=mix(landColor,highPeakColor,max(highPeak,polarIce)*0.88);
     landColor*=1.0+clamp(micro,-0.035,0.035);
