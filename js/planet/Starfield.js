@@ -296,7 +296,9 @@ export async function createTempestasStarfield(THREE, scene, planetConfig) {
       hip: row[7] || ''
     })).filter(row => [row.x, row.y, row.z, row.magnitude].every(Number.isFinite));
 
-    const constellationCount = addConstellationLines(THREE, scene, records);\n\n    const bins = [
+    const constellationCount = addConstellationLines(THREE, scene, records);
+
+    const bins = [
       { max: 1.5, size: 3.0, opacity: 0.96, name: 'HYG real stars · brightest' },
       { max: 3.5, size: 2.15, opacity: 0.88, name: 'HYG real stars · bright' },
       { max: 5.0, size: 1.55, opacity: 0.78, name: 'HYG real stars · medium' },
