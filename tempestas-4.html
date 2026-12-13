@@ -605,8 +605,7 @@ addEventListener('resize', resize);
 function animate() {
   requestAnimationFrame(animate);
   const delta = Math.min(timer.getDelta(), 0.05);
-  if (playerController.active) playerController.update(delta);
-  else controls.update();
+  if (!playerController.active) controls.update();
   constellationLookupElapsed += delta;
   if (identifyTempestasConstellation && constellationLookupElapsed >= 0.12) {
     constellationLookupElapsed = 0;
@@ -631,6 +630,14 @@ function animate() {
   stormClouds.rotation.x = Math.sin(timer.elapsedTime * 0.018) * 0.012;
   const state = clock.update(delta);
   const environmentState = weather.update(delta, state);
+  if (playerController.active) {
+    playerController.update(delta, environmentState.tideLevel);
+    const fruitCount = ecology.collectFruit(playerController.position, 55);
+    if (fruitCount > 0) playerController.energy = Math.min(100, playerController.energy + fruitCount * 30);
+    const playerTag = document.getElementById('playerTag');
+    playerTag.textContent = 'المستكشف · الطاقة ' + Math.round(playerController.energy) + '% · '
+      + (playerController.acidExposure ? 'منطقة بحرية حمضية' : 'منطقة آمنة');
+  }
   ecology.update(delta, camera, environmentState.stormIntensity, environmentState.tideLevel);
   // Keep the custom terrain shader's directional light synchronized with the moving sun.
   material.uniforms.uLightDirection.value.copy(sun.position).normalize();
