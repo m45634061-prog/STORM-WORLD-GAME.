@@ -688,6 +688,7 @@ function addConstellationLines(THREE, scene, records) {
       const allStarsInView = item.stars.length >= 2 &&
         item.stars.every(position => frustum.containsPoint(position));
       item.group.visible = allStarsInView;
+      item.label.visible = allStarsInView;
       if (!allStarsInView) continue;
       center.set(0, 0, 0);
       for (const position of item.stars) center.add(position);
