@@ -437,6 +437,18 @@ function animate() {
   requestAnimationFrame(animate);
   const delta = Math.min(timer.getDelta(), 0.05);
   controls.update();
+  if (identifyIauConstellation) {
+    const look = camera.getWorldDirection(new THREE.Vector3());
+    const ra = ((Math.atan2(-look.z, look.x) * 12 / Math.PI) % 24 + 24) % 24;
+    const dec = Math.asin(THREE.MathUtils.clamp(look.y, -1, 1)) * 180 / Math.PI;
+    const region = identifyIauConstellation(ra, dec);
+    const label = region ? region.name + ' (' + region.code + ')' : '';
+    if (label !== lastIauConstellation) {
+      lastIauConstellation = label;
+      constellationNameLabel.textContent = label;
+    }
+    constellationNameLabel.style.opacity = label && constellationsVisible ? '1' : '0';
+  }
   if (updateConstellationVisibility) updateConstellationVisibility(camera, constellationsVisible);
   planet.rotation.y += delta * (Math.PI * 2 / 1440); // One complete planetary rotation per 24 real minutes.
   cloudMaterial.uniforms.uTime.value += delta;
