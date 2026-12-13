@@ -1,9 +1,59 @@
 import * as THREE from 'three';
 
-export function getPlanetGravity(position, planetCenter, gravity = 9.81, target = new THREE.Vector3()) {
+/**
+ * Newtonian gravity for a spherical planet.
+ * surfaceGravity is the measured acceleration at planetRadius; using
+ * mu = g_surface * R^2 gives the inverse-square field outside the planet.
+ */
+export function getPlanetGravity(
+  position,
+  planetCenter,
+  surfaceGravity = 9.81,
+  target = new THREE.Vector3(),
+  planetRadius = 5642
+) {
   target.subVectors(planetCenter, position);
-  const distanceSq = Math.max(target.lengthSq(), 0.000001);
-  return target.normalize().multiplyScalar(gravity);
+  const distanceSq = Math.max(target.lengthSq(), 1);
+  const radiusSq = planetRadius * planetRadius;
+  const acceleration = surfaceGravity * radiusSq / distanceSq;
+  return target.normalize().multiplyScalar(acceleration);
+}
+
+/** Atmospheric wind acceleration, faded smoothly outside the dense atmosphere. */
+export function getAtmosphericWindAcceleration(
+  position,
+  planetCenter,
+  windDirection,
+  intensity = 1,
+  atmosphereHeight = 900,
+  target = new THREE.Vector3()
+) {
+  const altitude = Math.max(0, position.distanceTo(planetCenter) - 5642);
+  const density = 1 - THREE.MathUtils.smoothstep(altitude, atmosphereHeight * 0.45, atmosphereHeight);
+  if (density <= 0 || intensity <= 0) return target.set(0, 0, 0);
+  return target.copy(windDirection).normalize().multiplyScalar(18 * density * intensity);
+}
+
+/**
+ * Simplified cyclone pull for nearby craft/loose objects.
+ * Tangential flow and inward pull increase near the vortex centre.
+ */
+export function getCycloneAcceleration(
+  position,
+  cycloneCenter,
+  cycloneUp,
+  strength = 1,
+  radius = 1200,
+  target = new THREE.Vector3()
+) {
+  const offset = target.subVectors(cycloneCenter, position);
+  const distance = offset.length();
+  if (distance >= radius || distance < 1) return target.set(0, 0, 0);
+  const falloff = 1 - distance / radius;
+  const inward = offset.normalize().multiplyScalar(24 * strength * falloff * falloff);
+  const tangent = new THREE.Vector3().crossVectors(cycloneUp, offset.clone().negate()).normalize()
+    .multiplyScalar(36 * strength * falloff);
+  return inward.add(tangent);
 }
 
 /**
