@@ -498,9 +498,9 @@ function createConstellationLabel(THREE, name) {
   ctx.font = 'bold 54px Arial, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.shadowColor = '#d8e8ff';
-  ctx.shadowBlur = 10;
-  ctx.fillStyle = '#ffffff';
+  ctx.shadowColor = '#38bdf8';
+  ctx.shadowBlur = 5;
+  ctx.fillStyle = 'rgba(186,230,253,0.78)';
   ctx.fillText(name, 256, 64);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
@@ -508,7 +508,7 @@ function createConstellationLabel(THREE, name) {
     map: texture, transparent: true, depthTest: true,
     depthWrite: false, toneMapped: false
   }));
-  sprite.scale.set(900, 225, 1);
+  sprite.scale.set(760, 190, 1);
   sprite.renderOrder = 8;
   sprite.visible = false;
   return sprite;
@@ -599,7 +599,7 @@ function addConstellationLines(THREE, scene, records) {
       const geometry = new THREE.BufferGeometry();
       geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
       const lines = new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({
-        color: 0x8bcaff, transparent: true, opacity: 0.68,
+        color: 0x38bdf8, transparent: true, opacity: 0.14,
         depthTest: true, depthWrite: false, toneMapped: false
       }));
       lines.name = 'Catalogue constellation pattern · ' + pattern.name;
@@ -620,26 +620,40 @@ function addConstellationLines(THREE, scene, records) {
   const frustum = new THREE.Frustum();
   const viewProjection = new THREE.Matrix4();
   const center = new THREE.Vector3();
-  function updateVisibility(camera) {
+  const centerDirection = new THREE.Vector3();
+  const cameraDirection = new THREE.Vector3();
+  const maxConstellationAngle = THREE.MathUtils.degToRad(30);
+  function updateVisibility(camera, enabled = true) {
+    root.visible = enabled;
+    if (!enabled) return;
     camera.updateMatrixWorld(true);
+    camera.getWorldDirection(cameraDirection);
     camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
     viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     frustum.setFromProjectionMatrix(viewProjection);
     for (const item of tracked) {
-      // Keep the constellation visible when any of its member stars enters
-      // the camera view; requiring every star to fit hid most patterns.
-      const anyStarInView = item.stars.length >= 1 &&
-        item.stars.some(position => frustum.containsPoint(position));
-      item.group.visible = anyStarInView;
-      if (!anyStarInView) {
+      // Only show constellations whose centre is within 30 degrees of the
+      // camera's viewing direction. Star positions remain catalogue-accurate.
+      if (item.stars.length === 0) {
+        item.group.visible = false;
         item.label.visible = false;
         continue;
       }
       center.set(0, 0, 0);
       for (const position of item.stars) center.add(position);
-      if (center.lengthSq() > 0) {
-        item.label.position.copy(center.normalize().multiplyScalar(lineRadius * 0.985));
+      if (center.lengthSq() === 0) {
+        item.group.visible = false;
+        item.label.visible = false;
+        continue;
       }
+      centerDirection.copy(center).normalize();
+      const inPointingCone = cameraDirection.angleTo(centerDirection) <= maxConstellationAngle;
+      item.group.visible = inPointingCone;
+      if (!inPointingCone) {
+        item.label.visible = false;
+        continue;
+      }
+      item.label.position.copy(centerDirection).multiplyScalar(lineRadius * 0.985);
       item.label.visible = frustum.containsPoint(item.label.position);
     }
   }
