@@ -773,7 +773,7 @@ export async function createTempestasStarfield(THREE, scene, planetConfig) {
     }
     catalogCount = (catalog.stars || []).length;
     solIncluded = (catalog.specialStars || []).some(row => row[6] === 'Sol');
-    return { catalogCount, solIncluded, proceduralCount: 6000, constellationCount, constellationSegments: constellationStats.segments, constellationGroup: constellationStats.group, source: catalog.source };
+    return { catalogCount, solIncluded, proceduralCount: 6000, constellationCount, constellationSegments: constellationStats.segments, constellationGroup: constellationStats.group, updateConstellationVisibility: constellationStats.updateVisibility, source: catalog.source };
   } catch (error) {
     console.error('Tempestas-4 HYG sky catalogue could not be loaded:', error);
     return { catalogCount: 0, solIncluded: false, proceduralCount: 6000, constellationCount: 0, constellationGroup: null, error: String(error) };
