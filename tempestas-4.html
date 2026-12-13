@@ -18,14 +18,14 @@ button{margin-top:12px;border:0;border-radius:7px;padding:10px 14px;background:#
 .ui-hidden{display:none!important}
 #loading{position:fixed;inset:0;display:grid;place-items:center;background:#02040a;z-index:5;color:#d6c78d}
 @media(max-width:600px){#panel{top:8px;right:8px;padding:12px}#hint{bottom:8px;left:8px;right:8px}}
-#constellationName{position:fixed;left:50%;top:14px;transform:translateX(-50%);padding:7px 13px;border:1px solid #7dd3fc66;border-radius:9px;background:#07111de8;color:#bae6fd;font-size:14px;font-weight:bold;letter-spacing:.2px;text-shadow:0 0 10px #38bdf8;pointer-events:none;opacity:0;transition:opacity .18s ease;z-index:14;white-space:nowrap;max-width:calc(100vw - 120px);overflow:hidden;text-overflow:ellipsis}
+#constellationName{position:fixed;left:50%;top:14px;transform:translateX(-50%);padding:7px 13px;border:1px solid #7dd3fc66;border-radius:9px;background:#07111de8;color:#bae6fd;font-size:14px;font-weight:bold;letter-spacing:.2px;text-shadow:0 0 10px #38bdf8;pointer-events:none;opacity:0;transition:opacity .18s ease;z-index:14;white-space:nowrap;max-width:calc(100vw - 120px);overflow:hidden;text-overflow:ellipsis;unicode-bidi:plaintext;text-align:center}
 #constellationControl{position:fixed;top:58px;left:14px;z-index:14;width:38px;height:38px;margin:0;padding:0;display:grid;place-items:center;border:1px solid #7dd3fc99;border-radius:8px;background:#07111de8;color:#bae6fd;font-size:19px;line-height:1;cursor:pointer;backdrop-filter:blur(8px);box-shadow:0 0 12px #38bdf822}
 #constellationControl[aria-pressed="true"]{background:#0c3550ee;border-color:#38bdf8;box-shadow:0 0 14px #38bdf855}
 </style>
 </head>
 <body>
 <div id="view"></div>
-<div id="constellationName" aria-live="polite"></div>
+<div id="constellationName" dir="auto" aria-live="polite"></div>
 <button id="constellationControl" type="button" aria-label="إظهار الكوكبات / Show constellations" title="إظهار الكوكبات / Show constellations" aria-pressed="false">✦</button>
 <div id="loading">جاري إنشاء Tempestas-4 الكروي...</div>
 <script>
@@ -103,12 +103,12 @@ const constellationArabicNames = {
   And:'المرأة المسلسلة', Ant:'آلة الهواء', Aps:'طائر الفردوس', Aqr:'الدلو', Aql:'العقاب',
   Ara:'المجمرة', Ari:'الحمل', Aur:'ممسك الأعنة', Boo:'العوّاء', Cae:'الإزميل',
   Cam:'الزرافة', Cnc:'السرطان', CVn:'كلاب الصيد', CMa:'الكلب الأكبر', CMi:'الكلب الأصغر',
-  Cap:'الجدي', Car:'قاعدة السفينة', Cas:'ذات الكرسي', Cen:'قنطورس', Cep:'الملتهب',
+  Cap:'الجدي', Car:'الجؤجؤ', Cas:'ذات الكرسي', Cen:'قنطورس', Cep:'قيفاوس',
   Cet:'قيطس', Cha:'الحرباء', Cir:'الفرجار', Col:'الحمامة', Com:'هلبة برنيكة',
   CrA:'الإكليل الجنوبي', CrB:'الإكليل الشمالي', Crv:'الغراب', Crt:'الكأس', Cru:'الصليب الجنوبي',
   Cyg:'الدجاجة', Del:'الدلفين', Dor:'سمكة أبو سيف', Dra:'التنين', Equ:'المهر',
   Eri:'النهر', For:'الفرن', Gem:'التوأمان', Gru:'الكركي', Her:'الجاثي',
-  Hor:'الساعة', Hya:'الشجاع', Hyi:'الشجاع الصغير', Ind:'الهندي', Lac:'السحلية',
+  Hor:'الساعة', Hya:'الشجاع', Hyi:'الحية المائية الجنوبية', Ind:'الهندي', Lac:'السحلية',
   Leo:'الأسد', LMi:'الأسد الأصغر', Lep:'الأرنب', Lib:'الميزان', Lup:'الذئبة',
   Lyn:'الوشق', Lyr:'القيثارة', Men:'الجبل', Mic:'المجهر', Mon:'وحيد القرن',
   Mus:'الذبابة', Nor:'المسطرة', Oct:'الثمن', Oph:'الحواء', Ori:'الجبار',
