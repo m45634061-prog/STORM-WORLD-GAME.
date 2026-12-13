@@ -87,7 +87,7 @@ export const planetTerrainVertexShader = `
     float landMask=1.0;
     if(uUseGeographyMask){
       // Geography canvas is 1536 x 768; sample in its actual texel units.
-      vec2 texel=vec2(1.0/1536.0,1.0/768.0);
+      vec2 texel=vec2(1.0/1024.0,1.0/512.0);
       landMask=0.0;
       for(int y=-2;y<=2;y++){
         for(int x=-2;x<=2;x++){
