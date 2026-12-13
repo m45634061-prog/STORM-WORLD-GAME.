@@ -146,6 +146,56 @@ function addGalacticGlow(THREE, scene) {
   scene.add(shell);
 }
 
+function addProceduralBackgroundStars(THREE, scene, count = 5000) {
+  // Lightweight, deterministic Fibonacci-sphere filler. These are explicitly
+  // background stars, not catalogued or named astronomical objects.
+  const positions = new Float32Array(count * 3);
+  const colors = new Float32Array(count * 3);
+  const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+  let seed = 0x51a7f00d;
+  const random = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+
+  for (let i = 0; i < count; i++) {
+    const y = 1 - 2 * ((i + 0.5) / count);
+    const ringRadius = Math.sqrt(Math.max(0, 1 - y * y));
+    const angle = i * goldenAngle;
+    const x = Math.cos(angle) * ringRadius;
+    const z = Math.sin(angle) * ringRadius;
+    positions[i * 3] = x * SKY_RADIUS;
+    positions[i * 3 + 1] = y * SKY_RADIUS;
+    positions[i * 3 + 2] = z * SKY_RADIUS;
+
+    const brightness = 0.42 + random() * 0.34;
+    const tint = random();
+    colors[i * 3] = brightness * (0.88 + tint * 0.12);
+    colors[i * 3 + 1] = brightness * (0.91 + (1 - tint) * 0.09);
+    colors[i * 3 + 2] = brightness;
+  }
+
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  const points = new THREE.Points(geometry, new THREE.PointsMaterial({
+    size: 1.15,
+    sizeAttenuation: false,
+    vertexColors: true,
+    transparent: true,
+    opacity: 0.58,
+    depthTest: true,
+    depthWrite: false,
+    toneMapped: false,
+    blending: THREE.AdditiveBlending
+  }));
+  points.name = 'Procedural background stars · uniformly distributed full-sky filler';
+  points.frustumCulled = false;
+  points.renderOrder = 2;
+  scene.add(points);
+  return count;
+}
+
 function createConstellationLabel(THREE, name) {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
@@ -414,7 +464,18 @@ export async function createTempestasStarfield(THREE, scene, planetConfig) {
     }
     catalogCount = (catalog.stars || []).length + supplementaryStars.length;
     solIncluded = (catalog.specialStars || []).some(row => row[6] === 'Sol');
-    return { catalogCount, solIncluded, proceduralCount: 0, constellationCount, constellationSegments: constellationStats.segments, constellationGroup: constellationStats.group, updateConstellationVisibility: constellationStats.updateVisibility, source: catalog.source };
+    const proceduralCount = addProceduralBackgroundStars(THREE, scene, 5000);
+    return {
+      catalogCount,
+      solIncluded,
+      proceduralCount,
+      constellationCount,
+      constellationSegments: constellationStats.segments,
+      constellationGroup: constellationStats.group,
+      updateConstellationVisibility: constellationStats.updateVisibility,
+      identifyConstellation: constellationStats.identifyConstellation,
+      source: catalog.source
+    };
   } catch (error) {
     console.error('Tempestas-4 HYG sky catalogue could not be loaded:', error);
     return { catalogCount: 0, solIncluded: false, proceduralCount: 0, constellationCount: 0, constellationGroup: null, error: String(error) };
