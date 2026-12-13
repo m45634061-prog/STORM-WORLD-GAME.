@@ -99,8 +99,8 @@ host.appendChild(renderer.domElement);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.dampingFactor = 0.055;
-controls.minDistance = RADIUS * 1.12;
-controls.maxDistance = RADIUS * 5.5;
+controls.minDistance = 7;
+controls.maxDistance = 140;
 controls.target.set(0, 0, 0);
 
 scene.add(new THREE.HemisphereLight(0x777184, 0x17151d, 0.82));
@@ -373,6 +373,11 @@ function placePlayer(){
   player.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),up);
 }
 placePlayer();
+const initialUp=surfaceDirection();
+const initialBack=new THREE.Vector3(0,0,1).projectOnPlane(initialUp).normalize();
+controls.target.copy(player.position);
+camera.position.copy(player.position).addScaledVector(initialUp,11).addScaledVector(initialBack,19);
+camera.lookAt(player.position);
 const keyMap={KeyW:'forward',ArrowUp:'forward',KeyS:'back',ArrowDown:'back',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right'};
 addEventListener('keydown',e=>{
   if(keyMap[e.code]){moveState[keyMap[e.code]]=true;e.preventDefault();}
