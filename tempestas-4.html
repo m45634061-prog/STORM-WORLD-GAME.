@@ -59,7 +59,7 @@ button{margin-top:12px;border:0;border-radius:7px;padding:10px 14px;background:#
   <p>ثلاث قارات متنوعة وبحار زرقاء — نصف القطر 5.642 كم</p>
   <div class="stat"><span>الجغرافيا</span><b>3 قارات + حزام بركاني</b></div>
   <div class="stat"><span>الموقع المجري</span><b id="galacticLocation">Orion Spur · 120 ly</b></div>
-  <div class="stat"><span>شكل العالم</span><b>Cube-Sphere / LOD 64→2048</b></div>
+  <div class="stat"><span>شكل العالم</span><b>Cube-Sphere / LOD adaptive</b></div>
   <div class="stat"><span>وحدات LOD النشطة</span><b id="lod">6</b></div>
   <div class="stat"><span>النجوم الحقيقية</span><b id="realStars">تحميل...</b></div>
   <div class="stat"><span>نجوم اصطناعية</span><b id="backgroundStars">0</b></div>
@@ -391,7 +391,7 @@ scene.add(planet);
 const lod = new PlanetLODManager(planet, {
   radius: RADIUS,
   // Keep the entire globe detailed; LOD adds extra detail near the camera.
-  // A 128-segment base prevents the far-side hemisphere from looking blocky.
+  // The LOD manager enforces a 48-segment root mesh and lighter child patches.
   segments: 32,
   maxDepth: 2,
   // Distances are metres: use a near-surface threshold compatible with
@@ -627,7 +627,9 @@ function animate() {
   lodElapsed += delta;
   if (lodElapsed >= 0.25) {
     camera.updateMatrixWorld();
-    lod.update(camera.position);
+    planet.updateMatrixWorld(true);
+    const cameraPlanetLocal = planet.worldToLocal(camera.getWorldPosition(new THREE.Vector3()));
+    lod.update(cameraPlanetLocal);
     lodElapsed = 0;
     let active = 0;
     const count = patch => { if (patch.children) patch.children.forEach(count); else active++; };
