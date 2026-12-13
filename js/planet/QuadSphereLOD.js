@@ -91,21 +91,26 @@ export class PlanetLODManager {
     // decisions must use distance to the patch surface, not only its center;
     // otherwise large planet-scale units can prevent near-side refinement.
     const patchCenter = cubeFaceDirection(face, u + size / 2, v + size / 2, this.radius);
-    let boundingRadius = 0;
+    const centerDirection = patchCenter.clone().normalize();
+    let angularRadius = 0;
     for (const corner of [
       cubeFaceDirection(face, u, v, this.radius),
       cubeFaceDirection(face, u + size, v, this.radius),
       cubeFaceDirection(face, u, v + size, this.radius),
       cubeFaceDirection(face, u + size, v + size, this.radius)
     ]) {
-      boundingRadius = Math.max(boundingRadius, patchCenter.distanceTo(corner));
+      const cornerDirection = corner.normalize();
+      angularRadius = Math.max(
+        angularRadius,
+        Math.acos(THREE.MathUtils.clamp(centerDirection.dot(cornerDirection), -1, 1))
+      );
     }
     mesh.frustumCulled = true;
     mesh.castShadow = false;
     mesh.receiveShadow = false;
     mesh.userData.patch = { face, u, v, size, depth };
     mesh.userData.children = null;
-    return { mesh, face, u, v, size, depth, boundingRadius, children: null };
+    return { mesh, face, u, v, size, depth, centerDirection, angularRadius, children: null };
   }
 
   #split(patch) {
@@ -134,11 +139,19 @@ export class PlanetLODManager {
   }
 
   #updatePatch(patch, cameraPosition) {
-    const centerU = patch.u + patch.size / 2;
-    const centerV = patch.v + patch.size / 2;
-    const cubePoint = cubeFaceDirection(patch.face, centerU, centerV, this.radius);
-    const centerDistance = cameraPosition.distanceTo(cubePoint);
-    const distance = Math.max(0, centerDistance - patch.boundingRadius);
+    // Measure the camera against the patch's spherical angular bounds.
+    // A world-space bounding sphere around a planet-scale face can contain the
+    // camera for several unrelated faces, causing the whole globe to subdivide.
+    const cameraRadius = cameraPosition.length();
+    const cameraDirection = cameraPosition.clone().normalize();
+    const centerAngle = Math.acos(THREE.MathUtils.clamp(
+      cameraDirection.dot(patch.centerDirection), -1, 1
+    ));
+    const outsideAngle = Math.max(0, centerAngle - patch.angularRadius);
+    const distance = Math.sqrt(
+      (cameraRadius - this.radius) ** 2 +
+      2 * cameraRadius * this.radius * (1 - Math.cos(outsideAngle))
+    );
     const threshold = this.splitDistance / Math.pow(1.8, patch.depth);
     if (patch.depth < this.maxDepth && distance < threshold) this.#split(patch);
     else if (patch.children && distance > threshold * this.mergeFactor) this.#merge(patch);
