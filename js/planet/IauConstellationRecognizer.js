@@ -12,7 +12,7 @@ function endpointKey(point) {
 
 function makeRings(boundaries, code) {
   const chains = boundaries
-    .filter(item => item.constellations.split(/\\s+/).includes(code))
+    .filter(item => item.constellations.split(/\s+/).includes(code))
     .map(item => item.points.map(point => [point[0], point[1]]));
   const used = new Set();
   const rings = [];
