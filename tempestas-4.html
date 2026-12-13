@@ -86,6 +86,7 @@ import { getPlanetGravity, DynamicColliderManager } from './js/planet/SphericalP
 import { PlanetaryClock, PlanetWeatherSystem } from './js/planet/PlanetEnvironment.js';
 import { TEMPESTAS_4_CONFIG } from './js/planet/planet-config.js';
 import { createTempestasStarfield } from './js/planet/Starfield.js';
+import { createSurfaceEcology } from './js/planet/SurfaceEcology.js';
 
 const RADIUS = TEMPESTAS_4_CONFIG.radiusKm * 1000;
 const GRAVITY = 9.81 * TEMPESTAS_4_CONFIG.surfaceGravityG;
@@ -388,6 +389,8 @@ const material = createHybridTerrainMaterial({
 });
 const planet = new THREE.Group();
 scene.add(planet);
+// Instanced surface life stays hidden at orbital distance and animates only near the explorer.
+const ecology = createSurfaceEcology(THREE, planet, RADIUS, mask);
 const lod = new PlanetLODManager(planet, {
   radius: RADIUS,
   // Keep the entire globe detailed; LOD adds extra detail near the camera.
@@ -597,6 +600,7 @@ function animate() {
   stormClouds.rotation.x = Math.sin(timer.elapsedTime * 0.018) * 0.012;
   const state = clock.update(delta);
   const environmentState = weather.update(delta, state);
+  ecology.update(delta, camera, environmentState.stormIntensity);
   // Keep the custom terrain shader's directional light synchronized with the moving sun.
   material.uniforms.uLightDirection.value.copy(sun.position).normalize();
   material.uniforms.uTime.value += delta;
