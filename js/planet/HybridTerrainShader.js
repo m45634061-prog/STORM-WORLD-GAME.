@@ -155,6 +155,38 @@ export const planetTerrainFragmentShader = `
   uniform float uSeaLevel;
   uniform sampler2D uGeographyMask;
   uniform bool uUseGeographyMask;
+
+  // Compact 3D value-noise for pixel-scale rock grain and layered mineral variation.
+  float hash31(vec3 p){
+    p=fract(p*0.1031);
+    p+=dot(p,p.yzx+33.33);
+    return fract((p.x+p.y)*p.z);
+  }
+  float valueNoise3(vec3 p){
+    vec3 i=floor(p), f=fract(p);
+    f=f*f*(3.0-2.0*f);
+    float n000=hash31(i);
+    float n100=hash31(i+vec3(1.0,0.0,0.0));
+    float n010=hash31(i+vec3(0.0,1.0,0.0));
+    float n110=hash31(i+vec3(1.0,1.0,0.0));
+    float n001=hash31(i+vec3(0.0,0.0,1.0));
+    float n101=hash31(i+vec3(1.0,0.0,1.0));
+    float n011=hash31(i+vec3(0.0,1.0,1.0));
+    float n111=hash31(i+vec3(1.0,1.0,1.0));
+    return mix(mix(mix(n000,n100,f.x),mix(n010,n110,f.x),f.y),
+               mix(mix(n001,n101,f.x),mix(n011,n111,f.x),f.y),f.z);
+  }
+  float rockFbm(vec3 p){
+    float value=0.0;
+    float amplitude=0.55;
+    for(int i=0;i<5;i++){
+      value+=(valueNoise3(p)-0.5)*amplitude;
+      p=p*2.07+vec3(7.1,13.7,3.9);
+      amplitude*=0.5;
+    }
+    return value;
+  }
+
   void main(){
     // Derivative-based normal gives per-pixel slope instead of blocky vertex colors.
     vec3 dx=dFdx(vWorldPosition);
@@ -162,9 +194,18 @@ export const planetTerrainFragmentShader = `
     vec3 surfaceNormal=normalize(cross(dx,dy));
     vec3 radial=normalize(vWorldPosition);
     if(dot(surfaceNormal,radial)<0.0) surfaceNormal=-surfaceNormal;
+
+    // Pixel-scale procedural bump: perturb the interpolated geometric normal
+    // with derivatives of layered 3D mineral noise, without adding vertex-color blocks.
+    float microRock=rockFbm(normalize(vPlanetDirection)*185.0);
+    vec3 screenTangentX=normalize(dx);
+    vec3 screenTangentY=normalize(dy);
+    surfaceNormal=normalize(surfaceNormal
+      -screenTangentX*dFdx(microRock)*7.0
+      -screenTangentY*dFdy(microRock)*7.0);
     float slope=1.0-abs(dot(surfaceNormal,radial));
     float diffuse=max(dot(surfaceNormal,normalize(uLightDirection)),0.0);
-    float terrainLight=0.34+diffuse*0.92;
+    float terrainLight=0.27+diffuse*1.02;
 
     // Clip with the same interpolated mask used to lower the terrain vertices.
     // This keeps the visible shoreline aligned with the actual displaced mesh.
@@ -187,29 +228,34 @@ export const planetTerrainFragmentShader = `
       return;
     }
 
-    float beach=1.0-smoothstep(5.0,42.0,vHeight);
-    float plains=smoothstep(12.0,65.0,vHeight)*(1.0-smoothstep(150.0,245.0,vHeight));
-    float mountain=smoothstep(125.0,285.0,vHeight);
-    float snow=max(smoothstep(345.0,455.0,vHeight),smoothstep(0.82,0.96,vLatitude));
+    float beach=1.0-smoothstep(4.0,48.0,vHeight);
+    float plateau=smoothstep(18.0,82.0,vHeight)*(1.0-smoothstep(170.0,270.0,vHeight));
+    float mountain=smoothstep(105.0,245.0,vHeight);
+    float polarIce=smoothstep(0.78,0.94,vLatitude);
+    float highPeak=smoothstep(285.0,430.0,vHeight);
+    float mineralNoise=rockFbm(normalize(vPlanetDirection)*92.0);
+    float strata=0.5+0.5*sin(vHeight*0.075+mineralNoise*8.0);
 
-    vec3 sand=vec3(0.62,0.42,0.26);
-    vec3 desert=vec3(0.62,0.34,0.20);
-    vec3 olive=uLowlandColor;
-    vec3 forest=vec3(0.212,0.271,0.231);
-    vec3 volcanic=mix(uHighlandColor,vec3(0.227,0.208,0.259),vVolcanic);
-    float dryEquatorial=(1.0-smoothstep(0.30,0.52,vMoisture))
-                       *(1.0-smoothstep(0.38,0.82,vLatitude));
-    float volcanicField=smoothstep(0.57,0.82,vVolcanic);
-    float rockySlope=smoothstep(0.18,0.48,slope);
-    vec3 ice=vec3(0.43,0.45,0.48);
+    // Four geological families: wet dark coast, violet basalt, rusty mineral
+    // deserts, and cold blue-grey crystalline peaks. No grass or green biome.
+    vec3 wetCoast=vec3(0.014,0.018,0.022);       // #1f2428
+    vec3 basalt=vec3(0.038,0.034,0.045);         // #36333a
+    vec3 rust=vec3(0.25,0.095,0.045);            // muted #8c583a
+    vec3 crystal=uHighlandColor;                 // #9ba8b5
+    float volcanicField=smoothstep(0.36,0.78,vVolcanic);
+    float mineralBasin=smoothstep(0.43,0.72,0.5+mineralNoise*2.0)
+                       *(1.0-smoothstep(0.70,0.95,vLatitude));
+    float exposedRock=smoothstep(0.12,0.43,slope);
 
-    vec3 lowColor=mix(olive,forest,smoothstep(0.15,0.78,plains));
-    vec3 landColor=mix(sand,lowColor,smoothstep(0.0,1.0,plains));
-    landColor=mix(landColor,desert,dryEquatorial*(1.0-smoothstep(0.55,0.88,vHeight/455.0)));
-    landColor=mix(landColor,volcanic,volcanicField*0.62+mountain*0.28);
-    landColor=mix(landColor,volcanic,rockySlope*0.58);
-    landColor=mix(landColor,ice,snow);
-    landColor=mix(landColor,sand,max(beach*0.78,1.0-landCoverage));
+    vec3 landColor=mix(basalt,rust,mineralBasin*0.72);
+    landColor=mix(landColor,basalt,volcanicField*0.48);
+    landColor=mix(landColor,wetCoast,beach*0.94);
+    landColor=mix(landColor,basalt,exposedRock*0.48);
+    landColor=mix(landColor,crystal,max(highPeak,polarIce)*0.88);
+    // Fine pixel mottling creates mineral grains and broken volcanic strata.
+    float grain=clamp(mineralNoise*0.42+(strata-0.5)*0.08,-0.16,0.16);
+    landColor*=1.0+grain;
+    landColor+=vec3(0.018,0.012,0.010)*max(0.0,mineralNoise)*mineralBasin;
     vec3 finalColor=mix(uOceanColor,landColor,landCoverage);
     gl_FragColor=vec4(finalColor*terrainLight,1.0);
     #include <tonemapping_fragment>
@@ -222,9 +268,9 @@ export function createHybridTerrainMaterial({
   relief = 180,
   noiseScale = 5.0,
   geographyMask = null,
-  oceanColor = 0x1b3244,
-  lowlandColor = 0x786047,
-  highlandColor = 0x2b2d30,
+  oceanColor = 0x14222e,
+  lowlandColor = 0x36333a,
+  highlandColor = 0x9ba8b5,
   lightDirection = new THREE.Vector3(-0.78,0.32,0.54)
 }) {
   return new THREE.ShaderMaterial({
