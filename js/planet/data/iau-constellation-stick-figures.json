@@ -3575,7 +3575,8 @@
       "parallaxMas": 124.11,
       "earthMagnitude": 3.58,
       "name": "Chi Draconis",
-      "astrometrySource": "SIMBAD; J2000 coordinates and Hipparcos parallax"
+      "astrometrySource": "SIMBAD; J2000 coordinates and Hipparcos parallax",
+      "astrometrySourceUrl": "https://simbad.cds.unistra.fr/simbad/sim-id?Ident=HIP+89937"
     },
     {
       "hip": "102333",
@@ -3584,7 +3585,8 @@
       "parallaxMas": 41.3357,
       "earthMagnitude": 4.495,
       "name": "Eta Indi",
-      "astrometrySource": "SIMBAD; J2000 coordinates and Gaia DR3 parallax"
+      "astrometrySource": "SIMBAD; J2000 coordinates and Gaia DR3 parallax",
+      "astrometrySourceUrl": "https://simbad.cds.unistra.fr/simbad/sim-id?Ident=HIP+102333"
     },
     {
       "hip": "102989",
@@ -3593,7 +3595,8 @@
       "parallaxMas": 6.5022,
       "earthMagnitude": 6.06,
       "name": "Beta Microscopii",
-      "astrometrySource": "SIMBAD/Wikipedia; J2000 coordinates and Hipparcos parallax"
+      "astrometrySource": "SIMBAD/Wikipedia; J2000 coordinates and Hipparcos parallax",
+      "astrometrySourceUrl": "https://en.wikipedia.org/wiki/Beta_Microscopii"
     }
   ]
 }
