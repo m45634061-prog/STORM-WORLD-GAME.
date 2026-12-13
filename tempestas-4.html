@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>STORM WORLD — Tempestas-4 Prototype</title>
 <style>
-*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#11131b;color:#f3f0e7;font-family:Arial,sans-serif}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#02040a;color:#f3f0e7;font-family:Arial,sans-serif}
 #view{position:fixed;inset:0}canvas{display:block;width:100%;height:100%}
 #panel{position:fixed;top:16px;right:16px;width:min(330px,calc(100vw - 32px));padding:16px;border:1px solid #a8b69b55;border-radius:14px;background:#10151ddd;backdrop-filter:blur(10px)}
 h1{font-size:20px;letter-spacing:2px;color:#d6c78d;margin:0 0 8px}
@@ -14,7 +14,7 @@ p{font-size:13px;line-height:1.7;color:#d5d9d0;margin:5px 0}
 .stat b{color:#d6c78d;font-variant-numeric:tabular-nums}
 button{margin-top:12px;border:0;border-radius:7px;padding:10px 14px;background:#d6c78d;color:#171a18;font-weight:bold;cursor:pointer}
 #hint{position:fixed;bottom:14px;left:14px;max-width:340px;padding:10px 12px;border-radius:9px;background:#10151ddd;border:1px solid #ffffff22;font-size:11px;line-height:1.6;color:#d5d9d0}
-#loading{position:fixed;inset:0;display:grid;place-items:center;background:#11131b;z-index:5;color:#d6c78d}
+#loading{position:fixed;inset:0;display:grid;place-items:center;background:#02040a;z-index:5;color:#d6c78d}
 @media(max-width:600px){#panel{top:8px;right:8px;padding:12px}#hint{bottom:8px;left:8px;right:8px}}
 </style>
 </head>
@@ -82,7 +82,7 @@ const RADIUS = TEMPESTAS_4_CONFIG.radiusKm * 1000;
 const GRAVITY = 9.81 * TEMPESTAS_4_CONFIG.surfaceGravityG;
 const host = document.getElementById('view');
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x03050a);
+scene.background = new THREE.Color(0x02040a);
 
 // Start the astronomical sky immediately, but do not block planet setup
 // while the HYG star catalogue is being downloaded and parsed.
@@ -280,7 +280,7 @@ planet.add(atmosphere);
 
 // Procedural, animated storm-cloud shell. It sits above the maximum terrain height.
 const cloudMaterial = new THREE.ShaderMaterial({
-  uniforms: { uTime: { value: 0 }, uStormIntensity: { value: 0.08 } },
+  uniforms: { uTime: { value: 0 }, uStormIntensity: { value: 0.0 } },
   vertexShader: `
     varying vec2 vUv;
     void main(){
@@ -321,7 +321,13 @@ const cloudMaterial = new THREE.ShaderMaterial({
       float cloud=spiral*0.68+bands*0.32;
       float density=mix(0.12,0.42,uStormIntensity);
       float alpha=smoothstep(0.54-uStormIntensity*0.07,0.73-uStormIntensity*0.08,cloud)*density;
-      vec3 cloudColor=mix(vec3(0.35,0.39,0.48),vec3(0.22,0.25,0.34),uStormIntensity);
+      // Purple and amber atmospheric light exists only during an active magnetic storm.
+      vec3 calmCloud=vec3(0.30,0.34,0.40);
+      vec3 stormPurple=vec3(0.34,0.20,0.55);
+      vec3 stormAmber=vec3(0.65,0.34,0.12);
+      float stormColorMix=smoothstep(0.30,0.78,noise2(flow*0.42+vec2(4.7,9.2)));
+      vec3 stormCloudColor=mix(stormPurple,stormAmber,stormColorMix);
+      vec3 cloudColor=mix(calmCloud,stormCloudColor,uStormIntensity);
       gl_FragColor=vec4(cloudColor,alpha);
     }
   `,
