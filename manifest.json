@@ -1,10 +1,10 @@
 {
-  "name": "STORM WORLD",
-  "short_name": "STORM WORLD",
-  "start_url": "./index.html",
+  "name": "STORM WORLD — Tempestas-4",
+  "short_name": "Tempestas-4",
+  "start_url": "./tempestas-4.html",
   "scope": "./",
   "display": "fullscreen",
   "orientation": "landscape",
-  "background_color": "#0a1410",
-  "theme_color": "#0a1410"
+  "background_color": "#03050a",
+  "theme_color": "#03050a"
 }
