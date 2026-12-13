@@ -2,8 +2,8 @@
  * Tempestas-4 sky renderer.
  *
  * Real nearby stars: HYG v4.1, recalculated from the Tempestas-4 observer origin.
- * Faint background: deterministic procedural stars concentrated around the
- * Galactic plane. This background is a visual approximation, not a star catalogue.
+ * Constellation regions: official IAU boundaries in J2000, used as a
+ * directional reference grid; all plotted point sources are catalogue stars.
  *
  * HYG source: https://github.com/astronexus/HYG-Database
  * HYG v4.1 licence: CC BY-SA 4.0
