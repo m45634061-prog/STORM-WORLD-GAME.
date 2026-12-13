@@ -97,6 +97,7 @@ scene.background = new THREE.Color(0x02040a);
 let updateConstellationVisibility = null;
 let identifyIauConstellation = null;
 let lastIauConstellation = '';
+let lastIauConstellationCode = '';
 const constellationNameLabel = document.getElementById('constellationName');
 createIauConstellationRecognizer().then(recognizer => { identifyIauConstellation = recognizer.identify; }).catch(error => console.error('IAU constellation recognition unavailable:', error));
 const constellationArabicNames = {
@@ -123,7 +124,7 @@ let constellationsVisible = false;
 const skyStatsPromise = createTempestasStarfield(THREE, scene, TEMPESTAS_4_CONFIG);
 skyStatsPromise.then(skyStats => {
   updateConstellationVisibility = skyStats.updateConstellationVisibility;
-  updateConstellationVisibility(camera, constellationsVisible);
+  updateConstellationVisibility(camera, constellationsVisible, lastIauConstellationCode);
   document.getElementById('realStars').textContent = skyStats.solIncluded
     ? `${skyStats.catalogCount.toLocaleString('en-US')} + Sol`
     : skyStats.catalogCount.toLocaleString('en-US');
@@ -476,6 +477,7 @@ function animate() {
     const label = region ? region.name + ' (' + region.code + ')' : '';
     if (label !== lastIauConstellation) {
       lastIauConstellation = label;
+      lastIauConstellationCode = region?.code || '';
       constellationNameLabel.textContent = region
         ? (constellationArabicNames[region.code] || region.name) + ' · ' + region.name + ' (' + region.code + ')'
         : '';
