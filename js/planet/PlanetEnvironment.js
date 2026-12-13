@@ -51,7 +51,7 @@ export class PlanetWeatherSystem {
     stormColor = 0x171b2b,
     transitionHours = 1.5,
     stormCycleSeconds = 1200,
-    maxStormSurge = 22,
+    maxStormSurge = 3.2,
     preserveBackground = false
   } = {}) {
     this.scene = scene;
@@ -67,7 +67,7 @@ export class PlanetWeatherSystem {
     this.manualStormIntensity = null;
     this.currentStormIntensity = 0;
     this.elapsed = 0;
-    this.state = { stormIntensity: 0, tideLevel: 3.8, cycloneActivity: 0 };
+    this.state = { stormIntensity: 0, tideLevel: 3.2, cycloneActivity: 0 };
   }
 
   setStorm(intensity = 1) {
@@ -89,7 +89,7 @@ export class PlanetWeatherSystem {
     this.currentStormIntensity += (requestedStorm - this.currentStormIntensity) * stormBlend;
     const stormIntensity = this.currentStormIntensity;
     const tideWave = Math.sin(phase * Math.PI * 2 - Math.PI / 2);
-    const tideLevel = 3.8 + tideWave * 0.6 + stormIntensity * this.maxStormSurge;
+    const tideLevel = 3.2 + tideWave * 0.6 + stormIntensity * this.maxStormSurge;
     const cycloneActivity = THREE.MathUtils.smoothstep(stormIntensity, 0.48, 0.88);
 
     this.state = { phase, stormIntensity, tideLevel, cycloneActivity };
