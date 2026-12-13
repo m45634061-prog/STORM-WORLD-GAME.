@@ -2,8 +2,9 @@
  * Tempestas-4 sky renderer.
  *
  * Real nearby stars: HYG v4.1, recalculated from the Tempestas-4 observer origin.
- * Constellation regions: official IAU boundaries in J2000, used as a
- * directional reference grid; all plotted point sources are catalogue stars.
+ * Constellation recognition: official IAU boundaries in J2000.
+ * Constellation stick figures: HIP star connections projected from the
+ * Tempestas-4 observer origin; missing HIP anchors are supplemented by astrometry.
  *
  * HYG source: https://github.com/astronexus/HYG-Database
  * HYG v4.1 licence: CC BY-SA 4.0
@@ -299,6 +300,12 @@ export async function createTempestasStarfield(THREE, scene, planetConfig) {
     })).filter(row => [row.x, row.y, row.z, row.magnitude].every(Number.isFinite));
 
     const observer = catalog.observer?.equatorialCartesianPC;
+    if (!Array.isArray(observer) || observer.length !== 3 || !observer.every(Number.isFinite)) {
+      throw new Error('Tempestas-4 observer equatorial coordinates are missing from the HYG catalogue');
+    }
+    if (!Array.isArray(figureData.constellations) || figureData.constellations.length !== 88) {
+      throw new Error('Expected stick-figure definitions for all 88 IAU constellations');
+    }
     const existingHip = new Set(records.map(row => String(row.hip || '')));
     const supplementaryStars = (figureData.supplementaryStars || [])
       .filter(star => !existingHip.has(String(star.hip)))
