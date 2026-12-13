@@ -18,12 +18,15 @@ button{margin-top:12px;border:0;border-radius:7px;padding:10px 14px;background:#
 .ui-hidden{display:none!important}
 #loading{position:fixed;inset:0;display:grid;place-items:center;background:#02040a;z-index:5;color:#d6c78d}
 @media(max-width:600px){#panel{top:8px;right:8px;padding:12px}#hint{bottom:8px;left:8px;right:8px}}
-#constellationName{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);padding:8px 14px;border:1px solid #7dd3fc66;border-radius:9px;background:#07111dcc;color:#bae6fd;font-size:15px;font-weight:bold;letter-spacing:.4px;text-shadow:0 0 10px #38bdf8;pointer-events:none;opacity:0;transition:opacity .18s ease;z-index:4;white-space:nowrap}
+#constellationName{position:fixed;left:50%;top:14px;transform:translateX(-50%);padding:7px 13px;border:1px solid #7dd3fc66;border-radius:9px;background:#07111de8;color:#bae6fd;font-size:14px;font-weight:bold;letter-spacing:.2px;text-shadow:0 0 10px #38bdf8;pointer-events:none;opacity:0;transition:opacity .18s ease;z-index:14;white-space:nowrap;max-width:calc(100vw - 120px);overflow:hidden;text-overflow:ellipsis}
+#constellationControl{position:fixed;top:58px;left:14px;z-index:14;width:38px;height:38px;margin:0;padding:0;display:grid;place-items:center;border:1px solid #7dd3fc99;border-radius:8px;background:#07111de8;color:#bae6fd;font-size:19px;line-height:1;cursor:pointer;backdrop-filter:blur(8px);box-shadow:0 0 12px #38bdf822}
+#constellationControl[aria-pressed="true"]{background:#0c3550ee;border-color:#38bdf8;box-shadow:0 0 14px #38bdf855}
 </style>
 </head>
 <body>
 <div id="view"></div>
 <div id="constellationName" aria-live="polite"></div>
+<button id="constellationControl" type="button" aria-label="إظهار الكوكبات / Show constellations" title="إظهار الكوكبات / Show constellations" aria-pressed="false">✦</button>
 <div id="loading">جاري إنشاء Tempestas-4 الكروي...</div>
 <script>
   // Surface startup failures instead of leaving the loading screen spinning forever.
@@ -68,9 +71,8 @@ button{margin-top:12px;border:0;border-radius:7px;padding:10px 14px;background:#
   <div class="stat"><span>نشاط الأعاصير</span><b id="cyclones">منخفض</b></div>
   <div class="stat"><span>الجاذبية السطحية</span><b>1.15 g</b></div>
   <button id="storm">تفعيل عاصفة مغناطيسية</button>
-  <button id="constellationToggle" type="button" aria-pressed="true">إخفاء الكوكبات</button>
 </section>
-<div id="hint">وجّه الكاميرا نحو السماء؛ ستظهر خطوط الكوكبات وأسماؤها الحقيقية عند دخولها مجال الرؤية.</div>
+<div id="hint">اضغط زر ✦ لإظهار الكوكبات وخطوطها وأسمائها / Press ✦ to show constellations, lines and names.</div>
 <button id="interfaceToggle" type="button" aria-pressed="false">إخفاء الواجهة</button>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
 <script type="module">
@@ -97,7 +99,27 @@ let identifyIauConstellation = null;
 let lastIauConstellation = '';
 const constellationNameLabel = document.getElementById('constellationName');
 createIauConstellationRecognizer().then(recognizer => { identifyIauConstellation = recognizer.identify; }).catch(error => console.error('IAU constellation recognition unavailable:', error));
-let constellationsVisible = true;
+const constellationArabicNames = {
+  And:'المرأة المسلسلة', Ant:'آلة الهواء', Aps:'طائر الفردوس', Aqr:'الدلو', Aql:'العقاب',
+  Ara:'المجمرة', Ari:'الحمل', Aur:'ممسك الأعنة', Boo:'العوّاء', Cae:'الإزميل',
+  Cam:'الزرافة', Cnc:'السرطان', CVn:'كلاب الصيد', CMa:'الكلب الأكبر', CMi:'الكلب الأصغر',
+  Cap:'الجدي', Car:'قاعدة السفينة', Cas:'ذات الكرسي', Cen:'قنطورس', Cep:'الملتهب',
+  Cet:'قيطس', Cha:'الحرباء', Cir:'الفرجار', Col:'الحمامة', Com:'هلبة برنيكة',
+  CrA:'الإكليل الجنوبي', CrB:'الإكليل الشمالي', Crv:'الغراب', Crt:'الكأس', Cru:'الصليب الجنوبي',
+  Cyg:'الدجاجة', Del:'الدلفين', Dor:'سمكة أبو سيف', Dra:'التنين', Equ:'المهر',
+  Eri:'النهر', For:'الفرن', Gem:'التوأمان', Gru:'الكركي', Her:'الجاثي',
+  Hor:'الساعة', Hya:'الشجاع', Hyi:'الشجاع الصغير', Ind:'الهندي', Lac:'السحلية',
+  Leo:'الأسد', LMi:'الأسد الأصغر', Lep:'الأرنب', Lib:'الميزان', Lup:'الذئبة',
+  Lyn:'الوشق', Lyr:'القيثارة', Men:'الجبل', Mic:'المجهر', Mon:'وحيد القرن',
+  Mus:'الذبابة', Nor:'المسطرة', Oct:'الثمن', Oph:'الحواء', Ori:'الجبار',
+  Pav:'الطاووس', Peg:'الفرس المجنح', Per:'فرساوس', Phe:'العنقاء', Pic:'الرسام',
+  Psc:'الحوت', PsA:'الحوت الجنوبي', Pup:'مؤخرة السفينة', Pyx:'البوصلة', Ret:'الشبكة',
+  Sge:'السهم', Sgr:'القوس', Sco:'العقرب', Scl:'النحات', Sct:'الترس',
+  Ser:'الحية', Sex:'السدس', Tau:'الثور', Tel:'التلسكوب', Tri:'المثلث',
+  TrA:'المثلث الجنوبي', Tuc:'الطوقان', UMa:'الدب الأكبر', UMi:'الدب الأصغر',
+  Vel:'الشراع', Vir:'العذراء', Vol:'السمكة الطائرة', Vul:'الثعلب'
+};
+let constellationsVisible = false;
 const skyStatsPromise = createTempestasStarfield(THREE, scene, TEMPESTAS_4_CONFIG);
 skyStatsPromise.then(skyStats => {
   updateConstellationVisibility = skyStats.updateConstellationVisibility;
@@ -406,11 +428,17 @@ document.getElementById('interfaceToggle').addEventListener('click', event => {
   event.currentTarget.setAttribute('aria-pressed', String(hidden));
 });
 
-document.getElementById('constellationToggle').addEventListener('click', event => {
+document.getElementById('constellationControl').addEventListener('click', event => {
   constellationsVisible = !constellationsVisible;
-  event.currentTarget.textContent = constellationsVisible ? 'إخفاء الكوكبات' : 'إظهار الكوكبات';
   event.currentTarget.setAttribute('aria-pressed', String(constellationsVisible));
+  event.currentTarget.setAttribute('aria-label', constellationsVisible
+    ? 'إخفاء الكوكبات / Hide constellations'
+    : 'إظهار الكوكبات / Show constellations');
+  event.currentTarget.title = constellationsVisible
+    ? 'إخفاء الكوكبات / Hide constellations'
+    : 'إظهار الكوكبات / Show constellations';
   if (updateConstellationVisibility) updateConstellationVisibility(camera, constellationsVisible);
+  constellationNameLabel.style.opacity = constellationsVisible && lastIauConstellation ? '1' : '0';
 });
 
 // Keep the naturally generated weather cycle disabled until the magnetic-storm control is used.
@@ -448,7 +476,9 @@ function animate() {
     const label = region ? region.name + ' (' + region.code + ')' : '';
     if (label !== lastIauConstellation) {
       lastIauConstellation = label;
-      constellationNameLabel.textContent = label;
+      constellationNameLabel.textContent = region
+        ? (constellationArabicNames[region.code] || region.name) + ' · ' + region.name + ' (' + region.code + ')'
+        : '';
     }
     constellationNameLabel.style.opacity = label && constellationsVisible ? '1' : '0';
   }
