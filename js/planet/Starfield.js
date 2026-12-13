@@ -174,15 +174,6 @@ function addConstellationLines(THREE, scene, records, figureData) {
   const tracked = [];
   let segmentCount = 0;
   const lineRadius = SKY_RADIUS * 0.999;
-  const lineMaterial = new THREE.LineBasicMaterial({
-    color: 0x38bdf8,
-    transparent: true,
-    opacity: 0.18,
-    depthTest: true,
-    depthWrite: false,
-    toneMapped: false
-  });
-
   for (const definition of figureData.constellations || []) {
     const group = new THREE.Group();
     group.name = 'IAU Constellation · ' + definition.name + ' (' + definition.code + ')';
@@ -223,6 +214,15 @@ function addConstellationLines(THREE, scene, records, figureData) {
 
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+    // Each constellation owns its material so its brightness can change independently.
+    const lineMaterial = new THREE.LineBasicMaterial({
+      color: 0x38bdf8,
+      transparent: true,
+      opacity: 0.04,
+      depthTest: true,
+      depthWrite: false,
+      toneMapped: false
+    });
     const lines = new THREE.LineSegments(geometry, lineMaterial);
     lines.name = 'Official HIP star connections';
     lines.frustumCulled = false;
@@ -234,7 +234,7 @@ function addConstellationLines(THREE, scene, records, figureData) {
     label.position.copy(centre).multiplyScalar(lineRadius * 0.985);
     group.add(label);
 
-    tracked.push({ group, label, centre });
+    tracked.push({ group, label, centre, lineMaterial, code: definition.code });
     segmentCount += groupSegments;
   }
 
@@ -243,7 +243,7 @@ function addConstellationLines(THREE, scene, records, figureData) {
   const cameraDirection = new THREE.Vector3();
   const maxConstellationAngle = THREE.MathUtils.degToRad(30);
 
-  function updateVisibility(camera, enabled = true) {
+  function updateVisibility(camera, enabled = true, activeCode = '') {
     root.visible = enabled;
     if (!enabled) return;
 
@@ -253,10 +253,26 @@ function addConstellationLines(THREE, scene, records, figureData) {
     viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     frustum.setFromProjectionMatrix(viewProjection);
 
+    // Only the constellation identified at the screen centre receives a clear spotlight.
+    // Other nearby constellations remain barely visible to avoid a web-like background.
+    const activeItem = tracked.find(item =>
+      item.code === activeCode && cameraDirection.angleTo(item.centre) <= maxConstellationAngle
+    );
+
     for (const item of tracked) {
-      const inPointingCone = cameraDirection.angleTo(item.centre) <= maxConstellationAngle;
+      const angle = cameraDirection.angleTo(item.centre);
+      const inPointingCone = angle <= maxConstellationAngle;
       item.group.visible = inPointingCone;
-      item.label.visible = inPointingCone && frustum.containsPoint(item.label.position);
+
+      if (item === activeItem) {
+        const t = THREE.MathUtils.clamp(1 - angle / maxConstellationAngle, 0, 1);
+        const smooth = t * t * (3 - 2 * t);
+        item.lineMaterial.opacity = 0.06 + 0.29 * smooth;
+        item.label.visible = frustum.containsPoint(item.label.position);
+      } else {
+        item.lineMaterial.opacity = 0.04;
+        item.label.visible = false;
+      }
     }
   }
 
