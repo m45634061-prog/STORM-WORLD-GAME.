@@ -33,6 +33,7 @@ body.player-active #enterSurface{display:none}
 #exitSurface{height:38px;padding:0 10px;font-size:12px}
 #playerTag{display:none;position:fixed;left:18px;top:16px;z-index:16;padding:8px 12px;border:1px solid #5de0ae77;border-radius:9px;background:#071b18dd;color:#c9ffe7;font-size:12px;pointer-events:none}
 body.player-active #playerTag{display:block}
+body.player-active #hint{display:none}
 @media(max-width:600px){#panel{max-height:48vh;overflow:auto}#playHud{left:8px;bottom:8px;gap:8px}#enterSurface{right:8px;bottom:8px}#movePad{transform:scale(.88);transform-origin:bottom left}}
 
 </style>
@@ -90,7 +91,7 @@ body.player-active #playerTag{display:block}
   <div class="stat"><span>ظواهر البيئة</span><b>فقاعات بحرية · برق عاصفي</b></div>
   <button id="storm">تفعيل عاصفة مغناطيسية</button>
 </section>
-<div id="hint">اقترب بالكاميرا من سطح Tempestas-4 لاكتشاف النباتات والثمار البنفسجية والبلورات والفقاعات البحرية. اضغط زر ✦ ووجّه الكاميرا نحو السماء لاكتشاف كوكبات Tempestas-4 الخيالية. صُممت 57 كوكبة خيالية برسومات نجمية مختلفة تناسب أسماءها. النجوم الاصطناعية موزعة بشكل غير منتظم مع حزام مجري وتجمعات طبيعية، وليست شبكة نقاط. تظهر نجوم HYG الحقيقية كطبقة مستقلة. / Press ✦ and aim at the sky to discover 57 original fictional Tempestas-4 constellations. Each constellation has its own distinct name-matching star drawing. Synthetic stars form an irregular galactic band with natural-looking clusters, not a grid. Real HYG stars remain a separate layer.</div>
+<div id="hint">اضغط «ابدأ الاستكشاف» للهبوط على Tempestas-4. تحرّك عبر WASD أو الأسهم، واستعمل أزرار الاتجاه والقفز على الشاشة. اجمع ثمار بيضة النور لاستعادة الطاقة وتجنّب البحر الحمضي. اضغط ✦ ووجّه الكاميرا نحو السماء لاكتشاف الكوكبات الخيالية. صُممت 57 كوكبة خيالية برسومات نجمية مختلفة تناسب أسماءها. النجوم الاصطناعية موزعة بشكل غير منتظم مع حزام مجري وتجمعات طبيعية، وليست شبكة نقاط. تظهر نجوم HYG الحقيقية كطبقة مستقلة. / Press ✦ and aim at the sky to discover 57 original fictional Tempestas-4 constellations. Each constellation has its own distinct name-matching star drawing. Synthetic stars form an irregular galactic band with natural-looking clusters, not a grid. Real HYG stars remain a separate layer.</div>
 <button id="interfaceToggle" type="button" aria-pressed="false">إخفاء الواجهة</button>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
 <script type="module">
