@@ -37,6 +37,8 @@ button{margin-top:12px;border:0;border-radius:7px;padding:10px 14px;background:#
   <div class="stat"><span>الجغرافيا</span><b>قارتان + جزر بركانية</b></div>
   <div class="stat"><span>شكل العالم</span><b>Cube-Sphere / LOD 64→2048</b></div>
   <div class="stat"><span>وحدات LOD النشطة</span><b id="lod">6</b></div>
+  <div class="stat"><span>النجوم الحقيقية</span><b id="realStars">تحميل...</b></div>
+  <div class="stat"><span>نجوم الخلفية</span><b id="backgroundStars">6,000</b></div>
   <div class="stat"><span>الوقت المحلي</span><b id="time">08:00</b></div>
   <div class="stat"><span>الطقس</span><b id="weather">يتغير</b></div>
   <div class="stat"><span>المد العاصفي</span><b id="tide">2 م</b></div>
@@ -53,6 +55,8 @@ import { PlanetLODManager } from './js/planet/QuadSphereLOD.js';
 import { createHybridTerrainMaterial } from './js/planet/HybridTerrainShader.js';
 import { getPlanetGravity, DynamicColliderManager } from './js/planet/SphericalPhysics.js';
 import { PlanetaryClock, PlanetWeatherSystem } from './js/planet/PlanetEnvironment.js';
+import { TEMPESTAS_4_CONFIG } from './js/planet/planet-config.js';
+import { createTempestasStarfield } from './js/planet/Starfield.js';
 
 const RADIUS = 5642;
 const GRAVITY = 9.81 * 1.15;
@@ -60,77 +64,13 @@ const host = document.getElementById('view');
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x03050a);
 
-// Deep-space star field: deterministic distribution, four stellar color families,
-// and three apparent magnitude groups so distant stars do not look like uniform dots.
-let starSeed = 0x4f3a21;
-const seededRandom = () => {
-  starSeed = (starSeed * 1664525 + 1013904223) >>> 0;
-  return starSeed / 4294967296;
-};
-const starPalette = [0x9fc8ff, 0xe2edff, 0xfff1d1, 0xffc18f, 0xff9b82];
-const starGroups = [
-  { count: 3150, size: 1.05, opacity: 0.66, positions: [], colors: [] },
-  { count: 700, size: 1.75, opacity: 0.78, positions: [], colors: [] },
-  { count: 150, size: 2.65, opacity: 0.92, positions: [], colors: [] }
-];
-for (const group of starGroups) {
-  for (let i = 0; i < group.count; i++) {
-    const y = seededRandom() * 2 - 1;
-    const angle = seededRandom() * Math.PI * 2;
-    const ring = Math.sqrt(1 - y * y);
-    const radius = 56000 + seededRandom() * 900;
-    group.positions.push(Math.cos(angle) * ring * radius, y * radius, Math.sin(angle) * ring * radius);
-    const pick = seededRandom();
-    const paletteIndex = pick < 0.48 ? 1 : pick < 0.70 ? 0 : pick < 0.88 ? 2 : pick < 0.96 ? 3 : 4;
-    const color = new THREE.Color(starPalette[paletteIndex]);
-    const brightness = 0.72 + seededRandom() * 0.38;
-    color.multiplyScalar(brightness);
-    group.colors.push(color.r, color.g, color.b);
-  }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(group.positions, 3));
-  geometry.setAttribute('color', new THREE.Float32BufferAttribute(group.colors, 3));
-  const points = new THREE.Points(geometry, new THREE.PointsMaterial({
-    size: group.size, sizeAttenuation: false, vertexColors: true,
-    transparent: true, opacity: group.opacity, depthWrite: false, sizeAttenuation: false
-  }));
-  points.frustumCulled = false;
-  scene.add(points);
-}
-
-// Four quiet constellation traces give the sky a navigable visual structure.
-// Coordinates are sky longitude/latitude, not labels or real astronomical claims.
-const skyPoint = (lon, lat) => {
-  const longitude = THREE.MathUtils.degToRad(lon);
-  const latitude = THREE.MathUtils.degToRad(lat);
-  const radius = 55400;
-  return new THREE.Vector3(
-    Math.cos(latitude) * Math.cos(longitude) * radius,
-    Math.sin(latitude) * radius,
-    Math.cos(latitude) * Math.sin(longitude) * radius
-  );
-};
-const constellations = [
-  [[-145, 28], [-132, 35], [-119, 24], [-108, 32], [-96, 18]],
-  [[-42, 58], [-30, 48], [-18, 54], [-8, 39], [4, 44]],
-  [[48, 20], [60, 8], [73, 15], [84, -1], [98, 6]],
-  [[142, -18], [153, -5], [166, -13], [178, 2], [190, -6]]
-];
-for (const pattern of constellations) {
-  const geometry = new THREE.BufferGeometry().setFromPoints(pattern.map(([lon, lat]) => skyPoint(lon, lat)));
-  const lines = new THREE.Line(geometry, new THREE.LineBasicMaterial({
-    color: 0x526984, transparent: true, opacity: 0.30, depthWrite: false
-  }));
-  lines.frustumCulled = false;
-  scene.add(lines);
-  const anchorGeometry = new THREE.BufferGeometry().setFromPoints(pattern.map(([lon, lat]) => skyPoint(lon, lat)));
-  const anchors = new THREE.Points(anchorGeometry, new THREE.PointsMaterial({
-    color: 0xd8e6ff, size: 2.25, sizeAttenuation: false,
-    transparent: true, opacity: 0.9, depthWrite: false
-  }));
-  anchors.frustumCulled = false;
-  scene.add(anchors);
-}
+// Astronomical sky: HYG stars recalculated from Tempestas-4's heliocentric
+// Galactic position, plus a separate procedural Milky Way background layer.
+const skyStats = await createTempestasStarfield(THREE, scene);
+document.getElementById('realStars').textContent = skyStats.solIncluded
+  ? `${skyStats.catalogCount.toLocaleString('en-US')} + Sol`
+  : skyStats.catalogCount.toLocaleString('en-US');
+document.getElementById('backgroundStars').textContent = skyStats.proceduralCount.toLocaleString('en-US');
 const camera = new THREE.PerspectiveCamera(48, innerWidth / innerHeight, 10, 80000);
 camera.position.set(0, 9200, 15800);
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
