@@ -7,8 +7,8 @@
  *
  * IMPORTANT:
  * These coordinates are a fictional worldbuilding placement, not an
- * independently observed astronomical position. Their vector length is
- * 119.47 ly; "120 ly" is the rounded canonical distance.
+ * independently observed astronomical position. Its heliocentric distance
+ * is 4.30 light-years.
  */
 
 export const TEMPESTAS_4_CONFIG = Object.freeze({
@@ -19,14 +19,14 @@ export const TEMPESTAS_4_CONFIG = Object.freeze({
   coordinateUnit: "light-years",
 
   coordinatesLY: Object.freeze({
-    x: 85.0, // Toward the Galactic Centre
-    y: 82.0, // Along the local direction of Galactic rotation
-    z: 18.0  // Toward the North Galactic Pole
+    x: -3.4277, // Toward the Galactic Centre
+    y: 2.5939, // Along the local direction of Galactic rotation
+    z: 0.1120  // Toward the North Galactic Pole
   }),
 
   // Exact length of the supplied coordinate vector (rounded to 2 decimals).
-  distanceFromSolLY: 119.47,
-  canonicalDistanceFromSolLY: 120.0,
+  distanceFromSolLY: 4.30,
+  canonicalDistanceFromSolLY: 4.30,
 
   referenceStar: Object.freeze({
     name: "Sol",
