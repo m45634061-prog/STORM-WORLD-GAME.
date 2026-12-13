@@ -232,7 +232,12 @@ function createGeographyMask() {
   };
   // Broad domain warping bends the coastlines into coves, peninsulas and broken shelves.
   const coastNoise = (x,y) =>
-    0.030*Math.sin(x*19+y*13)+0.020*Math.sin(x*43-y*31)+0.012*Math.cos(y*79+x*61)+0.007*Math.sin(x*137+y*113)+0.004*Math.cos(x*211-y*173);
+    0.046*Math.sin(x*13+y*9)+
+    0.031*Math.sin(x*29-y*23)+
+    0.019*Math.cos(y*57+x*47)+
+    0.011*Math.sin(x*103+y*89)+
+    0.006*Math.cos(x*167-y*139)+
+    0.003*Math.sin(x*251+y*223);
   const rearContinent = [
     [-2.82,0.54],[-2.55,0.66],[-2.25,0.61],[-2.02,0.48],
     [-1.88,0.25],[-1.98,0.05],[-1.82,-0.16],[-1.98,-0.42],
