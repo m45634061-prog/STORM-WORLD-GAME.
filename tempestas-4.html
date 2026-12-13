@@ -235,12 +235,13 @@ const lod = new PlanetLODManager(planet, {
 
 
 
-// Ocean and continents share one surface; a faint burnt-orange rim sits beyond the cloud layer.
+// Ocean and continents share one surface; a restrained cool atmospheric rim
+// separates the rocky silhouette from the deep-black star field.
 const atmosphere = new THREE.Mesh(
   new THREE.SphereGeometry(RADIUS * 1.052, 64, 48),
   new THREE.MeshBasicMaterial({
-    color: 0xb96d43, side: THREE.BackSide, transparent: true,
-    opacity: 0.12, blending: THREE.AdditiveBlending, depthWrite: false
+    color: 0x718da8, side: THREE.BackSide, transparent: true,
+    opacity: 0.065, blending: THREE.AdditiveBlending, depthWrite: false
   })
 );
 atmosphere.castShadow = false;
