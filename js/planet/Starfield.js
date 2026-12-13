@@ -255,7 +255,7 @@ export async function createTempestasStarfield(THREE, scene, planetConfig) {
   const constellationCount = constellationStats.count;
   let catalogCount = 0;
   let solIncluded = false;
-  let proceduralCount = 0;
+  const proceduralCount = addProceduralBackgroundStars(THREE, scene, 5000);
   try {
     const response = await fetch('./js/planet/data/tempestas-hyg-stars.json', { cache: 'no-store' });
     if (!response.ok) throw new Error(`HYG catalogue request failed: ${response.status}`);
@@ -295,7 +295,6 @@ export async function createTempestasStarfield(THREE, scene, planetConfig) {
     }
     catalogCount = (catalog.stars || []).length;
     solIncluded = (catalog.specialStars || []).some(row => row[6] === 'Sol');
-    proceduralCount = addProceduralBackgroundStars(THREE, scene, 5000);
     return {
       catalogCount,
       solIncluded,
