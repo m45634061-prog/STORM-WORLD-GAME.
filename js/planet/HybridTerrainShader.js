@@ -13,6 +13,7 @@ export const planetTerrainVertexShader = `
   uniform float uNoiseScale;
   uniform sampler2D uGeographyMask;
   uniform bool uUseGeographyMask;
+  uniform float uSeaLevel;
 
   vec3 mod289(vec3 x){ return x-floor(x*(1.0/289.0))*289.0; }
   vec4 mod289(vec4 x){ return x-floor(x*(1.0/289.0))*289.0; }
@@ -124,7 +125,7 @@ export const planetTerrainVertexShader = `
     float rawHeight=-80.0+coastalSlope*(100.0+inlandRelief);
     // Render ocean and land on one continuous surface: submerged shelf stays below sea level,
     // while the visible mesh is clamped to the exact sea radius until land emerges.
-    float height=max(0.0,rawHeight);
+    float height=max(uSeaLevel,rawHeight);
     vMoisture=clamp(0.5+0.32*noise3(terrainDirection*5.2)+0.18*noise3(terrainDirection*13.0),0.0,1.0);
     vVolcanic=clamp(0.5+0.34*noise3(terrainDirection*8.0+vec3(17.0,3.0,9.0)),0.0,1.0);
     vLatitude=abs(direction.y);
@@ -132,7 +133,7 @@ export const planetTerrainVertexShader = `
     vec4 worldPosition=modelMatrix*vec4(displaced,1.0);
     vPlanetDirection=direction;
     vLandMask=landMask;
-    vHeight=height;
+    vHeight=rawHeight;
     vWorldPosition=worldPosition.xyz;
     gl_Position=projectionMatrix*viewMatrix*worldPosition;
   }
@@ -170,7 +171,7 @@ export const planetTerrainFragmentShader = `
     float landCoverage=smoothstep(0.38,0.62,coastMask);
 
     // Ocean is shaded by this same sphere mesh, not by a second overlapping water sphere.
-    if(coastMask<0.38){
+    if(coastMask<0.38 || vHeight<uSeaLevel){
       gl_FragColor=vec4(uOceanColor*(0.48+diffuse*0.62),1.0);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
