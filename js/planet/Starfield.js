@@ -239,8 +239,10 @@ export async function createTempestasStarfield(THREE, scene, planetConfig) {
       { max: 5.0, size: 1.55, opacity: 0.78, name: 'HYG real stars · medium' },
       { max: Infinity, size: 1.05, opacity: 0.66, name: 'HYG real stars · faint' }
     ];
-    for (const bin of bins) {
-      const group = records.filter(row => row.magnitude <= bin.max && (bin.max === Infinity || row.magnitude > (bins[bins.indexOf(bin)-1]?.max ?? -Infinity)));
+    for (let binIndex = 0; binIndex < bins.length; binIndex++) {
+      const bin = bins[binIndex];
+      const minimumMagnitude = binIndex === 0 ? -Infinity : bins[binIndex - 1].max;
+      const group = records.filter(row => row.magnitude > minimumMagnitude && row.magnitude <= bin.max);
       addPointLayer(THREE, scene, group, {
         size: bin.size,
         opacity: bin.opacity,
