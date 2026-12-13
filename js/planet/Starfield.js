@@ -12,6 +12,13 @@
 const GALACTIC_NORTH_POLE_EQUATORIAL = [-0.8676661490, -0.1980763734, 0.4559837762];
 const SKY_RADIUS = 55800;
 
+// HYG uses equatorial Cartesian axes: +X at RA 0h, +Y at RA 6h,
+// +Z at the north celestial pole. Three.js scene uses +Y as world-up.
+// Rotate (do not reflect) the equatorial frame into the scene frame.
+function equatorialToScene(THREE, x, y, z) {
+  return new THREE.Vector3(x, z, -y);
+}
+
 function colorFromBV(THREE, value) {
   const stops = [
     [-0.30, 0x91b8ff],
@@ -40,7 +47,7 @@ function addPointLayer(THREE, scene, rows, options) {
   const colors = new Float32Array(rows.length * 3);
   for (let i = 0; i < rows.length; i++) {
     const row = rows[i];
-    const direction = new THREE.Vector3(row.x, row.y, row.z).normalize();
+    const direction = equatorialToScene(THREE, row.x, row.y, row.z).normalize();
     direction.multiplyScalar(SKY_RADIUS);
     positions[i * 3] = direction.x;
     positions[i * 3 + 1] = direction.y;
@@ -77,7 +84,7 @@ function addPointLayer(THREE, scene, rows, options) {
 function addGalacticGlow(THREE, scene) {
   const material = new THREE.ShaderMaterial({
     uniforms: {
-      uGalacticPole: { value: new THREE.Vector3(...GALACTIC_NORTH_POLE_EQUATORIAL).normalize() }
+      uGalacticPole: { value: equatorialToScene(THREE, ...GALACTIC_NORTH_POLE_EQUATORIAL).normalize() }
     },
     vertexShader: `
       varying vec3 vDirection;
@@ -533,7 +540,7 @@ function addConstellationLines(THREE, scene, records) {
       for (const id of chain) {
         const row = byHip.get(String(id));
         if (row && !memberDirections.has(String(row.hip))) {
-          memberDirections.set(String(row.hip), new THREE.Vector3(row.x, row.y, row.z).normalize());
+          memberDirections.set(String(row.hip), equatorialToScene(THREE, row.x, row.y, row.z).normalize());
         }
       }
     }
@@ -550,7 +557,7 @@ function addConstellationLines(THREE, scene, records) {
       const ra = fallbackCentre.raHours * Math.PI / 12;
       const dec = THREE.MathUtils.degToRad(fallbackCentre.decDegrees);
       const distancePc = 1000;
-      const apparent = new THREE.Vector3(
+      const apparent = equatorialToScene(THREE,
         distancePc * Math.cos(dec) * Math.cos(ra) - 6.203951413,
         distancePc * Math.cos(dec) * Math.sin(ra) + 35.039538456,
         distancePc * Math.sin(dec) - 8.687338483
@@ -568,8 +575,8 @@ function addConstellationLines(THREE, scene, records) {
         const first = byHip.get(String(chain[i]));
         const second = byHip.get(String(chain[i + 1]));
         if (!first || !second) continue;
-        const start = apparentDirection(new THREE.Vector3(first.x, first.y, first.z));
-        const end = apparentDirection(new THREE.Vector3(second.x, second.y, second.z));
+        const start = apparentDirection(equatorialToScene(THREE, first.x, first.y, first.z));
+        const end = apparentDirection(equatorialToScene(THREE, second.x, second.y, second.z));
         const angle = start.angleTo(end);
         if (!Number.isFinite(angle) || angle < 0.0001) continue;
 
