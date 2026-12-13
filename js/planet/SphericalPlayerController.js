@@ -132,7 +132,7 @@ export class SphericalPlayerController {
     this.surfaceRadius = this.radius + this.terrainSampler.getHeight(spawnDirection) + this.surfaceOffset;
     this.position.copy(spawnDirection).multiplyScalar(this.surfaceRadius);
     this.up.copy(spawnDirection);
-    this.heading.set(0, 0, -1).addScaledVector(this.up, -this.up.z);
+    this.heading.set(0, 0, -1).addScaledVector(this.up, this.up.z);
     if (this.heading.lengthSq() < 0.0001) {
       this.heading.set(1, 0, 0).addScaledVector(this.up, -this.up.x);
     }
@@ -157,9 +157,14 @@ export class SphericalPlayerController {
       this.orbitControls.target.set(0, 0, 0);
     }
     const direction = this.position.clone().normalize();
-    this.camera.position.copy(direction).multiplyScalar(this.radius + 2200);
-    this.camera.up.copy(direction);
-    this.camera.lookAt(0, 0, 0);
+    const localCameraPosition = direction.clone().multiplyScalar(this.radius + 2200);
+    const worldCameraPosition = this.planet.localToWorld(localCameraPosition);
+    const worldCenter = this.planet.localToWorld(new THREE.Vector3(0,0,0));
+    const worldUp = worldCameraPosition.clone().sub(worldCenter).normalize();
+    this.camera.position.copy(worldCameraPosition);
+    this.camera.up.copy(worldUp);
+    this.camera.lookAt(worldCenter);
+    this.orbitControls?.target.copy(worldCenter);
     this.camera.updateMatrixWorld();
     this.orbitControls?.update();
     document.body.classList.remove('player-active');
@@ -237,6 +242,7 @@ export class SphericalPlayerController {
   }
 
   _updateCamera() {
+    this.planet.updateMatrixWorld(true);
     this.up.copy(this.position).normalize();
     this.heading.addScaledVector(this.up, -this.heading.dot(this.up)).normalize();
     this._localTarget.copy(this.position).addScaledVector(this.up, this.eyeHeight);
