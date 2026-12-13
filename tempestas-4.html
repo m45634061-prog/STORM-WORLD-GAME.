@@ -100,7 +100,8 @@ sun.position.set(-16000, 5200, 10500);
 scene.add(sun);
 
 function createGeographyMask() {
-  const width = 3072, height = 1536;
+  // A 2:1 mask keeps the same geography while cutting pixel work by 75%.
+  const width = 1536, height = 768;
   const canvas = document.createElement('canvas');
   canvas.width = width; canvas.height = height;
   const ctx = canvas.getContext('2d');
@@ -179,17 +180,24 @@ function createGeographyMask() {
       let islands=0;
       for (let n=0;n<ridgeIslands.length;n++) {
         const p=ridgeIslands[n];
-        const dx=(wx-p[0])/(n%2===0?0.045:0.035);
-        const dy=(wy-p[1])/0.060;
-        islands=Math.max(islands,1-smooth(0.72,1.18,Math.sqrt(dx*dx+dy*dy)));
+        const rx=n%2===0?0.045:0.035;
+        const ox=wx-p[0], oy=wy-p[1];
+        // Skip the square outside the island's influence; its smooth contribution is zero.
+        if (Math.abs(ox)<rx*1.18 && Math.abs(oy)<0.060*1.18) {
+          const dx=ox/rx, dy=oy/0.060;
+          islands=Math.max(islands,1-smooth(0.72,1.18,Math.sqrt(dx*dx+dy*dy)));
+        }
       }
       // A broad volcanic island arc occupies the far hemisphere (negative Z longitudes).
       for (let n=0;n<rearArchipelago.length;n++) {
         const p=rearArchipelago[n];
-        const dx=(wx-p[0])/p[2];
-        const dy=(wy-p[1])/p[3];
-        const warpedDistance=Math.sqrt(dx*dx+dy*dy);
-        islands=Math.max(islands,1-smooth(0.68,1.20,warpedDistance));
+        const ox=wx-p[0], oy=wy-p[1];
+        // Outside this bound the island's smooth contribution is exactly zero.
+        if (Math.abs(ox)<p[2]*1.20 && Math.abs(oy)<p[3]*1.20) {
+          const dx=ox/p[2], dy=oy/p[3];
+          const warpedDistance=Math.sqrt(dx*dx+dy*dy);
+          islands=Math.max(islands,1-smooth(0.68,1.20,warpedDistance));
+        }
       }
       const polarNorth=smooth(1.30,1.47,lat);
       const polarSouth=smooth(1.30,1.47,-lat);
