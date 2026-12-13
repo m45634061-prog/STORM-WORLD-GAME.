@@ -123,7 +123,7 @@ const skyStatsPromise = createTempestasStarfield(THREE, scene, TEMPESTAS_4_CONFI
 skyStatsPromise.then(skyStats => {
   updateConstellationVisibility = skyStats.updateConstellationVisibility;
   identifyTempestasConstellation = skyStats.identifyConstellation;
-  updateConstellationVisibility(camera, constellationsVisible, lastConstellationCode);
+  if (updateConstellationVisibility) updateConstellationVisibility(camera, constellationsVisible, lastConstellationCode);
   if (skyStats.error) {
     console.error('Tempestas sky data error:', skyStats.error);
     document.getElementById('realStars').textContent = 'خطأ تحميل';
