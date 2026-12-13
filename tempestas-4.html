@@ -483,8 +483,10 @@ function animate() {
       lastConstellationLabel = label;
       lastConstellationCode = region?.code || '';
       constellationNameLabel.textContent = region
-        ? (region.code === 'SUN' ? 'SUN · الشمس' : (constellationArabicNames[region.code] || region.name))
-          + ' · ' + region.name + ' (' + region.code + ') · ' + region.season
+        ? (region.code === 'SUN'
+            ? 'الشمس · Sun'
+            : (constellationArabicNames[region.code] || region.name) + ' · ' + (region.englishName || ''))
+          + ' (' + region.code + ') · ' + region.season
         : '';
     }
     constellationNameLabel.style.opacity = label && constellationsVisible ? '1' : '0';
