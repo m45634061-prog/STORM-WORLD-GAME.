@@ -164,7 +164,7 @@ scene.add(sun);
 
 function createGeographyMask() {
   // A 2:1 mask keeps the same geography while cutting pixel work by 75%.
-  const width = 1536, height = 768;
+  const width = 1024, height = 512;
   const canvas = document.createElement('canvas');
   canvas.width = width; canvas.height = height;
   const ctx = canvas.getContext('2d');
