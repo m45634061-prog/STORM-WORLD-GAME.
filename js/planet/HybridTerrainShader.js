@@ -255,7 +255,8 @@ export const planetTerrainFragmentShader = `
     float micro=rockFbm(normalize(vPlanetDirection)*28.0)*0.15;
 
     // Brighter linear-space palette: wet coast, basalt, rusty minerals, pale peaks.
-    vec3 coastDark=vec3(0.11,0.13,0.15);
+    // Linear-light equivalent of the requested deep coastal slate #1b232b.
+    vec3 coastDark=vec3(0.011,0.016,0.025);
     vec3 basaltRock=vec3(0.22,0.21,0.24);
     // Dark iron-oxide soil matching the approved #5c4332 lowland palette.
     vec3 rustDesert=vec3(0.107,0.056,0.032);
