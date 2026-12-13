@@ -159,7 +159,7 @@ function createConstellationLabel(THREE, name) {
   return sprite;
 }
 
-function addConstellationLines(THREE, scene, records, figureData) {
+function addConstellationLines(THREE, scene, records, figureData, observerEquatorialPC) {
   const root = new THREE.Group();
   root.name = 'IAU 88 Constellation Stick Figures';
   scene.add(root);
@@ -190,8 +190,20 @@ function addConstellationLines(THREE, scene, records, figureData) {
       const starB = byHip.get(String(pair[1]));
       if (!starA || !starB) continue;
 
-      const startDirection = equatorialToScene(THREE, starA.x, starA.y, starA.z).normalize();
-      const endDirection = equatorialToScene(THREE, starB.x, starB.y, starB.z).normalize();
+      // Reference stick figures use the original heliocentric (Earth/Sol) directions.
+      // The star points themselves remain calculated from the Tempestas-4 observer origin.
+      const startDirection = equatorialToScene(
+        THREE,
+        starA.x + observerEquatorialPC[0],
+        starA.y + observerEquatorialPC[1],
+        starA.z + observerEquatorialPC[2]
+      ).normalize();
+      const endDirection = equatorialToScene(
+        THREE,
+        starB.x + observerEquatorialPC[0],
+        starB.y + observerEquatorialPC[1],
+        starB.z + observerEquatorialPC[2]
+      ).normalize();
       const angle = startDirection.angleTo(endDirection);
       if (!Number.isFinite(angle) || angle < 1e-7) continue;
 
@@ -215,16 +227,20 @@ function addConstellationLines(THREE, scene, records, figureData) {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
     // Each constellation owns its material so its brightness can change independently.
-    const lineMaterial = new THREE.LineBasicMaterial({
-      color: 0x38bdf8,
+    const lineMaterial = new THREE.LineDashedMaterial({
+      color: 0x7dd3fc,
       transparent: true,
-      opacity: 0.2,
+      opacity: 0.16,
+      dashSize: 125,
+      gapSize: 90,
+      scale: 1,
       depthTest: true,
       depthWrite: false,
       toneMapped: false
     });
     const lines = new THREE.LineSegments(geometry, lineMaterial);
-    lines.name = 'Official HIP star connections · continuous';
+    lines.computeLineDistances();
+    lines.name = 'Earth-view IAU reference stick figure · dashed';
     lines.frustumCulled = false;
     lines.renderOrder = 3;
     group.add(lines);
@@ -337,7 +353,7 @@ export async function createTempestasStarfield(THREE, scene, planetConfig) {
       });
     records.push(...supplementaryStars);
 
-    const constellationStats = addConstellationLines(THREE, scene, records, figureData);
+    const constellationStats = addConstellationLines(THREE, scene, records, figureData, observer);
     if (constellationStats.count !== 88) {
       console.warn('IAU constellation stick figures loaded:', constellationStats.count,
         'of 88; missing:', constellationStats.missingConstellations);
