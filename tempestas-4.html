@@ -14,6 +14,8 @@ p{font-size:13px;line-height:1.7;color:#d5d9d0;margin:5px 0}
 .stat b{color:#d6c78d;font-variant-numeric:tabular-nums}
 button{margin-top:12px;border:0;border-radius:7px;padding:10px 14px;background:#d6c78d;color:#171a18;font-weight:bold;cursor:pointer}
 #hint{position:fixed;bottom:14px;left:14px;max-width:340px;padding:10px 12px;border-radius:9px;background:#10151ddd;border:1px solid #ffffff22;font-size:11px;line-height:1.6;color:#d5d9d0}
+#interfaceToggle{position:fixed;top:14px;left:14px;z-index:12;margin:0;background:#10151ddd;color:#d6c78d;border:1px solid #d6c78d88;backdrop-filter:blur(8px)}
+.ui-hidden{display:none!important}
 #loading{position:fixed;inset:0;display:grid;place-items:center;background:#02040a;z-index:5;color:#d6c78d}
 @media(max-width:600px){#panel{top:8px;right:8px;padding:12px}#hint{bottom:8px;left:8px;right:8px}}
 </style>
@@ -67,6 +69,7 @@ button{margin-top:12px;border:0;border-radius:7px;padding:10px 14px;background:#
   <button id="constellationToggle" type="button" aria-pressed="true">إخفاء الكوكبات</button>
 </section>
 <div id="hint">وجّه الكاميرا نحو السماء؛ ستظهر خطوط الكوكبات وأسماؤها الحقيقية عند دخولها مجال الرؤية.</div>
+<button id="interfaceToggle" type="button" aria-pressed="false">إخفاء الواجهة</button>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
 <script type="module">
 import * as THREE from 'three';
@@ -389,6 +392,13 @@ const gravityAtSurface = getPlanetGravity(
 gravityArrow.setDirection(gravityAtSurface.clone().normalize());
 
 let stormOn = false;
+document.getElementById('interfaceToggle').addEventListener('click', event => {
+  const hidden = document.getElementById('panel').classList.toggle('ui-hidden');
+  document.getElementById('hint').classList.toggle('ui-hidden', hidden);
+  event.currentTarget.textContent = hidden ? 'إظهار الواجهة' : 'إخفاء الواجهة';
+  event.currentTarget.setAttribute('aria-pressed', String(hidden));
+});
+
 document.getElementById('constellationToggle').addEventListener('click', event => {
   constellationsVisible = !constellationsVisible;
   event.currentTarget.textContent = constellationsVisible ? 'إخفاء الكوكبات' : 'إظهار الكوكبات';
