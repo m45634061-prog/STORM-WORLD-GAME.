@@ -211,6 +211,14 @@ export const planetTerrainFragmentShader = `
     // this explicit ambient + directional model keeps the night side readable.
     float terrainLight=0.52+diffuse*1.12;
 
+    // Broad, slow ocean swells only; derivatives are evaluated before the land/ocean branch.
+    float waveA=sin(vPlanetDirection.x*19.0+vPlanetDirection.z*11.0+uTime*0.20);
+    float waveB=sin(vPlanetDirection.y*15.0-vPlanetDirection.x*9.0-uTime*0.13);
+    float swell=(waveA+waveB)*0.5;
+    vec3 waterNormal=normalize(radial
+      -screenTangentX*dFdx(swell)*0.30
+      -screenTangentY*dFdy(swell)*0.30);
+
     // Clip with the same interpolated mask used to lower the terrain vertices.
     // This keeps the visible shoreline aligned with the actual displaced mesh.
     float coastMask=vLandMask;
@@ -221,13 +229,6 @@ export const planetTerrainFragmentShader = `
     if(coastMask<0.38 || vHeight<uSeaLevel){
       vec3 viewDirection=normalize(cameraPosition-vWorldPosition);
       vec3 lightDirection=normalize(uLightDirection);
-      // Broad, slow ocean swells only; no high-frequency land noise on water.
-      float waveA=sin(vPlanetDirection.x*19.0+vPlanetDirection.z*11.0+uTime*0.20);
-      float waveB=sin(vPlanetDirection.y*15.0-vPlanetDirection.x*9.0-uTime*0.13);
-      float swell=(waveA+waveB)*0.5;
-      vec3 waterNormal=normalize(radial
-        -screenTangentX*dFdx(swell)*0.30
-        -screenTangentY*dFdy(swell)*0.30);
       vec3 reflected=reflect(-lightDirection,waterNormal);
       float waterSpecular=pow(max(dot(reflected,viewDirection),0.0),56.0)*0.42;
       float fresnel=pow(1.0-max(dot(waterNormal,viewDirection),0.0),3.0)*0.16;
