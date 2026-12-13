@@ -64,6 +64,7 @@ button{margin-top:12px;border:0;border-radius:7px;padding:10px 14px;background:#
   <div class="stat"><span>نشاط الأعاصير</span><b id="cyclones">منخفض</b></div>
   <div class="stat"><span>الجاذبية السطحية</span><b>1.15 g</b></div>
   <button id="storm">تفعيل عاصفة مغناطيسية</button>
+  <button id="constellationToggle" type="button" aria-pressed="true">إخفاء الكوكبات</button>
 </section>
 <div id="hint">وجّه الكاميرا نحو السماء؛ ستظهر خطوط الكوكبات وأسماؤها الحقيقية عند دخولها مجال الرؤية.</div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
@@ -86,9 +87,11 @@ scene.background = new THREE.Color(0x03050a);
 // Start the astronomical sky immediately, but do not block planet setup
 // while the HYG star catalogue is being downloaded and parsed.
 let updateConstellationVisibility = null;
+let constellationsVisible = true;
 const skyStatsPromise = createTempestasStarfield(THREE, scene, TEMPESTAS_4_CONFIG);
 skyStatsPromise.then(skyStats => {
   updateConstellationVisibility = skyStats.updateConstellationVisibility;
+  updateConstellationVisibility(camera, constellationsVisible);
   document.getElementById('realStars').textContent = skyStats.solIncluded
     ? `${skyStats.catalogCount.toLocaleString('en-US')} + Sol`
     : skyStats.catalogCount.toLocaleString('en-US');
@@ -380,6 +383,15 @@ const gravityAtSurface = getPlanetGravity(
 gravityArrow.setDirection(gravityAtSurface.clone().normalize());
 
 let stormOn = false;
+document.getElementById('constellationToggle').addEventListener('click', event => {
+  constellationsVisible = !constellationsVisible;
+  event.currentTarget.textContent = constellationsVisible ? 'إخفاء الكوكبات' : 'إظهار الكوكبات';
+  event.currentTarget.setAttribute('aria-pressed', String(constellationsVisible));
+  if (updateConstellationVisibility) updateConstellationVisibility(camera, constellationsVisible);
+});
+
+// Keep the naturally generated weather cycle disabled until the magnetic-storm control is used.
+weather.setStorm(0);
 document.getElementById('storm').addEventListener('click', () => {
   stormOn = !stormOn;
   weather.setStorm(stormOn ? 0.8 : 0);
@@ -402,7 +414,7 @@ function animate() {
   requestAnimationFrame(animate);
   const delta = Math.min(timer.getDelta(), 0.05);
   controls.update();
-  if (updateConstellationVisibility) updateConstellationVisibility(camera);
+  if (updateConstellationVisibility) updateConstellationVisibility(camera, constellationsVisible);
   planet.rotation.y += delta * (Math.PI * 2 / 1440); // One complete planetary rotation per 24 real minutes.
   cloudMaterial.uniforms.uTime.value += delta;
   stormClouds.rotation.y += delta * 0.00085;
