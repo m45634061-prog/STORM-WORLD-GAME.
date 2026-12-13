@@ -35,9 +35,12 @@ button{margin-top:12px;border:0;border-radius:7px;padding:10px 14px;background:#
   <h1>TEMPESTAS-4</h1>
   <p>قارتان موسعتان ومحيط رصاصي — نصف القطر 5.642 كم</p>
   <div class="stat"><span>الجغرافيا</span><b>قارتان + جزر بركانية</b></div>
+  <div class="stat"><span>الموقع المجري</span><b id="galacticLocation">Orion Spur · 120 ly</b></div>
   <div class="stat"><span>شكل العالم</span><b>Cube-Sphere / LOD 64→2048</b></div>
   <div class="stat"><span>وحدات LOD النشطة</span><b id="lod">6</b></div>
   <div class="stat"><span>النجوم الحقيقية</span><b id="realStars">تحميل...</b></div>
+  <div class="stat"><span>نجوم الخلفية</span><b id="backgroundStars">6,000</b></div>
+  <p style="font-size:10px;opacity:.65">HYG v4.1 · Astronexus · CC BY-SA 4.0</p>
   <div class="stat"><span>نجوم الخلفية</span><b id="backgroundStars">6,000</b></div>
   <div class="stat"><span>الوقت المحلي</span><b id="time">08:00</b></div>
   <div class="stat"><span>الطقس</span><b id="weather">يتغير</b></div>
@@ -66,11 +69,12 @@ scene.background = new THREE.Color(0x03050a);
 
 // Astronomical sky: HYG stars recalculated from Tempestas-4's heliocentric
 // Galactic position, plus a separate procedural Milky Way background layer.
-const skyStats = await createTempestasStarfield(THREE, scene);
+const skyStats = await createTempestasStarfield(THREE, scene, TEMPESTAS_4_CONFIG);
 document.getElementById('realStars').textContent = skyStats.solIncluded
   ? `${skyStats.catalogCount.toLocaleString('en-US')} + Sol`
   : skyStats.catalogCount.toLocaleString('en-US');
 document.getElementById('backgroundStars').textContent = skyStats.proceduralCount.toLocaleString('en-US');
+document.getElementById('galacticLocation').textContent = `${TEMPESTAS_4_CONFIG.galacticRegion} · ${TEMPESTAS_4_CONFIG.canonicalDistanceFromSolLY} ly`;
 const camera = new THREE.PerspectiveCamera(48, innerWidth / innerHeight, 10, 80000);
 camera.position.set(0, 9200, 15800);
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
