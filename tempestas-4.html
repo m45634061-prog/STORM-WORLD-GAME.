@@ -426,6 +426,7 @@ const clockLabel = document.getElementById('time');
 const lodLabel = document.getElementById('lod');
 const timer = new THREE.Clock();
 let lodElapsed = 0;
+let constellationLookupElapsed = 0;
 function resize() {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
@@ -437,7 +438,9 @@ function animate() {
   requestAnimationFrame(animate);
   const delta = Math.min(timer.getDelta(), 0.05);
   controls.update();
-  if (identifyIauConstellation) {
+  constellationLookupElapsed += delta;
+  if (identifyIauConstellation && constellationLookupElapsed >= 0.12) {
+    constellationLookupElapsed = 0;
     const look = camera.getWorldDirection(new THREE.Vector3());
     const ra = ((Math.atan2(-look.z, look.x) * 12 / Math.PI) % 24 + 24) % 24;
     const dec = Math.asin(THREE.MathUtils.clamp(look.y, -1, 1)) * 180 / Math.PI;
