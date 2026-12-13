@@ -64,9 +64,10 @@ export class PlanetWeatherSystem {
     this.maxStormSurge = maxStormSurge;
     this.preserveBackground = preserveBackground;
     this.currentWeather = 'calm';
-    this.manualStormIntensity = 0;
+    this.manualStormIntensity = null;
+    this.currentStormIntensity = 0;
     this.elapsed = 0;
-    this.state = { stormIntensity: 0, tideLevel: 2, cycloneActivity: 0 };
+    this.state = { stormIntensity: 0, tideLevel: 3.8, cycloneActivity: 0 };
   }
 
   setStorm(intensity = 1) {
@@ -81,9 +82,14 @@ export class PlanetWeatherSystem {
     const build = THREE.MathUtils.smoothstep(phase, 0.16, 0.52);
     const decay = 1 - THREE.MathUtils.smoothstep(phase, 0.62, 0.94);
     const naturalStorm = 0.08 + 0.82 * build * decay;
-    const stormIntensity = Math.max(naturalStorm, this.manualStormIntensity);
-    const tideWave = 0.5 + 0.5 * Math.sin(phase * Math.PI * 2 - Math.PI / 2);
-    const tideLevel = 2 + tideWave * 3 + stormIntensity * this.maxStormSurge;
+    const requestedStorm = this.manualStormIntensity === null
+      ? naturalStorm
+      : this.manualStormIntensity;
+    const stormBlend = 1 - Math.exp(-deltaSeconds * 1.35);
+    this.currentStormIntensity += (requestedStorm - this.currentStormIntensity) * stormBlend;
+    const stormIntensity = this.currentStormIntensity;
+    const tideWave = Math.sin(phase * Math.PI * 2 - Math.PI / 2);
+    const tideLevel = 3.8 + tideWave * 0.6 + stormIntensity * this.maxStormSurge;
     const cycloneActivity = THREE.MathUtils.smoothstep(stormIntensity, 0.48, 0.88);
 
     this.state = { phase, stormIntensity, tideLevel, cycloneActivity };
