@@ -113,13 +113,14 @@ export const planetTerrainVertexShader = `
       detailAmplitude*=0.5;
     }
     // Higher-frequency ridged bands form broken mountain chains instead of soft blobs.
-    float ridgeA=pow(1.0-abs(noise3(terrainDirection*uNoiseScale*4.0)),3.0);
-    float ridgeB=pow(1.0-abs(noise3(terrainDirection*uNoiseScale*8.0+vec3(11.0,4.0,7.0))),3.0);
-    float ridgeC=pow(1.0-abs(noise3(terrainDirection*uNoiseScale*16.0+vec3(3.0,17.0,5.0))),3.0);
+    float ridgeA=pow(1.0-abs(noise3(terrainDirection*uNoiseScale*3.2)),2.15);
+    float ridgeB=pow(1.0-abs(noise3(terrainDirection*uNoiseScale*7.0+vec3(11.0,4.0,7.0))),2.35);
+    float ridgeC=pow(1.0-abs(noise3(terrainDirection*uNoiseScale*14.0+vec3(3.0,17.0,5.0))),2.55);
     float continental=max(0.0,macro+0.12);
-    float mountainBelts=smoothstep(0.16,0.62,ridgeA+macro*0.18);
-    float ridgeRelief=ridgeA*52.0+ridgeB*24.0+ridgeC*11.0;
-    float inlandRelief=clamp(continental*28.0+mountainBelts*48.0+ridgeRelief+fineDetail*2.2,0.0,180.0);
+    float mountainBelts=smoothstep(0.12,0.52,ridgeA+macro*0.24);
+    // Layered ridges create narrow crests, steep flanks and connected mountain chains.
+    float ridgeRelief=ridgeA*82.0+ridgeB*38.0+ridgeC*18.0;
+    float inlandRelief=clamp(continental*34.0+mountainBelts*66.0+ridgeRelief+fineDetail*2.8,0.0,245.0);
     // A wide, submerged shelf eases into low coastal land; no fixed uplift is applied to the whole continent.
     float coastalSlope=smoothstep(0.34,0.66,landMask);
     float rawHeight=-80.0+coastalSlope*(100.0+inlandRelief);
@@ -170,9 +171,17 @@ export const planetTerrainFragmentShader = `
     float coastMask=vLandMask;
     float landCoverage=smoothstep(0.38,0.62,coastMask);
 
-    // Ocean is shaded by this same sphere mesh, not by a second overlapping water sphere.
+    // Ocean is shaded on the shared planet surface. A brighter ambient floor keeps
+    // the night-side water visibly distinct from the black space background.
     if(coastMask<0.38 || vHeight<uSeaLevel){
-      gl_FragColor=vec4(uOceanColor*(0.48+diffuse*0.62),1.0);
+      vec3 viewDirection=normalize(cameraPosition-vWorldPosition);
+      vec3 lightDirection=normalize(uLightDirection);
+      vec3 reflected=reflect(-lightDirection,surfaceNormal);
+      float waterSpecular=pow(max(dot(reflected,viewDirection),0.0),34.0)*0.16;
+      float fresnel=pow(1.0-max(dot(surfaceNormal,viewDirection),0.0),3.0)*0.10;
+      vec3 oceanBase=uOceanColor*(0.72+diffuse*0.48);
+      vec3 oceanColor=oceanBase+vec3(0.22,0.34,0.43)*(waterSpecular+fresnel);
+      gl_FragColor=vec4(oceanColor,1.0);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
       return;
@@ -213,7 +222,7 @@ export function createHybridTerrainMaterial({
   relief = 180,
   noiseScale = 5.0,
   geographyMask = null,
-  oceanColor = 0x343b49,
+  oceanColor = 0x1b3244,
   lowlandColor = 0x786047,
   highlandColor = 0x2b2d30,
   lightDirection = new THREE.Vector3(-0.78,0.32,0.54)
