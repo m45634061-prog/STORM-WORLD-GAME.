@@ -621,13 +621,24 @@ function addConstellationLines(THREE, scene, records) {
 
     const vertices = [];
     const memberDirections = new Map();
+
+    // First collect the original star directions so the stick figure can be
+    // gently compressed toward its own centre without moving the real stars.
     for (const chain of pattern.lines) {
-      const chainStars = chain.map(id => byHip.get(String(id))).filter(Boolean);
-      for (const row of chainStars) {
-        if (!memberDirections.has(String(row.hip))) {
+      for (const id of chain) {
+        const row = byHip.get(String(id));
+        if (row && !memberDirections.has(String(row.hip))) {
           memberDirections.set(String(row.hip), new THREE.Vector3(row.x, row.y, row.z).normalize());
         }
       }
+    }
+
+    const shapeCenter = [...memberDirections.values()].reduce(
+      (sum, direction) => sum.add(direction), new THREE.Vector3()
+    ).normalize();
+    const shapeScale = 0.78;
+
+    for (const chain of pattern.lines) {
       for (let i = 0; i < chain.length - 1; i++) {
         const first = byHip.get(String(chain[i]));
         const second = byHip.get(String(chain[i + 1]));
@@ -636,7 +647,13 @@ function addConstellationLines(THREE, scene, records) {
         const end = new THREE.Vector3(second.x, second.y, second.z).normalize();
         const angle = start.angleTo(end);
         if (!Number.isFinite(angle) || angle < 0.0001 || angle > THREE.MathUtils.degToRad(35)) continue;
-        const steps = Math.max(2, Math.ceil(angle / THREE.MathUtils.degToRad(2)));
+
+        // Move only the constellation line endpoints inward; catalogue stars
+        // and camera controls remain untouched.
+        start.lerp(shapeCenter, 1 - shapeScale).normalize();
+        end.lerp(shapeCenter, 1 - shapeScale).normalize();
+        const compactAngle = start.angleTo(end);
+        const steps = Math.max(2, Math.ceil(compactAngle / THREE.MathUtils.degToRad(2)));
         for (let step = 0; step < steps; step++) {
           const p1 = start.clone().lerp(end, step / steps).normalize().multiplyScalar(lineRadius);
           const p2 = start.clone().lerp(end, (step + 1) / steps).normalize().multiplyScalar(lineRadius);
