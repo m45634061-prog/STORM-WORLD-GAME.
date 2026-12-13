@@ -452,7 +452,8 @@ function animate() {
   if(movement.lengthSq()>0){
     movement.normalize();
     const step=playerSpeed*delta/RADIUS;
-    playerDirection.addScaledVector(movement,step).normalize();
+    const localMovement=movement.clone().applyAxisAngle(new THREE.Vector3(0,1,0),-planet.rotation.y);
+    playerDirection.addScaledVector(localMovement,step).normalize();
     playerFacing.copy(movement);
   }
   if(!grounded){jumpVelocity-=GRAVITY*delta;jumpHeight=Math.max(0,jumpHeight+jumpVelocity*delta);if(jumpHeight===0){grounded=true;jumpVelocity=0;}}
