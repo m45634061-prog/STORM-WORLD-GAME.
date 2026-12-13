@@ -78,7 +78,7 @@ export class PlanetLODManager {
     // Keep the full-resolution base mesh for the distant hemisphere, but use
     // lighter child patches. Their smaller surface area still increases local
     // geometric detail as LOD subdivides, without multiplying vertex counts.
-    const patchSegments = depth === 0
+    const patchSegments = depth <= 1
       ? this.segments
       : Math.max(32, Math.floor(this.segments / 2));
     const mesh = new THREE.Mesh(
