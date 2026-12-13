@@ -534,7 +534,7 @@ const playerController = new SphericalPlayerController({
   gravity: GRAVITY,
   geographyMask: mask,
   orbitControls: controls,
-  surfaceOffset: 120,
+  surfaceOffset: 12,
   eyeHeight: 18
 });
 document.getElementById('enterSurface').addEventListener('click', () => playerController.start());
@@ -631,7 +631,7 @@ function animate() {
   stormClouds.rotation.x = Math.sin(timer.elapsedTime * 0.018) * 0.012;
   const state = clock.update(delta);
   const environmentState = weather.update(delta, state);
-  ecology.update(delta, camera, environmentState.stormIntensity);
+  ecology.update(delta, camera, environmentState.stormIntensity, environmentState.tideLevel);
   // Keep the custom terrain shader's directional light synchronized with the moving sun.
   material.uniforms.uLightDirection.value.copy(sun.position).normalize();
   material.uniforms.uTime.value += delta;
