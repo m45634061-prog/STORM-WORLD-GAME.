@@ -23,7 +23,7 @@ button{margin-top:12px;border:0;border-radius:7px;padding:10px 14px;background:#
 <div id="loading">جاري إنشاء Tempestas-4 الكروي...</div>
 <section id="panel">
   <h1>TEMPESTAS-4</h1>
-  <p>قارتان موسعتان ومحيط رصاصي — القوقعة الصفراء من 60 لوحة خماسية متلاصقة</p>
+  <p>قارتان موسعتان ومحيط رصاصي — نصف القطر 5.642 كم</p>
   <div class="stat"><span>الجغرافيا</span><b>قارتان + جزر بركانية</b></div>
   <div class="stat"><span>شكل العالم</span><b>Cube-Sphere / LOD 64→2048</b></div>
   <div class="stat"><span>وحدات LOD النشطة</span><b id="lod">6</b></div>
@@ -214,76 +214,7 @@ const lod = new PlanetLODManager(planet, {
   material
 });
 
-// The Yellow Shell is built from 60 connected, individually visible pentagonal armor plates.
-// Shared edge coordinates are calculated consistently so neighboring plates touch without gaps.
-function createYellowShell() {
-  const shell = new THREE.Group();
-  shell.name = 'The Yellow Shell - connected pentagonal armor';
-  const columns = 8, rows = 8;
-  const centerLon = 0.43, centerLat = -0.43;
-  const width = 0.54, height = 0.38;
-  const shellRadius = RADIUS + 205;
-  const toSurface = (u,v) => {
-    const lon = centerLon + (u / columns - 0.5) * width;
-    const lat = centerLat + (v / rows - 0.5) * height;
-    const c = Math.cos(lat);
-    return new THREE.Vector3(c*Math.cos(lon), Math.sin(lat), c*Math.sin(lon)).multiplyScalar(shellRadius);
-  };
-  let plateCount = 0;
-  for (let row = 0; row < rows; row++) {
-    for (let col = 0; col < columns; col++) {
-      // Rounded-oval outline; all included interior cells remain edge-to-edge.
-      const nx = (col + 0.5 - columns/2) / 4.4;
-      const ny = (row + 0.5 - rows/2) / 4.4;
-      if (nx*nx + ny*ny > 1) continue;
 
-      const left = col, right = col + 1, bottom = row, top = row + 1;
-      const points2D = [[left,bottom],[right,bottom],[right,top],[left,top]];
-      // Adjacent column pairs share the same bent edge midpoint: each plate is a pentagon.
-      const pairedEdgeX = col % 2 === 0 ? right : left;
-      const edgeMid = [pairedEdgeX + 0.12, row + 0.5];
-      if (col % 2 === 0) points2D.splice(2,0,edgeMid);
-      else points2D.splice(4,0,edgeMid);
-
-      const surfacePoints = points2D.map(([u,v]) => toSurface(u,v));
-      const center = surfacePoints.reduce((sum,p) => sum.add(p), new THREE.Vector3()).multiplyScalar(1/5);
-      const positions = [center.x,center.y,center.z];
-      for (const p of surfacePoints) positions.push(p.x,p.y,p.z);
-      const indices = [];
-      for (let k=0;k<5;k++) indices.push(0,1+k,1+((k+1)%5));
-      const geometry = new THREE.BufferGeometry();
-      geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
-      geometry.setIndex(indices);
-      geometry.computeVertexNormals();
-
-      const shade = 0.90 + ((row*7 + col*3) % 9) * 0.012;
-      const plateMaterial = new THREE.MeshStandardMaterial({
-        color: new THREE.Color(0xf3c928).multiplyScalar(shade),
-        emissive: 0x5b3e00,
-        emissiveIntensity: 0.16,
-        metalness: 0.38,
-        roughness: 0.52,
-        side: THREE.DoubleSide
-      });
-      const plate = new THREE.Mesh(geometry,plateMaterial);
-      plate.name = 'Yellow Shell pentagonal plate ' + (plateCount+1);
-      plate.castShadow = true;
-      plate.receiveShadow = true;
-      shell.add(plate);
-
-      const edgeGeometry = new THREE.BufferGeometry().setFromPoints([...surfacePoints,surfacePoints[0]]);
-      shell.add(new THREE.Line(
-        edgeGeometry,
-        new THREE.LineBasicMaterial({color:0x8f6810,transparent:true,opacity:0.92})
-      ));
-      plateCount++;
-    }
-  }
-  shell.userData.plateCount = plateCount;
-  return shell;
-}
-const yellowShell = createYellowShell();
-planet.add(yellowShell);
 
 // Ocean and continents share one surface; a faint burnt-orange rim sits beyond the cloud layer.
 const atmosphere = new THREE.Mesh(
