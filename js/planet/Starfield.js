@@ -209,6 +209,69 @@ function createProceduralBackground(THREE, scene, count = 6000) {
   scene.add(points);
 }
 
+
+/**
+ * Traditional stick-figure outlines for four familiar constellations.
+ * HIP identifiers are matched against the HYG records; line geometry is
+ * derived from the real star directions seen by the Tempestas-4 observer.
+ * These are illustrative IAU-style connection patterns, not constellation
+ * boundary polygons.
+ */
+const CONSTELLATION_PATTERNS = [
+  {
+    name: 'Orion',
+    hips: ['27989','25336','25930','26311','26727','27366','24436'],
+    edges: [[0,1],[0,2],[1,2],[2,3],[3,4],[4,5],[5,6],[6,2]]
+  },
+  {
+    name: 'Ursa Major',
+    hips: ['54061','53910','58001','59774','62956','65378','67301'],
+    edges: [[0,1],[1,2],[2,3],[3,0],[3,4],[4,5],[5,6]]
+  },
+  {
+    name: 'Gemini',
+    hips: ['36850','37826','32246','31681','30343'],
+    edges: [[0,1],[0,2],[2,4],[1,3],[3,4]]
+  },
+  {
+    name: 'Leo',
+    hips: ['49669','50583','54872','57632','54879'],
+    edges: [[0,1],[1,2],[2,3],[3,4],[4,0]]
+  }
+];
+
+function addConstellationLines(THREE, scene, records) {
+  const byHip = new Map(records.filter(row => row.hip).map(row => [String(row.hip), row]));
+  let added = 0;
+  for (const pattern of CONSTELLATION_PATTERNS) {
+    const vertices = [];
+    for (const [from, to] of pattern.edges) {
+      const a = byHip.get(pattern.hips[from]);
+      const b = byHip.get(pattern.hips[to]);
+      if (!a || !b) continue;
+      const da = new THREE.Vector3(a.x, a.y, a.z).normalize().multiplyScalar(SKY_RADIUS * 0.996);
+      const db = new THREE.Vector3(b.x, b.y, b.z).normalize().multiplyScalar(SKY_RADIUS * 0.996);
+      vertices.push(da.x, da.y, da.z, db.x, db.y, db.z);
+    }
+    if (!vertices.length) continue;
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+    const lines = new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({
+      color: 0x8eb8d8,
+      transparent: true,
+      opacity: 0.38,
+      depthWrite: false,
+      toneMapped: false
+    }));
+    lines.name = `Constellation · ${pattern.name} · HYG/HIP stars`;
+    lines.frustumCulled = false;
+    lines.renderOrder = 2;
+    scene.add(lines);
+    added++;
+  }
+  return added;
+}
+
 export async function createTempestasStarfield(THREE, scene, planetConfig) {
   addGalacticGlow(THREE, scene);
   createProceduralBackground(THREE, scene, 6000);
@@ -233,7 +296,7 @@ export async function createTempestasStarfield(THREE, scene, planetConfig) {
       hip: row[7] || ''
     })).filter(row => [row.x, row.y, row.z, row.magnitude].every(Number.isFinite));
 
-    const bins = [
+    const constellationCount = addConstellationLines(THREE, scene, records);\n\n    const bins = [
       { max: 1.5, size: 3.0, opacity: 0.96, name: 'HYG real stars · brightest' },
       { max: 3.5, size: 2.15, opacity: 0.88, name: 'HYG real stars · bright' },
       { max: 5.0, size: 1.55, opacity: 0.78, name: 'HYG real stars · medium' },
@@ -254,9 +317,9 @@ export async function createTempestasStarfield(THREE, scene, planetConfig) {
     }
     catalogCount = (catalog.stars || []).length;
     solIncluded = (catalog.specialStars || []).some(row => row[6] === 'Sol');
-    return { catalogCount, solIncluded, proceduralCount: 6000, source: catalog.source };
+    return { catalogCount, solIncluded, proceduralCount: 6000, constellationCount, source: catalog.source };
   } catch (error) {
     console.error('Tempestas-4 HYG sky catalogue could not be loaded:', error);
-    return { catalogCount: 0, solIncluded: false, proceduralCount: 6000, error: String(error) };
+    return { catalogCount: 0, solIncluded: false, proceduralCount: 6000, constellationCount: 0, error: String(error) };
   }
 }
