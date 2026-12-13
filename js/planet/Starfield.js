@@ -587,8 +587,8 @@ function addConstellationLines(THREE, scene, records) {
   let added = 0;
   let segmentCount = 0;
   const lineRadius = SKY_RADIUS * 0.996;
-  const maxConnectionAngle = THREE.MathUtils.degToRad(32);
-  const arcStepAngle = THREE.MathUtils.degToRad(2);
+  const maxConnectionAngle = THREE.MathUtils.degToRad(14);
+  const arcStepAngle = THREE.MathUtils.degToRad(3);
 
   // Draw each connection as a short great-circle arc on the celestial sphere.
   // This prevents long straight chords from cutting across the sky.
