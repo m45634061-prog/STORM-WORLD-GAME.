@@ -700,18 +700,21 @@ function addConstellationLines(THREE, scene, records) {
     viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     frustum.setFromProjectionMatrix(viewProjection);
     for (const item of tracked) {
-      // Show a constellation as one complete object: hide the entire group
-      // unless every catalogue star in its pattern is inside the camera view.
-      const allStarsInView = item.stars.length >= 2 &&
-        item.stars.every(position => frustum.containsPoint(position));
-      item.group.visible = allStarsInView;
-      item.label.visible = allStarsInView;
-      if (!allStarsInView) continue;
+      // Keep the constellation visible when any of its member stars enters
+      // the camera view; requiring every star to fit hid most patterns.
+      const anyStarInView = item.stars.length >= 2 &&
+        item.stars.some(position => frustum.containsPoint(position));
+      item.group.visible = anyStarInView;
+      if (!anyStarInView) {
+        item.label.visible = false;
+        continue;
+      }
       center.set(0, 0, 0);
       for (const position of item.stars) center.add(position);
       if (center.lengthSq() > 0) {
         item.label.position.copy(center.normalize().multiplyScalar(lineRadius * 0.985));
       }
+      item.label.visible = frustum.containsPoint(item.label.position);
     }
   }
   return { count: added, segments: segmentCount, group: root, updateVisibility };
