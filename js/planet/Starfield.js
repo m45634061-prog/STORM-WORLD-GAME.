@@ -14,15 +14,7 @@ const GALACTIC_NORTH_POLE_EQUATORIAL = [-0.8676661490, -0.1980763734, 0.45598377
 const SKY_RADIUS = 55800;
 const MAX_CONSTELLATION_SEGMENT_ANGLE = 15 * Math.PI / 180;
 
-const SEASONAL_CONSTELLATION_CODES = Object.freeze({
-  "الشتاء": ["Ori","Tau","Gem","Aur","Per","CMa","Car","Lep","Eri","Pup","Col","Mon","Cnc","Lyn","Hyi"],
-  "الربيع": ["Leo","Vir","Boo","UMa","LMi","Lib","Hor","Crv","Crt","Hya","Sex","Cha","Cen","Lup"],
-  "الصيف": ["Sco","Sgr","Lyr","Cyg","Aql","Her","Oph","Ser","Del","Ara","Dra","Mus","Vel","Pav"],
-  "الخريف": ["Peg","And","Psc","Aqr","Cap","Cet","Tri","Cep","Lac","Ari","Gru","Tuc","Phe","PsA"]
-});
-const CONSTELLATION_SEASON_BY_CODE = new Map(
-  Object.entries(SEASONAL_CONSTELLATION_CODES).flatMap(([season, codes]) => codes.map(code => [code, season]))
-);
+
 
 // HYG uses equatorial Cartesian axes: +X at RA 0h, +Y at RA 6h,
 // +Z at the north celestial pole. Three.js scene uses +Y as world-up.
@@ -220,157 +212,54 @@ function createConstellationLabel(THREE, name) {
   return sprite;
 }
 
-function addConstellationLines(THREE, scene, records, figureData) {
-  const root = new THREE.Group();
-  root.name = 'Tempestas-4 · 57 seasonal constellation patterns';
-  scene.add(root);
-
-  const byHip = new Map();
-  for (const row of records) {
-    if (row.hip !== undefined && row.hip !== null && row.hip !== '') {
-      byHip.set(String(row.hip), row);
-    }
-  }
-
-  const tracked = [];
-  let segmentCount = 0;
-  const lineRadius = SKY_RADIUS * 0.999;
-  const selectedDefinitions = (figureData.constellations || []).filter(definition => CONSTELLATION_SEASON_BY_CODE.has(definition.code));
-  for (const definition of selectedDefinitions) {
-    const group = new THREE.Group();
-    group.name = 'Tempestas constellation · ' + definition.name + ' (' + definition.code + ') · ' + CONSTELLATION_SEASON_BY_CODE.get(definition.code);
-    group.visible = false;
-    root.add(group);
-
-    const vertices = [];
-    const centre = new THREE.Vector3();
-    let endpointCount = 0;
-    let groupSegments = 0;
-
-    for (const pair of definition.segments || []) {
-      const starA = byHip.get(String(pair[0]));
-      const starB = byHip.get(String(pair[1]));
-      if (!starA || !starB) continue;
-
-      // Draw from the real star vectors measured at Tempestas-4, matching the star points.
-      const startDirection = equatorialToScene(THREE, starA.x, starA.y, starA.z).normalize();
-      const endDirection = equatorialToScene(THREE, starB.x, starB.y, starB.z).normalize();
-      const angle = startDirection.angleTo(endDirection);
-      if (!Number.isFinite(angle) || angle < 1e-7 || angle > MAX_CONSTELLATION_SEGMENT_ANGLE) continue;
-
-      const steps = Math.max(2, Math.ceil(angle / THREE.MathUtils.degToRad(1.5)));
-      for (let step = 0; step < steps; step++) {
-        const p1 = startDirection.clone().lerp(endDirection, step / steps).normalize().multiplyScalar(lineRadius);
-        const p2 = startDirection.clone().lerp(endDirection, (step + 1) / steps).normalize().multiplyScalar(lineRadius);
-        vertices.push(p1.x, p1.y, p1.z, p2.x, p2.y, p2.z);
-      }
-
-      centre.add(startDirection).add(endDirection);
-      endpointCount += 2;
-      groupSegments++;
-    }
-
-    if (!groupSegments) {
-      root.remove(group);
-      continue;
-    }
-
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
-    // Each constellation owns its material so its brightness can change independently.
-    const lineMaterial = new THREE.LineDashedMaterial({
-      color: 0x7dd3fc,
-      transparent: true,
-      opacity: 0.16,
-      dashSize: 125,
-      gapSize: 90,
-      scale: 1,
-      depthTest: true,
-      depthWrite: false,
-      toneMapped: false
+function addConstellationLines(THREE, scene) {
+  // Original fictional constellations designed for the distant Tempestas-4 sky.
+  const definitions=[{"code":"T01","name":"حوت الزجاج","season":"الشتاء"},{"code":"T02","name":"تاج الجمر","season":"الشتاء"},{"code":"T03","name":"شراع الليل","season":"الشتاء"},{"code":"T04","name":"مالك الحزين الجليدي","season":"الشتاء"},{"code":"T05","name":"الفانوس الأزرق","season":"الشتاء"},{"code":"T06","name":"المخلب الفضي","season":"الشتاء"},{"code":"T07","name":"العملاق الحالم","season":"الشتاء"},{"code":"T08","name":"الجسر الجليدي","season":"الشتاء"},{"code":"T09","name":"الثعلب البلوري","season":"الشتاء"},{"code":"T10","name":"قيثارة الغسق","season":"الشتاء"},{"code":"T11","name":"مصهر النجوم","season":"الشتاء"},{"code":"T12","name":"التنين الهادئ","season":"الشتاء"},{"code":"T13","name":"سفينة القمر","season":"الشتاء"},{"code":"T14","name":"الحارس البعيد","season":"الشتاء"},{"code":"T15","name":"الورقة المتجمدة","season":"الشتاء"},{"code":"T16","name":"فارس الرياح","season":"الربيع"},{"code":"T17","name":"البذرة الذهبية","season":"الربيع"},{"code":"T18","name":"سلحفاة السحاب","season":"الربيع"},{"code":"T19","name":"بوابة النهر","season":"الربيع"},{"code":"T20","name":"اللهب الراقص","season":"الربيع"},{"code":"T21","name":"الجناح العاجي","season":"الربيع"},{"code":"T22","name":"البوصلة الضائعة","season":"الربيع"},{"code":"T23","name":"ناسج الضباب","season":"الربيع"},{"code":"T24","name":"المذنب الأخضر","season":"الربيع"},{"code":"T25","name":"الجبل الأجوف","season":"الربيع"},{"code":"T26","name":"قوس المطر","season":"الربيع"},{"code":"T27","name":"الأسد النائم","season":"الربيع"},{"code":"T28","name":"المفتاح التائه","season":"الربيع"},{"code":"T29","name":"زهرة الفضاء","season":"الربيع"},{"code":"T30","name":"طائر الرعد","season":"الصيف"},{"code":"T31","name":"برج المرجان","season":"الصيف"},{"code":"T32","name":"المدار الأحمر","season":"الصيف"},{"code":"T33","name":"طائرة البحر","season":"الصيف"},{"code":"T34","name":"قناع العنقاء","season":"الصيف"},{"code":"T35","name":"الماسة الداكنة","season":"الصيف"},{"code":"T36","name":"التاج الغارق","season":"الصيف"},{"code":"T37","name":"قوس الصدى","season":"الصيف"},{"code":"T38","name":"المذنب الجامح","season":"الصيف"},{"code":"T39","name":"مرساة السماء","season":"الصيف"},{"code":"T40","name":"الأيل البنفسجي","season":"الصيف"},{"code":"T41","name":"عجلة النار","season":"الصيف"},{"code":"T42","name":"العملاق الأزرق","season":"الصيف"},{"code":"T43","name":"نصل الأفق","season":"الصيف"},{"code":"T44","name":"درج الكهرمان","season":"الخريف"},{"code":"T45","name":"بجعة الظلال","season":"الخريف"},{"code":"T46","name":"الشجرة النحاسية","season":"الخريف"},{"code":"T47","name":"مفتاح الحلم","season":"الخريف"},{"code":"T48","name":"الذئب الصامت","season":"الخريف"},{"code":"T49","name":"سفينة الشفق","season":"الخريف"},{"code":"T50","name":"الهالة المكسورة","season":"الخريف"},{"code":"T51","name":"قلعة السحاب","season":"الخريف"},{"code":"T52","name":"النهر الأرجواني","season":"الخريف"},{"code":"T53","name":"العين الخفية","season":"الخريف"},{"code":"T54","name":"الفراشة الحديدية","season":"الخريف"},{"code":"T55","name":"المشعل الأخير","season":"الخريف"},{"code":"T56","name":"بوصلة النجوم","season":"الخريف"},{"code":"T57","name":"بوابة منتصف الليل","season":"الخريف"}];
+  const templates=[[[-1,0],[-0.4,0.6],[0.2,0.2],[0.8,0.6],[1,0],[0.3,-0.3],[-0.4,-0.7],[-0.8,-0.3]],[[-1,0.5],[-0.3,0],[0.3,0.7],[0.9,0.1],[0.3,-0.6],[-0.4,-0.2],[-0.9,-0.7]],[[-0.9,0],[-0.3,0.7],[0.2,0.1],[0.8,0.5],[0.4,-0.5],[-0.2,-0.7],[-0.7,-0.2]],[[-1,-0.5],[-0.4,0.2],[0,0.8],[0.5,0.1],[1,0.5],[0.5,-0.6],[0,-0.2]],[[-0.8,0.6],[-0.2,0.3],[0.4,0.7],[0.9,0.1],[0.3,-0.2],[-0.3,-0.7],[-0.8,-0.2]],[[-1,0.1],[-0.5,0.7],[0.1,0.2],[0.7,-0.4],[0.95,0.4],[0.25,0.7],[-0.4,-0.6]]];
+  const edges=[[0,1],[1,2],[2,3],[3,4],[2,5],[5,6]];
+  const root=new THREE.Group(); root.name='Tempestas-4 · 57 fictional constellations'; scene.add(root);
+  const tracked=[]; let segmentCount=0;
+  const golden=Math.PI*(3-Math.sqrt(5));
+  definitions.forEach((def,i)=>{
+    const y=1-2*((i+.5)/definitions.length), rr=Math.sqrt(1-y*y), az=i*golden;
+    const centre=new THREE.Vector3(Math.cos(az)*rr,y,Math.sin(az)*rr).normalize();
+    const ref=Math.abs(centre.y)>.88?new THREE.Vector3(1,0,0):new THREE.Vector3(0,1,0);
+    const u=new THREE.Vector3().crossVectors(ref,centre).normalize();
+    const v=new THREE.Vector3().crossVectors(centre,u).normalize();
+    const rot=(i*2.399963229728653)%(Math.PI*2), scale=THREE.MathUtils.degToRad(2.2+(i%3)*.3);
+    const pts=templates[i%templates.length].map(([x,y])=>{
+      const rx=x*Math.cos(rot)-y*Math.sin(rot), ry=x*Math.sin(rot)+y*Math.cos(rot);
+      return centre.clone().addScaledVector(u,rx*scale).addScaledVector(v,ry*scale).normalize().multiplyScalar(SKY_RADIUS*.999);
     });
-    const lines = new THREE.LineSegments(geometry, lineMaterial);
-    lines.computeLineDistances();
-    lines.name = 'Tempestas-4 observer-view constellation · dashed';
-    lines.frustumCulled = false;
-    lines.renderOrder = 3;
-    group.add(lines);
-
-    centre.multiplyScalar(1 / endpointCount).normalize();
-    const label = createConstellationLabel(THREE, definition.name);
-    label.position.copy(centre).multiplyScalar(lineRadius * 0.985);
-    group.add(label);
-
-    tracked.push({ group, label, centre, lineMaterial, code: definition.code, name: definition.name, season: CONSTELLATION_SEASON_BY_CODE.get(definition.code) });
-    segmentCount += groupSegments;
+    const group=new THREE.Group(); group.name='Fictional constellation · '+def.name; group.visible=false; root.add(group);
+    const pos=[];
+    for(const [a,b] of edges){const steps=Math.max(2,Math.ceil(pts[a].angleTo(pts[b])/THREE.MathUtils.degToRad(1)));for(let k=0;k<steps;k++){const p=pts[a].clone().lerp(pts[b],k/steps).normalize().multiplyScalar(SKY_RADIUS*.999),q=pts[a].clone().lerp(pts[b],(k+1)/steps).normalize().multiplyScalar(SKY_RADIUS*.999);pos.push(p.x,p.y,p.z,q.x,q.y,q.z);}}
+    const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+    const lineMaterial=new THREE.LineBasicMaterial({color:0x7dd3fc,transparent:true,opacity:0,depthTest:true,depthWrite:false,toneMapped:false});
+    const lines=new THREE.LineSegments(geo,lineMaterial);lines.frustumCulled=false;lines.renderOrder=4;group.add(lines);
+    const starPos=new Float32Array(pts.length*3);pts.forEach((p,j)=>{starPos[j*3]=p.x;starPos[j*3+1]=p.y;starPos[j*3+2]=p.z;});
+    const sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.BufferAttribute(starPos,3));
+    const stars=new THREE.Points(sg,new THREE.PointsMaterial({color:0xe4f6ff,size:3.2,sizeAttenuation:false,transparent:true,opacity:.98,depthTest:true,depthWrite:false,toneMapped:false,blending:THREE.AdditiveBlending}));stars.frustumCulled=false;stars.renderOrder=5;group.add(stars);
+    const dir=pts.reduce((a,p)=>a.add(p.clone().normalize()),new THREE.Vector3()).normalize();
+    const label=createConstellationLabel(THREE,def.name);label.position.copy(dir).multiplyScalar(SKY_RADIUS*.985);group.add(label);
+    tracked.push({group,label,centre:dir,lineMaterial,code:def.code,name:def.name,season:def.season});segmentCount+=edges.length;
+  });
+  const frustum=new THREE.Frustum(), vp=new THREE.Matrix4(), camDir=new THREE.Vector3();
+  function identifyConstellation(camera){
+    camera.updateMatrixWorld(true);camera.getWorldDirection(camDir);
+    let nearest=null,angle=Infinity;
+    for(const item of tracked){const d=item.centre.clone().multiplyScalar(SKY_RADIUS).sub(camera.position).normalize(),a=d.angleTo(camDir);if(a<angle){angle=a;nearest=item;}}
+    const hv=THREE.MathUtils.degToRad(camera.fov*.5),hh=Math.atan(Math.tan(hv)*camera.aspect),limit=Math.max(hv,hh)*.82;
+    return !nearest||angle>limit?null:{code:nearest.code,name:nearest.name,season:nearest.season,isSun:false};
   }
-
-  const solRow = records.find(row => row.name === 'Sol');
-  let sunLabel = null;
-  if (solRow) {
-    const solDirection = equatorialToScene(THREE, solRow.x, solRow.y, solRow.z).normalize();
-    sunLabel = createConstellationLabel(THREE, 'SUN · Sol');
-    sunLabel.position.copy(solDirection).multiplyScalar(lineRadius * 0.985);
-    root.add(sunLabel);
+  function updateVisibility(camera,enabled=true,activeCode=''){
+    root.visible=enabled;if(!enabled)return;camera.updateMatrixWorld(true);camera.matrixWorldInverse.copy(camera.matrixWorld).invert();vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);frustum.setFromProjectionMatrix(vp);
+    const active=tracked.find(x=>x.code===activeCode);
+    for(const item of tracked){const on=item===active;item.group.visible=on;item.lineMaterial.opacity=on ? 0.88 : 0;item.label.visible=on&&frustum.containsPoint(item.label.position);}
   }
-
-  const frustum = new THREE.Frustum();
-  const viewProjection = new THREE.Matrix4();
-  const cameraDirection = new THREE.Vector3();
-
-  function identifyConstellation(camera) {
-    camera.updateMatrixWorld(true);
-    camera.getWorldDirection(cameraDirection);
-    let nearest = null;
-    let nearestAngle = Infinity;
-    for (const item of tracked) {
-      const direction = item.centre.clone().multiplyScalar(lineRadius).sub(camera.position).normalize();
-      const angle = direction.angleTo(cameraDirection);
-      if (angle < nearestAngle) { nearestAngle = angle; nearest = item; }
-    }
-    const halfVertical = THREE.MathUtils.degToRad(camera.fov * 0.5);
-    const halfHorizontal = Math.atan(Math.tan(halfVertical) * camera.aspect);
-    const selectionLimit = Math.max(halfVertical, halfHorizontal) * 0.82;
-    if (sunLabel) {
-      const sunDirection = sunLabel.position.clone().sub(camera.position).normalize();
-      const sunAngle = sunDirection.angleTo(cameraDirection);
-      if (sunAngle <= selectionLimit && sunAngle < nearestAngle) {
-        return { code: 'SUN', name: 'SUN · Sol', season: 'النجم المركزي', isSun: true };
-      }
-    }
-    if (!nearest || nearestAngle > selectionLimit) return null;
-    return { code: nearest.code, name: nearest.name, season: nearest.season, isSun: false };
-  }
-
-  function updateVisibility(camera, enabled = true, activeCode = '') {
-    root.visible = enabled;
-    if (!enabled) return;
-    camera.updateMatrixWorld(true);
-    camera.getWorldDirection(cameraDirection);
-    camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
-    viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
-    frustum.setFromProjectionMatrix(viewProjection);
-    const activeItem = tracked.find(item => item.code === activeCode);
-    if (sunLabel) sunLabel.visible = activeCode === 'SUN' && frustum.containsPoint(sunLabel.position);
-    for (const item of tracked) {
-      const isActive = item === activeItem;
-      item.group.visible = isActive;
-      item.lineMaterial.opacity = isActive ? 0.82 : 0;
-      item.label.visible = isActive && frustum.containsPoint(item.label.position);
-    }
-  }
-
-  return {
-    count: tracked.length,
-    segments: segmentCount,
-    group: root,
-    updateVisibility,
-    identifyConstellation,
-    missingConstellations: selectedDefinitions.filter(definition =>
-      !tracked.some(item => item.code === definition.code)
-    ).map(definition => definition.code)
-  };
+  return {count:tracked.length,segments:segmentCount,group:root,updateVisibility,identifyConstellation,missingConstellations:[]};
 }
+
 export async function createTempestasStarfield(THREE, scene, planetConfig) {
   addGalacticGlow(THREE, scene);
 
@@ -378,14 +267,9 @@ export async function createTempestasStarfield(THREE, scene, planetConfig) {
   let catalogCount = 0;
   let solIncluded = false;
   try {
-    const [response, figureResponse] = await Promise.all([
-      fetch('./js/planet/data/tempestas-hyg-stars.json', { cache: 'no-store' }),
-      fetch('./js/planet/data/iau-constellation-stick-figures.json', { cache: 'no-store' })
-    ]);
+    const response = await fetch('./js/planet/data/tempestas-hyg-stars.json', { cache: 'no-store' });
     if (!response.ok) throw new Error(`HYG catalogue request failed: ${response.status}`);
-    if (!figureResponse.ok) throw new Error(`Constellation stick-figure data request failed: ${figureResponse.status}`);
     const catalog = await response.json();
-    const figureData = await figureResponse.json();
     const expected = planetConfig?.coordinatesLY;
     const stored = catalog.observer?.galacticCartesianLY;
     if (!expected || !stored ||
@@ -400,48 +284,9 @@ export async function createTempestasStarfield(THREE, scene, planetConfig) {
       hip: row[7] || ''
     })).filter(row => [row.x, row.y, row.z, row.magnitude].every(Number.isFinite));
 
-    const observer = catalog.observer?.equatorialCartesianPC;
-    if (!Array.isArray(observer) || observer.length !== 3 || !observer.every(Number.isFinite)) {
-      throw new Error('Tempestas-4 observer equatorial coordinates are missing from the HYG catalogue');
-    }
-    if (!Array.isArray(figureData.constellations)) throw new Error('Constellation stick-figure definitions are missing');
-    if (CONSTELLATION_SEASON_BY_CODE.size !== 57) throw new Error('Seasonal configuration must contain exactly 57 unique constellations');
-    const selectedDefinitions = figureData.constellations.filter(definition => CONSTELLATION_SEASON_BY_CODE.has(definition.code));
-    if (selectedDefinitions.length !== 57) throw new Error('Expected exactly 57 available seasonal constellation definitions; found ' + selectedDefinitions.length);
-    const existingHip = new Set(records.map(row => String(row.hip || '')));
-    const supplementaryStars = (figureData.supplementaryStars || [])
-      .filter(star => !existingHip.has(String(star.hip)))
-      .map(star => {
-        const distanceFromSolPc = 1000 / star.parallaxMas;
-        const ra = star.raHours * Math.PI / 12;
-        const dec = star.decDegrees * Math.PI / 180;
-        const xFromSol = distanceFromSolPc * Math.cos(dec) * Math.cos(ra);
-        const yFromSol = distanceFromSolPc * Math.cos(dec) * Math.sin(ra);
-        const zFromSol = distanceFromSolPc * Math.sin(dec);
-        const x = xFromSol - observer[0];
-        const y = yFromSol - observer[1];
-        const z = zFromSol - observer[2];
-        const distanceFromTempestasPc = Math.hypot(x, y, z);
-        const absoluteMagnitude = star.earthMagnitude - 5 * Math.log10(distanceFromSolPc) + 5;
-        const apparentMagnitude = absoluteMagnitude + 5 * Math.log10(distanceFromTempestasPc) - 5;
-        return {
-          id: 'supplemental-HIP-' + star.hip,
-          x, y, z,
-          magnitude: apparentMagnitude,
-          colorIndex: null,
-          name: star.name,
-          hip: String(star.hip)
-        };
-      });
-    records.push(...supplementaryStars);
-
-    const seasonalFigureData = { ...figureData, constellations: selectedDefinitions };
-    const constellationStats = addConstellationLines(THREE, scene, records, seasonalFigureData);
-    if (constellationStats.count !== 57) {
-      console.warn('Tempestas seasonal constellation patterns loaded:', constellationStats.count,
-        'of 57; missing:', constellationStats.missingConstellations);
-    }
+    const constellationStats = addConstellationLines(THREE, scene);
     const constellationCount = constellationStats.count;
+
 
     const bins = [
       { max: 1.5, size: 3.0, opacity: 0.96, name: 'HYG real stars · brightest' },
@@ -462,7 +307,7 @@ export async function createTempestasStarfield(THREE, scene, planetConfig) {
         renderOrder: 3
       });
     }
-    catalogCount = (catalog.stars || []).length + supplementaryStars.length;
+    catalogCount = (catalog.stars || []).length;
     solIncluded = (catalog.specialStars || []).some(row => row[6] === 'Sol');
     const proceduralCount = addProceduralBackgroundStars(THREE, scene, 5000);
     return {
