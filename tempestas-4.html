@@ -363,6 +363,7 @@ const playerDirection = new THREE.Vector3(
   Math.cos(0.42)*Math.sin(-0.55)
 ).normalize();
 let jumpHeight=0, jumpVelocity=0, grounded=true;
+const playerFacing=new THREE.Vector3(0,0,1);
 const moveState={forward:false,back:false,left:false,right:false};
 const playerSpeed=13;
 function surfaceDirection(){ return playerDirection.clone().applyAxisAngle(new THREE.Vector3(0,1,0),planet.rotation.y); }
@@ -371,6 +372,10 @@ function placePlayer(){
   const position=up.clone().multiplyScalar(RADIUS+65+jumpHeight);
   player.position.copy(position);
   player.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),up);
+  const currentForward=new THREE.Vector3(0,0,1).applyQuaternion(player.quaternion).projectOnPlane(up).normalize();
+  const desiredForward=playerFacing.clone().projectOnPlane(up).normalize();
+  const turnAngle=Math.atan2(new THREE.Vector3().crossVectors(currentForward,desiredForward).dot(up),currentForward.dot(desiredForward));
+  player.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(up,turnAngle));
 }
 placePlayer();
 const initialUp=surfaceDirection();
@@ -448,11 +453,7 @@ function animate() {
     movement.normalize();
     const step=playerSpeed*delta/RADIUS;
     playerDirection.addScaledVector(movement,step).normalize();
-    const facing=movement.clone().applyAxisAngle(new THREE.Vector3(0,1,0),-planet.rotation.y);
-    const localUp=playerDirection;
-    const localForward=facing.addScaledVector(localUp,-facing.dot(localUp)).normalize();
-    const look=new THREE.Matrix4().lookAt(new THREE.Vector3(),localForward,localUp);
-    player.quaternion.setFromRotationMatrix(look);
+    playerFacing.copy(movement);
   }
   if(!grounded){jumpVelocity-=GRAVITY*delta;jumpHeight=Math.max(0,jumpHeight+jumpVelocity*delta);if(jumpHeight===0){grounded=true;jumpVelocity=0;}}
   planet.rotation.y += delta * (Math.PI * 2 / 1440);
