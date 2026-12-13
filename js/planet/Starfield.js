@@ -2,8 +2,9 @@
  * Tempestas-4 sky renderer.
  *
  * Real nearby stars: HYG v4.1, recalculated from the Tempestas-4 observer origin.
- * Constellation regions: official IAU boundaries in J2000, used as a
- * directional reference grid; all plotted point sources are catalogue stars.
+ * Constellation recognition: official IAU boundaries in J2000.
+ * Constellation stick figures: HIP star connections projected from the
+ * Tempestas-4 observer origin; missing HIP anchors are supplemented by astrometry.
  *
  * HYG source: https://github.com/astronexus/HYG-Database
  * HYG v4.1 licence: CC BY-SA 4.0
@@ -158,144 +159,116 @@ function createConstellationLabel(THREE, name) {
   return sprite;
 }
 
-function addConstellationLines(THREE, scene, records) {
+function addConstellationLines(THREE, scene, records, figureData) {
   const root = new THREE.Group();
-  root.name = 'Tempestas-4 Native Constellations';
+  root.name = 'IAU 88 Constellation Stick Figures';
   scene.add(root);
 
-  // Build fictional, locally meaningful constellations from the brightest
-  // stars as actually seen from the Tempestas-4 observer position.
-  const names = [
-    'العاصفة الكبرى', 'التاج الرصاصي', 'البوصلة الجنوبية', 'عين المجرة',
-    'التنين الأزرق', 'رمح الشمال', 'حارس الفجر', 'جناح العاصفة',
-    'اللؤلؤة القطبية', 'قوس الضباب', 'منارة الجبار', 'السهم الفضي',
-    'عرش الرياح', 'نبض المجرة', 'الصياد البعيد', 'هلال الرصاص',
-    'طائر الشفق', 'بوابة النجوم', 'تاج الظلال', 'عين العاصفة'
-  ];
-  const lineRadius = SKY_RADIUS * 0.999;
-  const candidates = records
-    .filter(row => Number.isFinite(row.magnitude) && Number.isFinite(row.x) &&
-      Number.isFinite(row.y) && Number.isFinite(row.z))
-    .sort((a, b) => a.magnitude - b.magnitude)
-    .slice(0, 150)
-    .map(row => ({
-      row,
-      direction: equatorialToScene(THREE, row.x, row.y, row.z).normalize()
-    }));
-
-  const minAngle = THREE.MathUtils.degToRad(3);
-  const maxAngle = THREE.MathUtils.degToRad(12);
-  const maxGroupSize = 8;
-  const minGroupSize = 4;
-  const used = new Set();
-  const groups = [];
-
-  // Greedy angular-neighbour grouping: each group is local on this planet's
-  // sky, rather than a distorted Earth stick figure.
-  for (let seedIndex = 0; seedIndex < candidates.length && groups.length < names.length; seedIndex++) {
-    if (used.has(seedIndex)) continue;
-    const seed = candidates[seedIndex];
-    const nearby = [];
-    for (let j = 0; j < candidates.length; j++) {
-      if (j === seedIndex || used.has(j)) continue;
-      const angle = seed.direction.angleTo(candidates[j].direction);
-      if (angle >= minAngle && angle <= maxAngle) nearby.push({ index: j, angle });
+  const byHip = new Map();
+  for (const row of records) {
+    if (row.hip !== undefined && row.hip !== null && row.hip !== '') {
+      byHip.set(String(row.hip), row);
     }
-    nearby.sort((a, b) => a.angle - b.angle);
-    const selected = [seedIndex, ...nearby.slice(0, maxGroupSize - 1).map(x => x.index)];
-    if (selected.length < minGroupSize) continue;
-    selected.forEach(index => used.add(index));
-    groups.push(selected.map(index => candidates[index]));
   }
 
   const tracked = [];
   let segmentCount = 0;
-  groups.forEach((stars, groupIndex) => {
+  const lineRadius = SKY_RADIUS * 0.999;
+  const lineMaterial = new THREE.LineBasicMaterial({
+    color: 0x38bdf8,
+    transparent: true,
+    opacity: 0.18,
+    depthTest: true,
+    depthWrite: false,
+    toneMapped: false
+  });
+
+  for (const definition of figureData.constellations || []) {
     const group = new THREE.Group();
-    group.name = 'Tempestas-4 Native Constellation · ' + names[groupIndex];
+    group.name = 'IAU Constellation · ' + definition.name + ' (' + definition.code + ')';
     group.visible = false;
     root.add(group);
 
-    // Prim's minimum-spanning tree, followed by the shortest unused edge
-    // to give each 4–8-star pattern a visually complete closed outline.
-    const connected = new Set([0]);
-    const edges = [];
-    while (connected.size < stars.length) {
-      let best = null;
-      for (const a of connected) {
-        for (let b = 0; b < stars.length; b++) {
-          if (connected.has(b)) continue;
-          const angle = stars[a].direction.angleTo(stars[b].direction);
-          if (!best || angle < best.angle) best = { a, b, angle };
-        }
-      }
-      if (!best) break;
-      edges.push([best.a, best.b]);
-      connected.add(best.b);
-    }
-    let closing = null;
-    for (let a = 0; a < stars.length; a++) {
-      for (let b = a + 1; b < stars.length; b++) {
-        if (edges.some(edge => (edge[0] === a && edge[1] === b) || (edge[0] === b && edge[1] === a))) continue;
-        const angle = stars[a].direction.angleTo(stars[b].direction);
-        if (!closing || angle < closing.angle) closing = { a, b, angle };
-      }
-    }
-    if (closing) edges.push([closing.a, closing.b]);
-
     const vertices = [];
-    for (const [a, b] of edges) {
-      const startDirection = stars[a].direction;
-      const endDirection = stars[b].direction;
+    const centre = new THREE.Vector3();
+    let endpointCount = 0;
+    let groupSegments = 0;
+
+    for (const pair of definition.segments || []) {
+      const starA = byHip.get(String(pair[0]));
+      const starB = byHip.get(String(pair[1]));
+      if (!starA || !starB) continue;
+
+      const startDirection = equatorialToScene(THREE, starA.x, starA.y, starA.z).normalize();
+      const endDirection = equatorialToScene(THREE, starB.x, starB.y, starB.z).normalize();
       const angle = startDirection.angleTo(endDirection);
+      if (!Number.isFinite(angle) || angle < 1e-7) continue;
+
       const steps = Math.max(2, Math.ceil(angle / THREE.MathUtils.degToRad(1.5)));
       for (let step = 0; step < steps; step++) {
         const p1 = startDirection.clone().lerp(endDirection, step / steps).normalize().multiplyScalar(lineRadius);
         const p2 = startDirection.clone().lerp(endDirection, (step + 1) / steps).normalize().multiplyScalar(lineRadius);
-        vertices.push(p1.x,p1.y,p1.z,p2.x,p2.y,p2.z);
+        vertices.push(p1.x, p1.y, p1.z, p2.x, p2.y, p2.z);
       }
+
+      centre.add(startDirection).add(endDirection);
+      endpointCount += 2;
+      groupSegments++;
+    }
+
+    if (!groupSegments) {
+      root.remove(group);
+      continue;
     }
 
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
-    const lines = new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({
-      color: 0x38bdf8, transparent: true, opacity: 0.18,
-      depthTest: true, depthWrite: false, toneMapped: false
-    }));
-    lines.name = 'Native local star links';
+    const lines = new THREE.LineSegments(geometry, lineMaterial);
+    lines.name = 'Official HIP star connections';
     lines.frustumCulled = false;
     lines.renderOrder = 3;
     group.add(lines);
 
-    const centre = new THREE.Vector3();
-    stars.forEach(star => centre.add(star.direction));
-    centre.normalize();
-    const label = createConstellationLabel(THREE, names[groupIndex]);
+    centre.multiplyScalar(1 / endpointCount).normalize();
+    const label = createConstellationLabel(THREE, definition.name);
     label.position.copy(centre).multiplyScalar(lineRadius * 0.985);
     group.add(label);
+
     tracked.push({ group, label, centre });
-    segmentCount += edges.length;
-  });
+    segmentCount += groupSegments;
+  }
 
   const frustum = new THREE.Frustum();
   const viewProjection = new THREE.Matrix4();
   const cameraDirection = new THREE.Vector3();
   const maxConstellationAngle = THREE.MathUtils.degToRad(30);
+
   function updateVisibility(camera, enabled = true) {
     root.visible = enabled;
     if (!enabled) return;
+
     camera.updateMatrixWorld(true);
     camera.getWorldDirection(cameraDirection);
     camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
     viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     frustum.setFromProjectionMatrix(viewProjection);
+
     for (const item of tracked) {
       const inPointingCone = cameraDirection.angleTo(item.centre) <= maxConstellationAngle;
       item.group.visible = inPointingCone;
       item.label.visible = inPointingCone && frustum.containsPoint(item.label.position);
     }
   }
-  return { count: groups.length, segments: segmentCount, group: root, updateVisibility };
+
+  return {
+    count: tracked.length,
+    segments: segmentCount,
+    group: root,
+    updateVisibility,
+    missingConstellations: (figureData.constellations || []).filter(definition =>
+      !tracked.some(item => item.group.name.includes('(' + definition.code + ')'))
+    ).map(definition => definition.code)
+  };
 }
 export async function createTempestasStarfield(THREE, scene, planetConfig) {
   addGalacticGlow(THREE, scene);
@@ -304,9 +277,14 @@ export async function createTempestasStarfield(THREE, scene, planetConfig) {
   let catalogCount = 0;
   let solIncluded = false;
   try {
-    const response = await fetch('./js/planet/data/tempestas-hyg-stars.json', { cache: 'force-cache' });
+    const [response, figureResponse] = await Promise.all([
+      fetch('./js/planet/data/tempestas-hyg-stars.json', { cache: 'force-cache' }),
+      fetch('./js/planet/data/iau-constellation-stick-figures.json', { cache: 'force-cache' })
+    ]);
     if (!response.ok) throw new Error(`HYG catalogue request failed: ${response.status}`);
+    if (!figureResponse.ok) throw new Error(`Constellation stick-figure data request failed: ${figureResponse.status}`);
     const catalog = await response.json();
+    const figureData = await figureResponse.json();
     const expected = planetConfig?.coordinatesLY;
     const stored = catalog.observer?.galacticCartesianLY;
     if (!expected || !stored ||
@@ -321,7 +299,45 @@ export async function createTempestasStarfield(THREE, scene, planetConfig) {
       hip: row[7] || ''
     })).filter(row => [row.x, row.y, row.z, row.magnitude].every(Number.isFinite));
 
-    const constellationStats = addConstellationLines(THREE, scene, records);
+    const observer = catalog.observer?.equatorialCartesianPC;
+    if (!Array.isArray(observer) || observer.length !== 3 || !observer.every(Number.isFinite)) {
+      throw new Error('Tempestas-4 observer equatorial coordinates are missing from the HYG catalogue');
+    }
+    if (!Array.isArray(figureData.constellations) || figureData.constellations.length !== 88) {
+      throw new Error('Expected stick-figure definitions for all 88 IAU constellations');
+    }
+    const existingHip = new Set(records.map(row => String(row.hip || '')));
+    const supplementaryStars = (figureData.supplementaryStars || [])
+      .filter(star => !existingHip.has(String(star.hip)))
+      .map(star => {
+        const distanceFromSolPc = 1000 / star.parallaxMas;
+        const ra = star.raHours * Math.PI / 12;
+        const dec = star.decDegrees * Math.PI / 180;
+        const xFromSol = distanceFromSolPc * Math.cos(dec) * Math.cos(ra);
+        const yFromSol = distanceFromSolPc * Math.cos(dec) * Math.sin(ra);
+        const zFromSol = distanceFromSolPc * Math.sin(dec);
+        const x = xFromSol - observer[0];
+        const y = yFromSol - observer[1];
+        const z = zFromSol - observer[2];
+        const distanceFromTempestasPc = Math.hypot(x, y, z);
+        const absoluteMagnitude = star.earthMagnitude - 5 * Math.log10(distanceFromSolPc) + 5;
+        const apparentMagnitude = absoluteMagnitude + 5 * Math.log10(distanceFromTempestasPc) - 5;
+        return {
+          id: 'supplemental-HIP-' + star.hip,
+          x, y, z,
+          magnitude: apparentMagnitude,
+          colorIndex: null,
+          name: star.name,
+          hip: String(star.hip)
+        };
+      });
+    records.push(...supplementaryStars);
+
+    const constellationStats = addConstellationLines(THREE, scene, records, figureData);
+    if (constellationStats.count !== 88) {
+      console.warn('IAU constellation stick figures loaded:', constellationStats.count,
+        'of 88; missing:', constellationStats.missingConstellations);
+    }
     const constellationCount = constellationStats.count;
 
     const bins = [
@@ -343,7 +359,7 @@ export async function createTempestasStarfield(THREE, scene, planetConfig) {
         renderOrder: 3
       });
     }
-    catalogCount = (catalog.stars || []).length;
+    catalogCount = (catalog.stars || []).length + supplementaryStars.length;
     solIncluded = (catalog.specialStars || []).some(row => row[6] === 'Sol');
     return { catalogCount, solIncluded, proceduralCount: 0, constellationCount, constellationSegments: constellationStats.segments, constellationGroup: constellationStats.group, updateConstellationVisibility: constellationStats.updateVisibility, source: catalog.source };
   } catch (error) {
