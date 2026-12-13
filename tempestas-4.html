@@ -84,6 +84,7 @@ import { getPlanetGravity, DynamicColliderManager } from './js/planet/SphericalP
 import { PlanetaryClock, PlanetWeatherSystem } from './js/planet/PlanetEnvironment.js';
 import { TEMPESTAS_4_CONFIG } from './js/planet/planet-config.js';
 import { createTempestasStarfield } from './js/planet/Starfield.js';
+import { createSurfaceEcology } from './js/planet/SurfaceEcology.js';
 
 const RADIUS = TEMPESTAS_4_CONFIG.radiusKm * 1000;
 const GRAVITY = 9.81 * TEMPESTAS_4_CONFIG.surfaceGravityG;
@@ -478,6 +479,9 @@ stormClouds.castShadow = false;
 stormClouds.receiveShadow = false;
 planet.add(stormClouds);
 
+// Instanced flora, bioluminescent fruit, resonance crystals and ocean gas.
+const surfaceEcology = createSurfaceEcology(THREE, planet, RADIUS, mask);
+
 // Three moving surface cyclones. These are environmental actors; craft/player
 // forces can query the same cyclone field from SphericalPhysics.js.
 const cycloneActors = [
@@ -597,6 +601,7 @@ function animate() {
   material.uniforms.uTime.value += delta;
   material.uniforms.uSeaLevel.value = environmentState.tideLevel;
   cloudMaterial.uniforms.uStormIntensity.value = environmentState.stormIntensity;
+  surfaceEcology.update(delta, camera, environmentState.stormIntensity);
   document.getElementById('tide').textContent = environmentState.tideLevel.toFixed(1) + ' م';
   document.getElementById('cyclones').textContent =
     environmentState.cycloneActivity > 0.65 ? 'نشط' :
