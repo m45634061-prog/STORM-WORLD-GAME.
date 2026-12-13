@@ -64,9 +64,8 @@ button{margin-top:12px;border:0;border-radius:7px;padding:10px 14px;background:#
   <div class="stat"><span>نشاط الأعاصير</span><b id="cyclones">منخفض</b></div>
   <div class="stat"><span>الجاذبية السطحية</span><b>1.15 g</b></div>
   <button id="storm">تفعيل عاصفة مغناطيسية</button>
-  <button id="constellationToggle" type="button">إخفاء خطوط الكوكبات</button>
 </section>
-<div id="hint">اسحب بالفأرة للدوران حول الكوكب، واستعمل عجلة الفأرة للتقريب والإبعاد.</div>
+<div id="hint">وجّه الكاميرا نحو السماء؛ ستظهر خطوط الكوكبات وأسماؤها الحقيقية عند دخولها مجال الرؤية.</div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
 <script type="module">
 import * as THREE from 'three';
@@ -86,21 +85,10 @@ scene.background = new THREE.Color(0x03050a);
 
 // Start the astronomical sky immediately, but do not block planet setup
 // while the HYG star catalogue is being downloaded and parsed.
+let updateConstellationVisibility = null;
 const skyStatsPromise = createTempestasStarfield(THREE, scene, TEMPESTAS_4_CONFIG);
-const constellationToggle = document.getElementById('constellationToggle');
-if (constellationToggle) constellationToggle.disabled = true;
 skyStatsPromise.then(skyStats => {
-  if (constellationToggle) {
-    constellationToggle.disabled = !skyStats.constellationGroup;
-    constellationToggle.addEventListener('click', () => {
-      const group = skyStats.constellationGroup;
-      if (!group) return;
-      group.visible = !group.visible;
-      constellationToggle.textContent = group.visible
-        ? 'إخفاء خطوط الكوكبات'
-        : 'إظهار خطوط الكوكبات';
-    });
-  }
+  updateConstellationVisibility = skyStats.updateConstellationVisibility;
   document.getElementById('realStars').textContent = skyStats.solIncluded
     ? `${skyStats.catalogCount.toLocaleString('en-US')} + Sol`
     : skyStats.catalogCount.toLocaleString('en-US');
@@ -414,6 +402,7 @@ function animate() {
   requestAnimationFrame(animate);
   const delta = Math.min(timer.getDelta(), 0.05);
   controls.update();
+  if (updateConstellationVisibility) updateConstellationVisibility(camera);
   planet.rotation.y += delta * (Math.PI * 2 / 1440); // One complete planetary rotation per 24 real minutes.
   cloudMaterial.uniforms.uTime.value += delta;
   stormClouds.rotation.y += delta * 0.00085;
