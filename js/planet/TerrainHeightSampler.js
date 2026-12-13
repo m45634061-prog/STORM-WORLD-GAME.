@@ -38,8 +38,8 @@ export function simplexNoise3(point) {
     const h = 1 - Math.abs(gx) - Math.abs(gy);
     const sx = (Math.floor(gx) * 2 + 1) * (h <= 0 ? -1 : 0);
     const sy = (Math.floor(gy) * 2 + 1) * (h <= 0 ? -1 : 0);
-    const px = gx + sy;
-    const py = gy + sx;
+    const px = gx + sx;
+    const py = gy + sy;
     const inv = 1.79284291400159 - 0.85373472095314 * (px*px + py*py + h*h);
     gradients.push([px * inv, py * inv, h * inv]);
   }
