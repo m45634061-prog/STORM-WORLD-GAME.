@@ -51,7 +51,8 @@ export class PlanetWeatherSystem {
     stormColor = 0x171b2b,
     transitionHours = 1.5,
     stormCycleSeconds = 1200,
-    maxStormSurge = 22
+    maxStormSurge = 22,
+    preserveBackground = false
   } = {}) {
     this.scene = scene;
     this.sunLight = sunLight;
@@ -61,6 +62,7 @@ export class PlanetWeatherSystem {
     this.transitionHours = transitionHours;
     this.stormCycleSeconds = stormCycleSeconds;
     this.maxStormSurge = maxStormSurge;
+    this.preserveBackground = preserveBackground;
     this.currentWeather = 'calm';
     this.manualStormIntensity = 0;
     this.elapsed = 0;
@@ -88,10 +90,14 @@ export class PlanetWeatherSystem {
     this.currentWeather = stormIntensity > 0.48 ? 'electromagnetic-storm' : 'unstable';
 
     const daylightBlend = THREE.MathUtils.smoothstep(clockState.daylight, 0.02, 0.92);
-    const target = this.nightColor.clone().lerp(this.dayColor, daylightBlend);
-    target.lerp(this.stormColor, stormIntensity * 0.72);
-    if (this.scene.background?.isColor) this.scene.background.copy(target);
-    else this.scene.background = target;
+    // Tempestas-4 can keep a fixed black space backdrop so stars and constellations
+    // remain visible; lighting and storm intensity still evolve on the planet.
+    if (!this.preserveBackground) {
+      const target = this.nightColor.clone().lerp(this.dayColor, daylightBlend);
+      target.lerp(this.stormColor, stormIntensity * 0.72);
+      if (this.scene.background?.isColor) this.scene.background.copy(target);
+      else this.scene.background = target;
+    }
 
     if (this.sunLight) {
       const direction = clockState.sunDirection || new THREE.Vector3(0, 1, 0);
