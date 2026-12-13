@@ -126,9 +126,10 @@ skyStatsPromise.then(skyStats => {
   if (updateConstellationVisibility) updateConstellationVisibility(camera, constellationsVisible, lastConstellationCode);
   if (skyStats.error) {
     console.error('Tempestas sky data error:', skyStats.error);
-    document.getElementById('realStars').textContent = 'خطأ تحميل';
-    document.getElementById('constellationCount').textContent = 'خطأ تحميل';
-    document.getElementById('hint').textContent = 'تعذّر تحميل النجوم والكوكبات: ' + skyStats.error;
+    document.getElementById('realStars').textContent = 'تعذّر تحميل HYG';
+    document.getElementById('constellationCount').textContent = skyStats.constellationCount ?? 0;
+    document.getElementById('backgroundStars').textContent = skyStats.proceduralCount ?? 0;
+    document.getElementById('hint').textContent = 'تعذّر تحميل فهرس HYG فقط؛ الكوكبات الخيالية الـ57 متاحة ويمكن إظهارها بزر ✦. التفاصيل: ' + skyStats.error;
   } else {
     document.getElementById('realStars').textContent = skyStats.solIncluded
       ? `${skyStats.catalogCount.toLocaleString('en-US')} + Sol`
