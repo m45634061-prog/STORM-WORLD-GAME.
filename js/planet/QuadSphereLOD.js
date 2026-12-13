@@ -87,12 +87,25 @@ export class PlanetLODManager {
       createQuadSpherePatch(face, u, v, size, this.radius, patchSegments),
       this.material
     );
+    // Estimate a conservative bounding sphere from the patch corners. LOD
+    // decisions must use distance to the patch surface, not only its center;
+    // otherwise large planet-scale units can prevent near-side refinement.
+    const patchCenter = cubeFaceDirection(face, u + size / 2, v + size / 2, this.radius);
+    let boundingRadius = 0;
+    for (const corner of [
+      cubeFaceDirection(face, u, v, this.radius),
+      cubeFaceDirection(face, u + size, v, this.radius),
+      cubeFaceDirection(face, u, v + size, this.radius),
+      cubeFaceDirection(face, u + size, v + size, this.radius)
+    ]) {
+      boundingRadius = Math.max(boundingRadius, patchCenter.distanceTo(corner));
+    }
     mesh.frustumCulled = true;
     mesh.castShadow = false;
     mesh.receiveShadow = false;
     mesh.userData.patch = { face, u, v, size, depth };
     mesh.userData.children = null;
-    return { mesh, face, u, v, size, depth, children: null };
+    return { mesh, face, u, v, size, depth, boundingRadius, children: null };
   }
 
   #split(patch) {
@@ -124,7 +137,8 @@ export class PlanetLODManager {
     const centerU = patch.u + patch.size / 2;
     const centerV = patch.v + patch.size / 2;
     const cubePoint = cubeFaceDirection(patch.face, centerU, centerV, this.radius);
-    const distance = cameraPosition.distanceTo(cubePoint);
+    const centerDistance = cameraPosition.distanceTo(cubePoint);
+    const distance = Math.max(0, centerDistance - patch.boundingRadius);
     const threshold = this.splitDistance / Math.pow(1.8, patch.depth);
     if (patch.depth < this.maxDepth && distance < threshold) this.#split(patch);
     else if (patch.children && distance > threshold * this.mergeFactor) this.#merge(patch);
