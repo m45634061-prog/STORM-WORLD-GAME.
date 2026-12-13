@@ -203,7 +203,7 @@ function createGeographyMask() {
   // Smooth each hand-planned coastline with a closed Catmull-Rom curve.
   // This preserves the continental centers and broad silhouettes while removing
   // the straight, polygonal edges that made the land look like stacked blocks.
-  const smoothClosedPolygon = (poly, steps = 12) => {
+  const smoothClosedPolygon = (poly, steps = 36) => {
     const result = [];
     for (let i = 0; i < poly.length; i++) {
       const p0 = poly[(i - 1 + poly.length) % poly.length];
@@ -232,7 +232,7 @@ function createGeographyMask() {
   };
   // Broad domain warping bends the coastlines into coves, peninsulas and broken shelves.
   const coastNoise = (x,y) =>
-    0.014*Math.sin(x*31+y*17)+0.010*Math.sin(x*67-y*39)+0.006*Math.cos(y*103+x*29)+0.0035*Math.sin(x*151+y*127);
+    0.030*Math.sin(x*19+y*13)+0.020*Math.sin(x*43-y*31)+0.012*Math.cos(y*79+x*61)+0.007*Math.sin(x*137+y*113)+0.004*Math.cos(x*211-y*173);
   const rearContinent = [
     [-2.82,0.54],[-2.55,0.66],[-2.25,0.61],[-2.02,0.48],
     [-1.88,0.25],[-1.98,0.05],[-1.82,-0.16],[-1.98,-0.42],
@@ -257,11 +257,14 @@ function createGeographyMask() {
       const warpX=0.050*Math.sin(px*2.4+Math.sin(py*3.1))*Math.cos(py*1.8);
       const warpY=0.038*Math.cos(py*2.7-Math.sin(px*2.2))*Math.sin(px*1.5);
       const wx=px+warpX, wy=py+warpY;
-      const jitter=coastNoise(wx,wy);
-      const north=pointInPolygon(wx+jitter,wy-jitter*0.4,expandedNorthContinent);
-      const south=pointInPolygon(wx-jitter,wy+jitter*0.5,expandedSouthContinent);
+      // Independent multi-scale coastal warping creates natural bays, capes and
+      // small irregularities instead of rounded geometric tiles.
+      const coastWarpX=coastNoise(wx+1.7,wy-0.8);
+      const coastWarpY=coastNoise(wy+2.3,wx-1.1);
+      const north=pointInPolygon(wx+coastWarpX,wy+coastWarpY,expandedNorthContinent);
+      const south=pointInPolygon(wx-coastWarpY*0.9,wy+coastWarpX*0.85,expandedSouthContinent);
       // A third, broad landmass gives the far hemisphere a real coastline and interior.
-      const rear=pointInPolygon(wx+jitter*0.6,wy-jitter*0.5,expandedRearContinent);
+      const rear=pointInPolygon(wx+coastWarpX*0.8,wy-coastWarpY*0.8,expandedRearContinent);
       // A broken volcanic chain follows the central ocean ridge.
       let islands=0;
       for (let n=0;n<ridgeIslands.length;n++) {
