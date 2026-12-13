@@ -161,25 +161,30 @@ function addProceduralBackgroundStars(THREE, scene, count = 5000) {
   return count;
 }
 
-function createConstellationLabel(THREE, name) {
+function createConstellationLabel(THREE, arabicName, englishName) {
   const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 128;
+  canvas.width = 768;
+  canvas.height = 192;
   const ctx = canvas.getContext('2d');
-  ctx.font = 'bold 54px Arial, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.shadowColor = '#38bdf8';
   ctx.shadowBlur = 5;
+  ctx.fillStyle = 'rgba(186,230,253,0.92)';
+  ctx.font = 'bold 52px Arial, sans-serif';
+  ctx.direction = 'rtl';
+  ctx.fillText(arabicName, 384, 62);
+  ctx.font = 'bold 38px Arial, sans-serif';
+  ctx.direction = 'ltr';
   ctx.fillStyle = 'rgba(186,230,253,0.78)';
-  ctx.fillText(name, 256, 64);
+  ctx.fillText(englishName, 384, 132);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
     map: texture, transparent: true, depthTest: true,
     depthWrite: false, toneMapped: false
   }));
-  sprite.scale.set(760, 190, 1);
+  sprite.scale.set(900, 225, 1);
   sprite.renderOrder = 8;
   sprite.visible = false;
   return sprite;
@@ -227,15 +232,15 @@ function addConstellationLines(THREE, scene) {
     }));
     stars.frustumCulled=false;stars.renderOrder=5;group.add(stars);
     const direction=points.reduce((sum,p)=>sum.add(p.clone().normalize()),new THREE.Vector3()).normalize();
-    const displayName=index%2===0?def.name:englishNames[index];
-    const label=createConstellationLabel(THREE,displayName);label.visible=false;label.position.copy(direction).multiplyScalar(SKY_RADIUS*.985);group.add(label);
-    tracked.push({group,label,centre:direction,lineMaterial,code:def.code,name:displayName,season:def.season});segmentCount+=edges.length;
+    const englishName=englishNames[index];
+    const label=createConstellationLabel(THREE,def.name,englishName);label.visible=false;label.position.copy(direction).multiplyScalar(SKY_RADIUS*.985);group.add(label);
+    tracked.push({group,label,centre:direction,lineMaterial,code:def.code,name:def.name,englishName,season:def.season});segmentCount+=edges.length;
   });
   const frustum=new THREE.Frustum(),vp=new THREE.Matrix4(),cameraDirection=new THREE.Vector3();
   function identifyConstellation(camera){camera.updateMatrixWorld(true);camera.getWorldDirection(cameraDirection);let nearest=null,nearestAngle=Infinity;
     for(const item of tracked){const d=item.centre.clone().multiplyScalar(SKY_RADIUS).sub(camera.position).normalize(),a=d.angleTo(cameraDirection);if(a<nearestAngle){nearestAngle=a;nearest=item;}}
     const hv=THREE.MathUtils.degToRad(camera.fov*.5),hh=Math.atan(Math.tan(hv)*camera.aspect);
-    return !nearest||nearestAngle>Math.max(hv,hh)*.82?null:{code:nearest.code,name:nearest.name,season:nearest.season,isSun:false};}
+    return !nearest||nearestAngle>Math.max(hv,hh)*.82?null:{code:nearest.code,name:nearest.name,englishName:nearest.englishName,season:nearest.season,isSun:false};}
   function updateVisibility(camera,enabled=true,activeCode=''){root.visible=true;camera.updateMatrixWorld(true);camera.matrixWorldInverse.copy(camera.matrixWorld).invert();vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);frustum.setFromProjectionMatrix(vp);
     const active=tracked.find(x=>x.code===activeCode);for(const item of tracked){item.group.visible=true;const on=item===active;item.lineMaterial.opacity=enabled?(on?0.96:0.34):0;item.label.visible=enabled&&on&&frustum.containsPoint(item.label.position);}}
   return {count:tracked.length,segments:segmentCount,group:root,updateVisibility,identifyConstellation,missingConstellations:[]};
