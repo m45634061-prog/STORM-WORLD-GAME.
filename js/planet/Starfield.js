@@ -578,7 +578,11 @@ function addConstellationLines(THREE, scene, records) {
         const start = apparentDirection(equatorialToScene(THREE, first.x, first.y, first.z));
         const end = apparentDirection(equatorialToScene(THREE, second.x, second.y, second.z));
         const angle = start.angleTo(end);
-        if (!Number.isFinite(angle) || angle < 0.0001) continue;
+        // At the Tempestas-4 observer origin, nearby stars can shift far from
+        // their Earth-view positions. Do not draw misleading cross-sky chords
+        // when a catalogue pair is no longer a visually local constellation link.
+        const maxLocalLinkAngle = THREE.MathUtils.degToRad(8);
+        if (!Number.isFinite(angle) || angle < 0.0001 || angle > maxLocalLinkAngle) continue;
 
         const steps = Math.max(2, Math.ceil(angle / THREE.MathUtils.degToRad(2)));
         for (let step = 0; step < steps; step++) {
