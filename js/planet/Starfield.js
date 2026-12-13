@@ -597,7 +597,7 @@ function createConstellationLabel(THREE, name) {
     map: texture, transparent: true, depthTest: false,
     depthWrite: false, toneMapped: false
   }));
-  sprite.scale.set(1500, 375, 1);
+  sprite.scale.set(900, 225, 1);
   sprite.renderOrder = 20;
   sprite.visible = false;
   return sprite;
@@ -667,29 +667,48 @@ function addConstellationLines(THREE, scene, records) {
 
     const label = createConstellationLabel(THREE, pattern.name);
     constellation.add(label);
+    const starPositions = [...memberDirections.values()].map(direction => direction.clone().multiplyScalar(lineRadius));
+    const centerDirection = starPositions.reduce((sum, position) => sum.add(position), new THREE.Vector3());
+    if (centerDirection.lengthSq() > 0) centerDirection.normalize();
     tracked.push({
       group: constellation,
       label,
-      stars: [...memberDirections.values()].map(direction => direction.clone().multiplyScalar(lineRadius))
+      stars: starPositions,
+      centerDirection
     });
   }
 
   const frustum = new THREE.Frustum();
   const viewProjection = new THREE.Matrix4();
+  const cameraDirection = new THREE.Vector3();
   const center = new THREE.Vector3();
   function updateVisibility(camera) {
     camera.updateMatrixWorld(true);
     camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
     viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     frustum.setFromProjectionMatrix(viewProjection);
+    camera.getWorldDirection(cameraDirection);
+
+    // Display only the constellation nearest the centre of the camera view.
+    // This prevents neighbouring patterns and their names from piling up.
+    let activeItem = null;
+    let bestAlignment = Math.cos(THREE.MathUtils.degToRad(22));
     for (const item of tracked) {
-      // Show a constellation as one complete object: hide the entire group
-      // unless every catalogue star in its pattern is inside the camera view.
       const allStarsInView = item.stars.length >= 2 &&
         item.stars.every(position => frustum.containsPoint(position));
-      item.group.visible = allStarsInView;
-      item.label.visible = allStarsInView;
       if (!allStarsInView) continue;
+      const alignment = cameraDirection.dot(item.centerDirection);
+      if (alignment > bestAlignment) {
+        bestAlignment = alignment;
+        activeItem = item;
+      }
+    }
+
+    for (const item of tracked) {
+      const isActive = item === activeItem;
+      item.group.visible = isActive;
+      item.label.visible = isActive;
+      if (!isActive) continue;
       center.set(0, 0, 0);
       for (const position of item.stars) center.add(position);
       if (center.lengthSq() > 0) {
