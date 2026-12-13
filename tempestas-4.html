@@ -197,16 +197,26 @@ function createGeographyMask() {
     }
     return {minX,minY,maxX,maxY};
   };
-  const pointInPolygon = (x,y,poly,bounds) => {
-    // Most mask pixels are ocean: reject them before scanning coastline edges.
-    if (x<bounds.minX || x>bounds.maxX || y<bounds.minY || y>bounds.maxY) return false;
+  const polygonCoverage = (x,y,poly,bounds,softness=0.018) => {
+    // Rounded signed-distance coastline: softens polygon corners without adding
+    // expensive mesh detail or turning the land into photorealistic terrain.
+    if (x<bounds.minX-softness || x>bounds.maxX+softness ||
+        y<bounds.minY-softness || y>bounds.maxY+softness) return 0;
     let inside = false;
+    let minDistanceSq = Infinity;
     for (let i=0,j=poly.length-1;i<poly.length;j=i++) {
       const a=poly[i], b=poly[j];
+      const dx=b[0]-a[0], dy=b[1]-a[1];
+      const lengthSq=dx*dx+dy*dy;
+      const t=lengthSq>0?THREE.MathUtils.clamp(((x-a[0])*dx+(y-a[1])*dy)/lengthSq,0,1):0;
+      const ex=x-(a[0]+dx*t), ey=y-(a[1]+dy*t);
+      minDistanceSq=Math.min(minDistanceSq,ex*ex+ey*ey);
       if (((a[1]>y)!==(b[1]>y)) &&
           (x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])) inside=!inside;
     }
-    return inside;
+    const distance=Math.sqrt(minDistanceSq)*(inside?1:-1);
+    const t=THREE.MathUtils.clamp((distance+softness)/(2*softness),0,1);
+    return t*t*(3-2*t);
   };
   const scalePolygon = (poly, factor) => {
     const center = poly.reduce((sum,p) => [sum[0]+p[0]/poly.length, sum[1]+p[1]/poly.length], [0,0]);
@@ -236,27 +246,25 @@ function createGeographyMask() {
     return result;
   };
   // Enlarge both story continents without moving their centers or changing the ocean between them.
-  const expandedNorthContinent = smoothClosedPolygon(scalePolygon(northContinent, 1.18));
-  const expandedSouthContinent = smoothClosedPolygon(scalePolygon(southContinent, 1.18));
+  const expandedNorthContinent = scalePolygon(northContinent, 1.18);
+  const expandedSouthContinent = scalePolygon(southContinent, 1.18);
   const smooth = (a,b,v) => {
     const t=THREE.MathUtils.clamp((v-a)/(b-a),0,1);
     return t*t*(3-2*t);
   };
   // Broad domain warping bends the coastlines into coves, peninsulas and broken shelves.
   const coastNoise = (x,y) =>
-    0.046*Math.sin(x*13+y*9)+
-    0.031*Math.sin(x*29-y*23)+
-    0.019*Math.cos(y*57+x*47)+
-    0.011*Math.sin(x*103+y*89)+
-    0.006*Math.cos(x*167-y*139)+
-    0.003*Math.sin(x*251+y*223);
+    // Broad, playful coastline bends: rounded coves and capes, not noisy jagged pixels.
+    0.040*Math.sin(x*9+y*7)+
+    0.024*Math.sin(x*19-y*15)+
+    0.010*Math.cos(y*31+x*27);
   const rearContinent = [
     [-2.82,0.54],[-2.55,0.66],[-2.25,0.61],[-2.02,0.48],
     [-1.88,0.25],[-1.98,0.05],[-1.82,-0.16],[-1.98,-0.42],
     [-2.24,-0.55],[-2.53,-0.47],[-2.78,-0.27],[-2.96,-0.02],
     [-3.02,0.25]
   ];
-  const expandedRearContinent = smoothClosedPolygon(scalePolygon(rearContinent, 1.10));
+  const expandedRearContinent = scalePolygon(rearContinent, 1.10);
   const northBounds = polygonBounds(expandedNorthContinent);
   const southBounds = polygonBounds(expandedSouthContinent);
   const rearBounds = polygonBounds(expandedRearContinent);
@@ -281,10 +289,10 @@ function createGeographyMask() {
       // small irregularities instead of rounded geometric tiles.
       const coastWarpX=coastNoise(wx+1.7,wy-0.8);
       const coastWarpY=coastNoise(wy+2.3,wx-1.1);
-      const north=pointInPolygon(wx+coastWarpX,wy+coastWarpY,expandedNorthContinent,northBounds);
-      const south=pointInPolygon(wx-coastWarpY*0.9,wy+coastWarpX*0.85,expandedSouthContinent,southBounds);
+      const north=polygonCoverage(wx+coastWarpX,wy+coastWarpY,expandedNorthContinent,northBounds,0.020);
+      const south=polygonCoverage(wx-coastWarpY*0.9,wy+coastWarpX*0.85,expandedSouthContinent,southBounds,0.020);
       // A third, broad landmass gives the far hemisphere a real coastline and interior.
-      const rear=pointInPolygon(wx+coastWarpX*0.8,wy-coastWarpY*0.8,expandedRearContinent,rearBounds);
+      const rear=polygonCoverage(wx+coastWarpX*0.8,wy-coastWarpY*0.8,expandedRearContinent,rearBounds,0.020);
       // A broken volcanic chain follows the central ocean ridge.
       let islands=0;
       for (let n=0;n<ridgeIslands.length;n++) {
