@@ -240,7 +240,10 @@ export const planetTerrainFragmentShader = `
       return;
     }
 
-    float beach=1.0-smoothstep(4.0,48.0,vHeight);
+    // A narrow wet-rock shoreline band follows the moving sea level.
+    // Heights are in metres; the transition stays smooth across LOD patches.
+    float shoreHeight=max(vHeight-uSeaLevel,0.0);
+    float beach=1.0-smoothstep(2.0,26.0,shoreHeight);
     float polarIce=smoothstep(0.78,0.94,vLatitude);
     float highPeak=smoothstep(185.0,390.0,vHeight);
 
@@ -257,11 +260,13 @@ export const planetTerrainFragmentShader = `
     vec3 rustDesert=vec3(0.52,0.34,0.22);
     vec3 highPeakColor=vec3(0.65,0.70,0.75);
 
+    float lowlandBand=1.0-smoothstep(55.0,155.0,vHeight);
     float rustMask=smoothstep(0.025,0.19,macro+mineral*0.42)
                   *(1.0-smoothstep(0.70,0.94,vLatitude));
+    float lowlandRust=rustMask*lowlandBand;
     float basaltVariation=smoothstep(-0.12,0.20,macro+ridge*0.22);
     vec3 landColor=mix(coastDark,basaltRock,smoothstep(0.08,0.42,vHeight));
-    landColor=mix(landColor,rustDesert,rustMask*0.62);
+    landColor=mix(landColor,rustDesert,lowlandRust*0.72);
     landColor=mix(landColor,basaltRock,basaltVariation*0.28);
     landColor=mix(landColor,highPeakColor,max(highPeak,polarIce)*0.88);
     landColor*=1.0+clamp(micro,-0.035,0.035);
