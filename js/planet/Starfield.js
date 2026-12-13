@@ -209,7 +209,7 @@ function createProceduralBackground(THREE, scene, count = 6000) {
   scene.add(points);
 }
 
-export async function createTempestasStarfield(THREE, scene) {
+export async function createTempestasStarfield(THREE, scene, planetConfig) {
   addGalacticGlow(THREE, scene);
   createProceduralBackground(THREE, scene, 6000);
 
@@ -219,6 +219,14 @@ export async function createTempestasStarfield(THREE, scene) {
     const response = await fetch('./js/planet/data/tempestas-hyg-stars.json', { cache: 'force-cache' });
     if (!response.ok) throw new Error(`HYG catalogue request failed: ${response.status}`);
     const catalog = await response.json();
+    const expected = planetConfig?.coordinatesLY;
+    const stored = catalog.observer?.galacticCartesianLY;
+    if (!expected || !stored ||
+        Math.abs(expected.x - stored.x) > 0.001 ||
+        Math.abs(expected.y - stored.y) > 0.001 ||
+        Math.abs(expected.z - stored.z) > 0.001) {
+      throw new Error('HYG star data does not match the active Tempestas-4 coordinates in planet-config.js');
+    }
     const records = [...(catalog.stars || []), ...(catalog.specialStars || [])].map(row => ({
       id: row[0], x: row[1], y: row[2], z: row[3],
       magnitude: row[4], colorIndex: row[5], name: row[6] || '',
