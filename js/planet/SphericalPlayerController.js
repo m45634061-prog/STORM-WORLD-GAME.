@@ -4,8 +4,8 @@ import { createTerrainHeightSampler } from './TerrainHeightSampler.js';
 /**
  * Lightweight spherical first-person controller for Tempestas-4.
  * Movement is integrated in planet-local space so the surface and gravity
- * rotate together with the planet. Terrain collision is a later layer;
- * this first controller uses a stable spherical ground shell.
+ * rotate together with the planet. Ground contact follows the same CPU
+ * terrain-height function used to place vegetation and crystals.
  */
 export class SphericalPlayerController {
   constructor({
@@ -236,7 +236,7 @@ export class SphericalPlayerController {
     }
     this.jumpQueued = false;
 
-    // Correct inverse-square gravity, using the planet's actual 5,642 km radius.
+    // Correct inverse-square gravity, using the configured 5.642 km planetary radius.
     const distance = Math.max(this.position.length(), this.radius);
     const gravityNow = this.gravity * (this.radius * this.radius) / (distance * distance);
     this.velocity.addScaledVector(this.up, -gravityNow * dt);
