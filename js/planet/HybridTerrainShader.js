@@ -105,36 +105,39 @@ export const planetTerrainVertexShader = `
     // Five octaves of fine rock structure: progressively smaller and less repetitive.
     float fineDetail=0.0;
     float detailAmplitude=1.0;
-    float detailFrequency=8.0;
-    for(int octave=0;octave<5;octave++){
+    float detailFrequency=2.5;
+    for(int octave=0;octave<4;octave++){
       fineDetail+=noise3(terrainDirection*uNoiseScale*detailFrequency)*detailAmplitude;
       detailFrequency*=2.0;
       detailAmplitude*=0.5;
     }
     // Higher-frequency ridged bands form broken mountain chains instead of soft blobs.
-    float ridgeA=pow(1.0-abs(noise3(terrainDirection*uNoiseScale*3.2)),2.15);
-    float ridgeB=pow(1.0-abs(noise3(terrainDirection*uNoiseScale*7.0+vec3(11.0,4.0,7.0))),2.35);
-    float ridgeC=pow(1.0-abs(noise3(terrainDirection*uNoiseScale*14.0+vec3(3.0,17.0,5.0))),2.55);
+    float ridgeA=pow(1.0-abs(noise3(terrainDirection*uNoiseScale*2.4)),2.0);
+    float ridgeB=pow(1.0-abs(noise3(terrainDirection*uNoiseScale*4.6+vec3(11.0,4.0,7.0))),2.15);
+    float ridgeC=pow(1.0-abs(noise3(terrainDirection*uNoiseScale*7.0+vec3(3.0,17.0,5.0))),2.3);
     // Large-scale continental relief: broad uplands remain readable from orbit,
     // while the higher-frequency terms add connected mountain systems.
     float continental=smoothstep(-0.18,0.48,macro);
     float mountainBelts=smoothstep(0.16,0.46,ridgeA+macro*0.30);
-    float ridgeRelief=ridgeA*520.0+ridgeB*230.0+ridgeC*95.0;
-    float inlandRelief=continental*360.0
-                      +mountainBelts*720.0
+    // Keep terrain wavelengths above the vertex sampling limit. The former
+    // high-frequency ridge/detail amplitudes aliased on the 96-segment base mesh,
+    // producing needle-like spikes instead of continuous mountain slopes.
+    float ridgeRelief=ridgeA*150.0+ridgeB*55.0+ridgeC*12.0;
+    float inlandRelief=continental*105.0
+                      +mountainBelts*235.0
                       +ridgeRelief
-                      +fineDetail*18.0;
+                      +fineDetail*2.5;
     // Plateau provinces rise into broad, gently uneven tablelands. Their edges
     // blend into surrounding terrain instead of forming artificial stair steps.
     float plateauField=noise3(terrainDirection*1.35+vec3(21.0,8.0,14.0));
-    float plateauTop=760.0+plateauField*210.0
-                    +noise3(terrainDirection*4.2+vec3(5.0,19.0,2.0))*65.0;
+    float plateauTop=390.0+plateauField*85.0
+                    +noise3(terrainDirection*3.2+vec3(5.0,19.0,2.0))*28.0;
     float plateauWeight=smoothstep(0.30,0.76,vPlateauBiome)*0.82;
     inlandRelief=mix(inlandRelief,max(inlandRelief,plateauTop),plateauWeight);
     // Tectonic basins form broad, deep depressions without flattening whole regions.
     float basinField=noise3(terrainDirection*2.15+vec3(18.0,6.0,11.0));
     float basin=smoothstep(0.50,0.78,basinField)*(1.0-smoothstep(0.76,0.94,vPlateauBiome));
-    inlandRelief=clamp(inlandRelief-basin*260.0,-180.0,2200.0);
+    inlandRelief=clamp(inlandRelief-basin*95.0,-90.0,850.0);
     // A wide, submerged shelf eases into low coastal land; no fixed uplift is applied to the whole continent.
     float coastalSlope=smoothstep(0.30,0.70,landMask);
     float rawHeight=-80.0+coastalSlope*(100.0+inlandRelief);
