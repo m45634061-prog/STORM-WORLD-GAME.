@@ -152,6 +152,7 @@ function createGeographyMask() {
     [-2.24,-0.55],[-2.53,-0.47],[-2.78,-0.27],[-2.96,-0.02],
     [-3.02,0.25]
   ];
+  const expandedRearContinent = scalePolygon(rearContinent, 1.10);
   const rearArchipelago = [
     [-1.62,0.72,0.085,0.075],[-1.48,0.47,0.10,0.08],
     [-1.58,0.12,0.075,0.10],[-1.48,-0.25,0.09,0.11],
@@ -173,7 +174,7 @@ function createGeographyMask() {
       const north=pointInPolygon(wx+jitter,wy-jitter*0.4,expandedNorthContinent);
       const south=pointInPolygon(wx-jitter,wy+jitter*0.5,expandedSouthContinent);
       // A third, broad landmass gives the far hemisphere a real coastline and interior.
-      const rear=pointInPolygon(wx+jitter*0.6,wy-jitter*0.5,scalePolygon(rearContinent,1.10));
+      const rear=pointInPolygon(wx+jitter*0.6,wy-jitter*0.5,expandedRearContinent);
       // A broken volcanic chain follows the central ocean ridge.
       let islands=0;
       for (let n=0;n<ridgeIslands.length;n++) {
