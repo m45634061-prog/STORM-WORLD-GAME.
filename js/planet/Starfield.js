@@ -282,8 +282,8 @@ export async function createTempestasStarfield(THREE, scene, planetConfig) {
   let solIncluded = false;
   try {
     const [response, figureResponse] = await Promise.all([
-      fetch('./js/planet/data/tempestas-hyg-stars.json', { cache: 'force-cache' }),
-      fetch('./js/planet/data/iau-constellation-stick-figures.json', { cache: 'force-cache' })
+      fetch('./js/planet/data/tempestas-hyg-stars.json', { cache: 'no-store' }),
+      fetch('./js/planet/data/iau-constellation-stick-figures.json', { cache: 'no-store' })
     ]);
     if (!response.ok) throw new Error(`HYG catalogue request failed: ${response.status}`);
     if (!figureResponse.ok) throw new Error(`Constellation stick-figure data request failed: ${figureResponse.status}`);
