@@ -215,16 +215,21 @@ function addConstellationLines(THREE, scene, records, figureData) {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
     // Each constellation owns its material so its brightness can change independently.
-    const lineMaterial = new THREE.LineBasicMaterial({
+    const lineMaterial = new THREE.LineDashedMaterial({
       color: 0x38bdf8,
       transparent: true,
-      opacity: 0.04,
+      opacity: 0.2,
+      dashSize: 180,
+      gapSize: 120,
+      scale: 1,
+      linewidth: 1,
       depthTest: true,
       depthWrite: false,
       toneMapped: false
     });
     const lines = new THREE.LineSegments(geometry, lineMaterial);
-    lines.name = 'Official HIP star connections';
+    lines.computeLineDistances();
+    lines.name = 'Official HIP star connections · dashed';
     lines.frustumCulled = false;
     lines.renderOrder = 3;
     group.add(lines);
@@ -253,26 +258,17 @@ function addConstellationLines(THREE, scene, records, figureData) {
     viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     frustum.setFromProjectionMatrix(viewProjection);
 
-    // Only the constellation identified at the screen centre receives a clear spotlight.
-    // Other nearby constellations remain barely visible to avoid a web-like background.
+    // Show exactly one constellation: the IAU region at the centre of the screen.
+    // All other constellation groups remain fully hidden to prevent giant overlapping patterns.
     const activeItem = tracked.find(item =>
       item.code === activeCode && cameraDirection.angleTo(item.centre) <= maxConstellationAngle
     );
 
     for (const item of tracked) {
-      const angle = cameraDirection.angleTo(item.centre);
-      const inPointingCone = angle <= maxConstellationAngle;
-      item.group.visible = inPointingCone;
-
-      if (item === activeItem) {
-        const t = THREE.MathUtils.clamp(1 - angle / maxConstellationAngle, 0, 1);
-        const smooth = t * t * (3 - 2 * t);
-        item.lineMaterial.opacity = 0.06 + 0.29 * smooth;
-        item.label.visible = frustum.containsPoint(item.label.position);
-      } else {
-        item.lineMaterial.opacity = 0.04;
-        item.label.visible = false;
-      }
+      const isActive = item === activeItem;
+      item.group.visible = isActive;
+      item.lineMaterial.opacity = isActive ? 0.2 : 0;
+      item.label.visible = isActive && frustum.containsPoint(item.label.position);
     }
   }
 
