@@ -570,34 +570,58 @@ function addConstellationLines(THREE, scene, records) {
     // relative to one another when the observer is outside the Solar System.
     const apparentDirection = direction => direction.clone().normalize();
 
+    // Keep only coherent, multi-link fragments. A single surviving edge is
+    // not enough to identify a constellation and creates distracting stray rays.
+    const maxLocalLinkAngle = THREE.MathUtils.degToRad(4);
+    let validPatternEdges = 0;
+
     for (const chain of pattern.lines) {
+      let run = [];
+      let runEdges = 0;
+      const flushRun = () => {
+        if (runEdges >= 2) {
+          for (const edge of run) vertices.push(...edge);
+          validPatternEdges += runEdges;
+        }
+        run = [];
+        runEdges = 0;
+      };
+
       for (let i = 0; i < chain.length - 1; i++) {
         const first = byHip.get(String(chain[i]));
         const second = byHip.get(String(chain[i + 1]));
-        if (!first || !second) continue;
+        if (!first || !second) {
+          flushRun();
+          continue;
+        }
         const start = apparentDirection(equatorialToScene(THREE, first.x, first.y, first.z));
         const end = apparentDirection(equatorialToScene(THREE, second.x, second.y, second.z));
         const angle = start.angleTo(end);
-        // At the Tempestas-4 observer origin, nearby stars can shift far from
-        // their Earth-view positions. Do not draw misleading cross-sky chords
-        // when a catalogue pair is no longer a visually local constellation link.
-        const maxLocalLinkAngle = THREE.MathUtils.degToRad(8);
-        if (!Number.isFinite(angle) || angle < 0.0001 || angle > maxLocalLinkAngle) continue;
+        if (!Number.isFinite(angle) || angle < 0.0001 || angle > maxLocalLinkAngle) {
+          flushRun();
+          continue;
+        }
 
-        const steps = Math.max(2, Math.ceil(angle / THREE.MathUtils.degToRad(2)));
+        const steps = Math.max(2, Math.ceil(angle / THREE.MathUtils.degToRad(1.5)));
+        const edgeVertices = [];
         for (let step = 0; step < steps; step++) {
           const p1 = start.clone().lerp(end, step / steps).normalize().multiplyScalar(lineRadius);
           const p2 = start.clone().lerp(end, (step + 1) / steps).normalize().multiplyScalar(lineRadius);
-          vertices.push(p1.x,p1.y,p1.z,p2.x,p2.y,p2.z);
+          edgeVertices.push(p1.x,p1.y,p1.z,p2.x,p2.y,p2.z);
         }
-        segmentCount += steps;
+        run.push(edgeVertices);
+        runEdges++;
       }
+      flushRun();
     }
 
-    // Count every IAU constellation, including regions without a published
-    // stick figure or with catalogue stars missing from this local subset.
+    // Count the catalogue's 88 regions, but draw only recognizable patterns.
     added++;
-    if (memberDirections.size === 0) continue;
+    if (memberDirections.size === 0 || validPatternEdges < 2) {
+      constellation.visible = false;
+      continue;
+    }
+    segmentCount += validPatternEdges;
 
     if (vertices.length) {
       const geometry = new THREE.BufferGeometry();
@@ -626,7 +650,7 @@ function addConstellationLines(THREE, scene, records) {
   const center = new THREE.Vector3();
   const centerDirection = new THREE.Vector3();
   const cameraDirection = new THREE.Vector3();
-  const maxConstellationAngle = THREE.MathUtils.degToRad(30);
+  const maxConstellationAngle = THREE.MathUtils.degToRad(18);
   function updateVisibility(camera, enabled = true) {
     root.visible = enabled;
     if (!enabled) return;
@@ -636,7 +660,7 @@ function addConstellationLines(THREE, scene, records) {
     viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     frustum.setFromProjectionMatrix(viewProjection);
     for (const item of tracked) {
-      // Only show constellations whose centre is within 30 degrees of the
+      // Only show constellations whose centre is within 18 degrees of the
       // camera's viewing direction. Star positions remain catalogue-accurate.
       if (item.stars.length === 0) {
         item.group.visible = false;
