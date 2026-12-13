@@ -19,7 +19,8 @@ export class SphericalPlayerController {
     eyeHeight = 18,
     moveAcceleration = 95,
     maxSpeed = 58,
-    jumpSpeed = 54
+    jumpSpeed = 54,
+    viewElement = null
   }) {
     this.camera = camera;
     this.planet = planet;
@@ -34,6 +35,10 @@ export class SphericalPlayerController {
     this.moveAcceleration = moveAcceleration;
     this.maxSpeed = maxSpeed;
     this.jumpSpeed = jumpSpeed;
+    this.viewElement = viewElement;
+    this.pitch = 0;
+    this.pointerId = null;
+    this.lastPointer = new THREE.Vector2();
     this.active = false;
     this.grounded = true;
     this.energy = 100;
@@ -69,6 +74,27 @@ export class SphericalPlayerController {
     window.addEventListener('keydown', this._onKeyDown, { passive: false });
     window.addEventListener('keyup', this._onKeyUp);
     window.addEventListener('blur', this._onBlur);
+    this._onPointerDown = event => {
+      if (!this.active || event.button !== 0) return;
+      this.pointerId = event.pointerId;
+      this.lastPointer.set(event.clientX,event.clientY);
+      this.viewElement?.setPointerCapture?.(event.pointerId);
+    };
+    this._onPointerMove = event => {
+      if (!this.active || event.pointerId !== this.pointerId) return;
+      const dx = event.clientX - this.lastPointer.x;
+      const dy = event.clientY - this.lastPointer.y;
+      this.lastPointer.set(event.clientX,event.clientY);
+      this.heading.applyAxisAngle(this.up, -dx * 0.0045).normalize();
+      this.pitch = Math.max(-0.85,Math.min(0.85,this.pitch - dy * 0.003));
+    };
+    this._onPointerUp = event => {
+      if (event.pointerId === this.pointerId) this.pointerId = null;
+    };
+    this.viewElement?.addEventListener('pointerdown',this._onPointerDown);
+    this.viewElement?.addEventListener('pointermove',this._onPointerMove);
+    this.viewElement?.addEventListener('pointerup',this._onPointerUp);
+    this.viewElement?.addEventListener('pointercancel',this._onPointerUp);
 
     this._moveButtons = [...document.querySelectorAll('[data-move]')];
     this._moveButtons.forEach(button => {
@@ -137,6 +163,7 @@ export class SphericalPlayerController {
       this.heading.set(1, 0, 0).addScaledVector(this.up, -this.up.x);
     }
     this.heading.normalize();
+    this.pitch = 0;
     this.velocity.set(0, 0, 0);
     this.grounded = true;
     this.active = true;
@@ -247,8 +274,10 @@ export class SphericalPlayerController {
     this.heading.addScaledVector(this.up, -this.heading.dot(this.up)).normalize();
     this._localTarget.copy(this.position).addScaledVector(this.up, this.eyeHeight);
     this._worldEye.copy(this.planet.localToWorld(this._localTarget.clone()));
+    const lookDirection = this.heading.clone().multiplyScalar(Math.cos(this.pitch))
+      .addScaledVector(this.up, Math.sin(this.pitch)).normalize();
     const worldForwardPoint = this.planet.localToWorld(
-      this._localTarget.clone().add(this.heading)
+      this._localTarget.clone().add(lookDirection)
     );
     const worldUpPoint = this.planet.localToWorld(
       this._localTarget.clone().add(this.up)
@@ -266,5 +295,9 @@ export class SphericalPlayerController {
     window.removeEventListener('keydown', this._onKeyDown);
     window.removeEventListener('keyup', this._onKeyUp);
     window.removeEventListener('blur', this._onBlur);
+    this.viewElement?.removeEventListener('pointerdown',this._onPointerDown);
+    this.viewElement?.removeEventListener('pointermove',this._onPointerMove);
+    this.viewElement?.removeEventListener('pointerup',this._onPointerUp);
+    this.viewElement?.removeEventListener('pointercancel',this._onPointerUp);
   }
 }
