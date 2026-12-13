@@ -583,70 +583,98 @@ function addConstellationLines(THREE, scene, records) {
   const group = new THREE.Group();
   group.name = 'Tempestas-4 Constellation Lines';
   scene.add(group);
+
   const byHip = new Map(records.filter(row => row.hip).map(row => [String(row.hip), row]));
   let added = 0;
   let segmentCount = 0;
   const lineRadius = SKY_RADIUS * 0.996;
-  const maxConnectionAngle = THREE.MathUtils.degToRad(14);
-  const arcStepAngle = THREE.MathUtils.degToRad(3);
+  const maxConnectionAngle = THREE.MathUtils.degToRad(10);
+  const maxLinksPerStar = 2;
 
-  // Draw each connection as a short great-circle arc on the celestial sphere.
-  // This prevents long straight chords from cutting across the sky.
-  const appendArc = (vertices, start, end, angle) => {
-    const sinAngle = Math.sin(angle);
-    const steps = Math.max(1, Math.ceil(angle / arcStepAngle));
-    const pointAt = t => {
-      let direction;
-      if (angle < 1e-6 || Math.abs(sinAngle) < 1e-6) {
-        direction = start.clone().lerp(end, t).normalize();
-      } else {
-        const wa = Math.sin((1 - t) * angle) / sinAngle;
-        const wb = Math.sin(t * angle) / sinAngle;
-        direction = start.clone().multiplyScalar(wa).addScaledVector(end, wb).normalize();
-      }
-      return direction.multiplyScalar(lineRadius);
-    };
-    for (let step = 0; step < steps; step++) {
-      const a = pointAt(step / steps);
-      const b = pointAt((step + 1) / steps);
-      vertices.push(a.x, a.y, a.z, b.x, b.y, b.z);
-    }
-    return steps;
-  };
-
+  // Rebuild each constellation from its own member stars as actually seen
+  // from Tempestas-4. The old Earth-view stick-figure order is deliberately
+  // not reused: it becomes misleading after moving the observer 120 light-years.
   for (const pattern of CONSTELLATION_PATTERNS) {
-    const vertices = [];
-    let hasCatalogConnections = false;
-    for (const polyline of pattern.lines) {
-      for (let i = 0; i < polyline.length - 1; i++) {
-        const a = byHip.get(String(polyline[i]));
-        const b = byHip.get(String(polyline[i + 1]));
-        if (!a || !b) continue;
-        hasCatalogConnections = true;
+    const hipIds = [...new Set(pattern.lines.flat().map(String))];
+    const stars = hipIds
+      .map(hip => byHip.get(hip))
+      .filter(Boolean)
+      .map(row => ({
+        hip: String(row.hip),
+        direction: new THREE.Vector3(row.x, row.y, row.z).normalize()
+      }));
 
-        const da = new THREE.Vector3(a.x, a.y, a.z).normalize();
-        const db = new THREE.Vector3(b.x, b.y, b.z).normalize();
-        const angle = Math.acos(THREE.MathUtils.clamp(da.dot(db), -1, 1));
+    // Keep the catalogue count stable: these are the same 79 groups that
+    // contain at least two catalogue member stars.
+    if (stars.length < 2) continue;
+    added++;
 
-        // Ignore only exceptionally wide links; keep the constellation itself
-        // in the catalogue/count, so the total number of constellations is stable.
-        if (angle > maxConnectionAngle) continue;
-        segmentCount += appendArc(vertices, da, db, angle);
+    // Generate only short, nearest angular candidates within this group.
+    // A shortest-first, degree-limited forest forms simple chains/pairs rather
+    // than a dense web of crossing or arbitrary-looking connections.
+    const candidates = [];
+    for (let i = 0; i < stars.length; i++) {
+      for (let j = i + 1; j < stars.length; j++) {
+        const dot = THREE.MathUtils.clamp(
+          stars[i].direction.dot(stars[j].direction), -1, 1
+        );
+        const angle = Math.acos(dot);
+        if (angle <= maxConnectionAngle) candidates.push({ i, j, angle });
       }
     }
+    candidates.sort((a, b) => a.angle - b.angle);
 
-    if (hasCatalogConnections) added++;
+    const parent = stars.map((_, index) => index);
+    const findRoot = index => {
+      while (parent[index] !== index) {
+        parent[index] = parent[parent[index]];
+        index = parent[index];
+      }
+      return index;
+    };
+    const degree = stars.map(() => 0);
+    const vertices = [];
+
+    for (const edge of candidates) {
+      if (degree[edge.i] >= maxLinksPerStar || degree[edge.j] >= maxLinksPerStar) continue;
+      const rootA = findRoot(edge.i);
+      const rootB = findRoot(edge.j);
+      if (rootA === rootB) continue;
+
+      parent[rootB] = rootA;
+      degree[edge.i]++;
+      degree[edge.j]++;
+
+      // Draw the short great-circle arc on the celestial sphere.
+      const start = stars[edge.i].direction;
+      const end = stars[edge.j].direction;
+      const sinAngle = Math.sin(edge.angle);
+      const steps = Math.max(1, Math.ceil(edge.angle / THREE.MathUtils.degToRad(3)));
+      const pointAt = t => {
+        const wa = Math.sin((1 - t) * edge.angle) / sinAngle;
+        const wb = Math.sin(t * edge.angle) / sinAngle;
+        return start.clone().multiplyScalar(wa)
+          .addScaledVector(end, wb).normalize().multiplyScalar(lineRadius);
+      };
+      for (let step = 0; step < steps; step++) {
+        const a = pointAt(step / steps);
+        const b = pointAt((step + 1) / steps);
+        vertices.push(a.x, a.y, a.z, b.x, b.y, b.z);
+      }
+      segmentCount += steps;
+    }
+
     if (!vertices.length) continue;
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
     const lines = new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({
       color: 0x4a7c9b,
       transparent: true,
-      opacity: 0.18,
+      opacity: 0.22,
       depthWrite: false,
       toneMapped: false
     }));
-    lines.name = `Constellation · ${pattern.name} · IAU/HIP`;
+    lines.name = `Constellation · ${pattern.name} · Tempestas-4 apparent sky`;
     lines.frustumCulled = false;
     lines.renderOrder = 2;
     group.add(lines);
