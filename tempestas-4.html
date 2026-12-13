@@ -21,6 +21,22 @@ button{margin-top:12px;border:0;border-radius:7px;padding:10px 14px;background:#
 <body>
 <div id="view"></div>
 <div id="loading">جاري إنشاء Tempestas-4 الكروي...</div>
+<script>
+  // Surface startup failures instead of leaving the loading screen spinning forever.
+  window.addEventListener('error', (event) => {
+    const loading = document.getElementById('loading');
+    if (!loading) return;
+    loading.textContent = 'تعذّر تشغيل Tempestas-4: ' + (event.message || 'خطأ JavaScript');
+    loading.style.color = '#ff9b9b';
+  });
+  window.addEventListener('unhandledrejection', (event) => {
+    const loading = document.getElementById('loading');
+    if (!loading) return;
+    const reason = event.reason;
+    loading.textContent = 'تعذّر تحميل أحد مكونات Tempestas-4: ' + (reason?.message || String(reason));
+    loading.style.color = '#ff9b9b';
+  });
+</script>
 <div id="playerTag">المستكشف · جاهز للتحرك</div>
 <div id="playHud">
   <div id="movePad">
