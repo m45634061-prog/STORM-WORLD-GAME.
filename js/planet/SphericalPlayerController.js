@@ -51,6 +51,7 @@ export class SphericalPlayerController {
     this._localTarget = new THREE.Vector3();
     this._imageData = null;
     this._terrainSampleElapsed = 0;
+    this.acidExposure = false;
     this._bindInput();
   }
 
@@ -175,7 +176,7 @@ export class SphericalPlayerController {
     if (this.move.lengthSq() > 1) this.move.normalize();
   }
 
-  update(delta) {
+  update(delta, tideLevel = 3.2) {
     if (!this.active) return;
     const dt = Math.min(delta, 0.033);
     this.up.copy(this.position).normalize();
@@ -212,7 +213,13 @@ export class SphericalPlayerController {
     const surfaceDirection = this.position.clone().normalize();
     this._terrainSampleElapsed += dt;
     if (this._terrainSampleElapsed >= 0.08) {
-      this.surfaceRadius = this.radius + this.terrainSampler.getHeight(surfaceDirection) + this.surfaceOffset;
+      const terrainHeight = this.terrainSampler.getHeight(surfaceDirection);
+      const biome = this.terrainSampler.getBiome(surfaceDirection);
+      this.acidExposure = biome[0] < 0.30 || terrainHeight < tideLevel;
+      this.surfaceRadius = this.radius + Math.max(terrainHeight, tideLevel) + this.surfaceOffset;
+      this.energy = this.acidExposure
+        ? Math.max(0, this.energy - dt * 8)
+        : Math.min(100, this.energy + dt * 0.35);
       this._terrainSampleElapsed = 0;
     }
     const newRadius = this.position.length();
