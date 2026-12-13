@@ -1,0 +1,245 @@
+import * as THREE from 'three';
+
+/**
+ * Lightweight spherical first-person controller for Tempestas-4.
+ * Movement is integrated in planet-local space so the surface and gravity
+ * rotate together with the planet. Terrain collision is a later layer;
+ * this first controller uses a stable spherical ground shell.
+ */
+export class SphericalPlayerController {
+  constructor({
+    camera,
+    planet,
+    radius,
+    gravity = 11.2815,
+    geographyMask,
+    orbitControls,
+    surfaceOffset = 120,
+    eyeHeight = 18,
+    moveAcceleration = 95,
+    maxSpeed = 58,
+    jumpSpeed = 54
+  }) {
+    this.camera = camera;
+    this.planet = planet;
+    this.radius = radius;
+    this.gravity = gravity;
+    this.geographyMask = geographyMask;
+    this.orbitControls = orbitControls;
+    this.surfaceRadius = radius + surfaceOffset;
+    this.eyeHeight = eyeHeight;
+    this.moveAcceleration = moveAcceleration;
+    this.maxSpeed = maxSpeed;
+    this.jumpSpeed = jumpSpeed;
+    this.active = false;
+    this.grounded = true;
+    this.energy = 100;
+    this.position = new THREE.Vector3();
+    this.velocity = new THREE.Vector3();
+    this.up = new THREE.Vector3();
+    this.heading = new THREE.Vector3();
+    this.right = new THREE.Vector3();
+    this.move = new THREE.Vector2();
+    this.keys = new Set();
+    this.jumpQueued = false;
+    this._worldEye = new THREE.Vector3();
+    this._worldForward = new THREE.Vector3();
+    this._worldUp = new THREE.Vector3();
+    this._localTarget = new THREE.Vector3();
+    this._imageData = null;
+    this._bindInput();
+  }
+
+  _bindInput() {
+    this._onKeyDown = event => {
+      const key = event.key.toLowerCase();
+      if (['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright',' '].includes(key)) {
+        event.preventDefault();
+        this.keys.add(key);
+        if (key === ' ') this.jumpQueued = true;
+      }
+    };
+    this._onKeyUp = event => this.keys.delete(event.key.toLowerCase());
+    this._onBlur = () => this.keys.clear();
+    window.addEventListener('keydown', this._onKeyDown, { passive: false });
+    window.addEventListener('keyup', this._onKeyUp);
+    window.addEventListener('blur', this._onBlur);
+
+    this._moveButtons = [...document.querySelectorAll('[data-move]')];
+    this._moveButtons.forEach(button => {
+      const direction = button.dataset.move;
+      const press = event => {
+        event.preventDefault();
+        button.setPointerCapture?.(event.pointerId);
+        this.keys.add('pad:' + direction);
+      };
+      const release = () => this.keys.delete('pad:' + direction);
+      button.addEventListener('pointerdown', press);
+      button.addEventListener('pointerup', release);
+      button.addEventListener('pointercancel', release);
+      button.addEventListener('lostpointercapture', release);
+    });
+    document.getElementById('jumpButton')?.addEventListener('pointerdown', event => {
+      event.preventDefault();
+      this.jumpQueued = true;
+    });
+  }
+
+  _findGreenLandDirection() {
+    const canvas = this.geographyMask?.image;
+    if (!canvas?.getContext) return new THREE.Vector3(1, 0, 0);
+    const context = canvas.getContext('2d', { willReadFrequently: true });
+    const data = context.getImageData(0, 0, canvas.width, canvas.height).data;
+    const width = canvas.width;
+    const height = canvas.height;
+    const preferred = this.camera.position.clone().normalize();
+    let bestScore = -Infinity;
+    let best = new THREE.Vector3(1, 0, 0);
+
+    // Sparse one-time scan: prefer humid lowland land near the initial view.
+    for (let y = 2; y < height; y += 3) {
+      for (let x = 2; x < width; x += 3) {
+        const i = (y * width + x) * 4;
+        const land = data[i] / 255;
+        const green = data[i + 1] / 255;
+        if (land < 0.78 || green < 0.22) continue;
+        const lon = ((x / width) - 0.5) * Math.PI * 2;
+        const lat = (0.5 - y / height) * Math.PI;
+        const candidate = new THREE.Vector3(
+          Math.cos(lat) * Math.cos(lon),
+          Math.sin(lat),
+          Math.cos(lat) * Math.sin(lon)
+        );
+        const proximity = candidate.dot(preferred);
+        const score = proximity * 0.72 + green * 0.28;
+        if (score > bestScore) {
+          bestScore = score;
+          best.copy(candidate);
+        }
+      }
+    }
+    return best;
+  }
+
+  start() {
+    if (this.active) return;
+    const spawnDirection = this._findGreenLandDirection();
+    this.position.copy(spawnDirection).multiplyScalar(this.surfaceRadius);
+    this.up.copy(spawnDirection);
+    this.heading.set(0, 0, -1).addScaledVector(this.up, -this.up.z);
+    if (this.heading.lengthSq() < 0.0001) {
+      this.heading.set(1, 0, 0).addScaledVector(this.up, -this.up.x);
+    }
+    this.heading.normalize();
+    this.velocity.set(0, 0, 0);
+    this.grounded = true;
+    this.active = true;
+    this.keys.clear();
+    if (this.orbitControls) this.orbitControls.enabled = false;
+    this._updateCamera();
+    document.body.classList.add('player-active');
+    const tag = document.getElementById('playerTag');
+    if (tag) tag.textContent = 'المستكشف · وضع الاستكشاف · 1.15 g';
+  }
+
+  stop() {
+    if (!this.active) return;
+    this.active = false;
+    this.keys.clear();
+    if (this.orbitControls) {
+      this.orbitControls.enabled = true;
+      this.orbitControls.target.set(0, 0, 0);
+    }
+    const direction = this.position.clone().normalize();
+    this.camera.position.copy(direction).multiplyScalar(this.radius + 2200);
+    this.camera.up.copy(direction);
+    this.camera.lookAt(0, 0, 0);
+    this.camera.updateMatrixWorld();
+    this.orbitControls?.update();
+    document.body.classList.remove('player-active');
+    const tag = document.getElementById('playerTag');
+    if (tag) tag.textContent = 'المستكشف · وضع المشاهدة';
+  }
+
+  _readMovement() {
+    const forward = this.keys.has('w') || this.keys.has('arrowup') || this.keys.has('pad:forward');
+    const backward = this.keys.has('s') || this.keys.has('arrowdown') || this.keys.has('pad:back');
+    const left = this.keys.has('a') || this.keys.has('arrowleft') || this.keys.has('pad:left');
+    const right = this.keys.has('d') || this.keys.has('arrowright') || this.keys.has('pad:right');
+    this.move.set((right ? 1 : 0) - (left ? 1 : 0), (forward ? 1 : 0) - (backward ? 1 : 0));
+    if (this.move.lengthSq() > 1) this.move.normalize();
+  }
+
+  update(delta) {
+    if (!this.active) return;
+    const dt = Math.min(delta, 0.033);
+    this.up.copy(this.position).normalize();
+    this._readMovement();
+
+    // Keep heading tangent to the local spherical surface.
+    this.heading.addScaledVector(this.up, -this.heading.dot(this.up)).normalize();
+    this.right.crossVectors(this.heading, this.up).normalize();
+    const moveDirection = new THREE.Vector3()
+      .addScaledVector(this.heading, this.move.y)
+      .addScaledVector(this.right, this.move.x);
+    if (moveDirection.lengthSq() > 0) {
+      this.velocity.addScaledVector(moveDirection.normalize(), this.moveAcceleration * dt);
+    }
+
+    const radialSpeed = this.velocity.dot(this.up);
+    const tangentVelocity = this.velocity.clone().addScaledVector(this.up, -radialSpeed);
+    tangentVelocity.multiplyScalar(Math.exp(-4.2 * dt));
+    if (tangentVelocity.length() > this.maxSpeed) tangentVelocity.setLength(this.maxSpeed);
+    this.velocity.copy(tangentVelocity).addScaledVector(this.up, radialSpeed);
+
+    if (this.jumpQueued && this.grounded) {
+      this.velocity.addScaledVector(this.up, this.jumpSpeed);
+      this.grounded = false;
+    }
+    this.jumpQueued = false;
+
+    // Correct inverse-square gravity, using the planet's actual 5,642 km radius.
+    const distance = Math.max(this.position.length(), this.radius);
+    const gravityNow = this.gravity * (this.radius * this.radius) / (distance * distance);
+    this.velocity.addScaledVector(this.up, -gravityNow * dt);
+    this.position.addScaledVector(this.velocity, dt);
+
+    const newRadius = this.position.length();
+    if (newRadius <= this.surfaceRadius) {
+      this.position.setLength(this.surfaceRadius);
+      this.up.copy(this.position).normalize();
+      const inwardSpeed = this.velocity.dot(this.up);
+      if (inwardSpeed < 0) this.velocity.addScaledVector(this.up, -inwardSpeed);
+      this.grounded = true;
+    } else {
+      this.grounded = false;
+    }
+    this._updateCamera();
+  }
+
+  _updateCamera() {
+    this.up.copy(this.position).normalize();
+    this.heading.addScaledVector(this.up, -this.heading.dot(this.up)).normalize();
+    this._localTarget.copy(this.position).addScaledVector(this.up, this.eyeHeight);
+    this._worldEye.copy(this.planet.localToWorld(this._localTarget.clone()));
+    const worldForwardPoint = this.planet.localToWorld(
+      this._localTarget.clone().add(this.heading)
+    );
+    const worldUpPoint = this.planet.localToWorld(
+      this._localTarget.clone().add(this.up)
+    );
+    this._worldForward.copy(worldForwardPoint).sub(this._worldEye).normalize();
+    this._worldUp.copy(worldUpPoint).sub(this._worldEye).normalize();
+    this.camera.position.copy(this._worldEye);
+    this.camera.up.copy(this._worldUp);
+    this.camera.lookAt(this._worldEye.clone().addScaledVector(this._worldForward, 100));
+    this.camera.updateMatrixWorld();
+  }
+
+  dispose() {
+    this.stop();
+    window.removeEventListener('keydown', this._onKeyDown);
+    window.removeEventListener('keyup', this._onKeyUp);
+    window.removeEventListener('blur', this._onBlur);
+  }
+}
