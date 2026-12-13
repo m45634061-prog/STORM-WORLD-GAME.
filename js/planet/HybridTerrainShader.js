@@ -86,11 +86,12 @@ export const planetTerrainVertexShader = `
     // Average nearby mask texels so coarse LOD vertices receive a smooth coastal ramp.
     float landMask=1.0;
     if(uUseGeographyMask){
-      vec2 texel=vec2(1.0/3072.0,1.0/1536.0);
+      // Geography canvas is 1536 x 768; sample in its actual texel units.
+      vec2 texel=vec2(1.0/1536.0,1.0/768.0);
       landMask=0.0;
       for(int y=-2;y<=2;y++){
         for(int x=-2;x<=2;x++){
-          landMask+=texture2D(uGeographyMask,geographicUV+texel*vec2(float(x)*6.0,float(y)*6.0)).r;
+          landMask+=texture2D(uGeographyMask,geographicUV+texel*vec2(float(x)*1.5,float(y)*1.5)).r;
         }
       }
       landMask/=25.0;
