@@ -640,6 +640,19 @@ export function createSurfaceEcology(THREERef, planetGroup, radius, geographyTex
   spores.name = 'Tempestas-4 Floating Bioluminescent Spores';
 
   // Upload the deterministic instance transforms and per-instance colour palettes once.
+  caveInteriors.count=caveCount;
+  caveRims.count=caveCount;
+  caveCrystals.count=caveCrystalCount;
+  toxicPools.count=toxicPoolCount;
+  toxicRims.count=toxicPoolCount;
+  toxicGas.count=toxicGasCount;
+  thermalVents.count=ventCount;
+  ventGlows.count=ventCount;
+  carnivorousPlants.count=carnivoreCount;
+  siliconForest.count=siliconForestCount;
+  discoveryMonoliths.count=monolithCount;
+  valleyFogBanks.count=fogBankCount;
+
   for (const mesh of [grass, fruits, crystals, bubbles, fungusStems, fungusCaps, flowers,
     plateTrunks, plateRoots, plateCrowns, lightningBulbs, veinMoss, nativeRocks, siliconShards,
     caveInteriors,caveRims,caveCrystals,toxicPools,toxicRims,toxicGas,thermalVents,ventGlows,carnivorousPlants,
