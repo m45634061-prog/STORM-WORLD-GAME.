@@ -1298,8 +1298,8 @@ function updateAstronaut(delta){
   if(exploreKeys.has('KeyA')||exploreKeys.has('ArrowLeft'))playerMove.sub(right);
   const moving=playerMove.lengthSq()>0;
   if(moving)playerMove.normalize();
-  // Metres per second: the old 2.2 / 4.0 values made planetary exploration painfully slow.
-  const speed=(exploreKeys.has('ShiftLeft')||exploreKeys.has('ShiftRight'))?14.0:8.0;
+  // Exploration movement target: exactly 100 metres per second, with or without sprint.
+  const speed=100.0;
   if(moving){
     explorePlayerX+=playerMove.x*speed*delta;
     explorePlayerZ+=playerMove.z*speed*delta;
