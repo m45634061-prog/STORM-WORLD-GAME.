@@ -73,7 +73,7 @@ export function createProceduralPlanetProfile(seed128) {
   const pressureAtm = random() < 0.10
     ? 0
     : Math.pow(10, -1.5 + random() * 2.4);
-  const mix = [0.45 + random() * 0.48, 0.005 + random() * 0.20, 0.001 + random() * 0.12, 0.001 + random() * 0.08];
+  const mix = [0.45 + random() * 0.48, 0.005 + random() * 0.20, 0.001 + random() * 0.12, 0.001 + random() * 0.08, 0.001 + random() * 0.05];
   const mixSum = mix.reduce((sum, value) => sum + value, 0);
   const fractions = mix.map(value => value / mixSum);
   const atmosphereComposition = Object.freeze({
@@ -81,7 +81,7 @@ export function createProceduralPlanetProfile(seed128) {
     oxygenPercent: fractions[1] * 100,
     carbonDioxidePercent: fractions[2] * 100,
     argonPercent: fractions[3] * 100,
-    otherGasesPercent: Math.max(0, 100 - fractions.reduce((sum, value) => sum + value, 0) * 100)
+    otherGasesPercent: fractions[4] * 100
   });
   const partialPressureAtm = Object.freeze({
     nitrogen: pressureAtm * fractions[0], oxygen: pressureAtm * fractions[1],
