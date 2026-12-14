@@ -1363,7 +1363,7 @@ rocketControl.addEventListener('click',()=>rocketFlying?stopRocketFlight():start
 document.addEventListener('keydown',event=>{
  if(!rocketFlying)return;
  if(['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ShiftLeft','ShiftRight'].includes(event.code)){event.preventDefault();rocketKeys.add(event.code);}
- if(event.code.startsWith('Digit')){const n=Number(event.code.slice(5))-1;if(n>=0&&n<systemBodies.length){rocketTargetIndex=n;}}
+ if(event.code.startsWith('Digit')){const n=Number(event.code.slice(5))-1;if(n>=0&&n<systemBodies.length){rocketTargetIndex=n;const selected=systemBodies[n]?.spec;if(selected){systemInfo.style.display='block';showSystemInfo(selected);}}}
  if(event.code==='Escape'){stopRocketFlight();}
 });
 document.addEventListener('keyup',event=>rocketKeys.delete(event.code));
