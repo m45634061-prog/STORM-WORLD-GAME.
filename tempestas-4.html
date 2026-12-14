@@ -1304,6 +1304,10 @@ function startExploration(){
   }else{
     exploreSurfaceRadius=Math.max(1000,explorePlanetPhysics.radiusKm*1000);
     exploreWorld.visible=true;
+    exploreSun.position.set(-900,1500,700);
+    exploreSun.target.position.set(0,0,0);
+    exploreSun.intensity=2.15;
+    exploreHemisphere.intensity=1.55;
   }
   yaw=0;pitch=0.24;
   exploreCameraReady=false;
