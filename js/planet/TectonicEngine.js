@@ -69,7 +69,10 @@ export class TectonicEngine {
     const plateA = this._plateVectors[first];
     const plateB = this._plateVectors[second];
     const towardB = this._towardB.copy(plateB.center).addScaledVector(point, -plateB.center.dot(point));
-    if (towardB.lengthSq() < 1e-10) towardB.set(1, 0, 0).cross(point);
+    if (towardB.lengthSq() < 1e-10) {
+      const useXAxis = Math.abs(point.x) < 0.8;
+      towardB.set(useXAxis ? 1 : 0, useXAxis ? 0 : 1, 0).cross(point);
+    }
     towardB.normalize();
 
     // v = omega x r; radius converts angular velocity to km/Myr.
