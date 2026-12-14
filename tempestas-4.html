@@ -646,6 +646,11 @@ for(const spec of bodySpecs.filter(item=>item.id!=='tempestas')){
   orbitPivots.push({pivot,period:spec.period});
 }
 // Star and six orbital bodies are all grouped so the view switch stays inexpensive.
+// Keep the real, full-scale Tempestas-4 in the initial surface scene.
+// It is moved into its compact orbital slot only when the system view is opened.
+scene.add(planet,lunarOrbit);
+planet.scale.setScalar(1);planet.position.set(0,0,0);
+lunarOrbit.scale.setScalar(1);lunarOrbit.position.set(0,0,0);
 const viewModeControl=document.getElementById('viewModeControl');
 const systemInfo=document.getElementById('systemInfo');
 let currentViewMode='surface';
@@ -656,7 +661,7 @@ function showSystemInfo(spec){
 function setViewMode(mode){
   if(mode==='system' && currentViewMode!=='system'){
     savedSurfaceCamera={position:camera.position.clone(),target:controls.target.clone()};
-    planet.visible=false;lunarOrbit.visible=false;systemViewGroup.visible=true;
+    systemViewGroup.visible=true;planet.scale.setScalar(0.09);planet.position.set(8500,0,0);tempPivot.add(planet);lunarOrbit.scale.setScalar(0.09);lunarOrbit.position.set(8500,0,0);tempPivot.add(lunarOrbit);
     camera.position.set(0,19000,36000);controls.target.set(0,0,0);
     controls.minDistance=6500;controls.maxDistance=62000;
     viewModeControl.textContent='◉ العودة إلى سطح Tempestas-4';
@@ -666,7 +671,7 @@ function setViewMode(mode){
     currentViewMode='system';
   }else if(mode==='surface' && currentViewMode!=='surface'){
     systemViewGroup.visible=false;
-    planet.visible=true;lunarOrbit.visible=true;
+    scene.add(planet,lunarOrbit);planet.scale.setScalar(1);planet.position.set(0,0,0);lunarOrbit.scale.setScalar(1);lunarOrbit.position.set(0,0,0);
     camera.position.copy(savedSurfaceCamera?.position||new THREE.Vector3(0,9200,15800));
     controls.target.copy(savedSurfaceCamera?.target||new THREE.Vector3(0,0,0));
     controls.minDistance=RADIUS*1.12;controls.maxDistance=RADIUS*5.5;
