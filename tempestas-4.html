@@ -749,8 +749,10 @@ function createAsteroidBelt(name, orbitRadius, count, seed, tint, thickness){
   return belt;
 }
 // Inner belt between the inner planets; outer belt beyond Tempestas-4.
-createAsteroidBelt('Asterion · Inner Asteroid Belt',47000*SYSTEM_ORBIT_SPACING,320,1704,0x9b8872,12500*SYSTEM_ORBIT_SPACING);
-createAsteroidBelt('Asterion · Outer Asteroid Belt',151000*SYSTEM_ORBIT_SPACING,420,4412,0x788b9a,21000*SYSTEM_ORBIT_SPACING);
+// Belt 1: close to Asterion, inside the orbit of the innermost planet.
+createAsteroidBelt('Asterion · Inner Asteroid Belt',9000*SYSTEM_ORBIT_SPACING,320,1704,0x9b8872,3500*SYSTEM_ORBIT_SPACING);
+// Belt 2: just beyond Tempestas-4, between Tempestas-4 and Elyndra-5.
+createAsteroidBelt('Asterion · Outer Asteroid Belt',84000*SYSTEM_ORBIT_SPACING,420,4412,0x788b9a,5000*SYSTEM_ORBIT_SPACING);
 // Subtle orbital tracks: complete paths around Asterion.
 const orbitLineGroup=new THREE.Group();
 orbitLineGroup.name='Asterion orbital paths';
