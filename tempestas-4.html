@@ -963,24 +963,55 @@ const playerMove=new THREE.Vector3();
 const playerPosition=new THREE.Vector3();
 const astronaut=new THREE.Group();
 astronaut.name='Tempestas surface astronaut';
-const suitMat=new THREE.MeshStandardMaterial({color:0xdce8ed,roughness:0.78,metalness:0.12,emissive:0x293943,emissiveIntensity:0.32});
-const darkMat=new THREE.MeshStandardMaterial({color:0x14232d,roughness:0.55,metalness:0.35,emissive:0x101d25,emissiveIntensity:0.28});
-const visorMat=new THREE.MeshStandardMaterial({color:0x071c2b,metalness:0.82,roughness:0.16,emissive:0x063044,emissiveIntensity:0.45});
-const accentMat=new THREE.MeshStandardMaterial({color:0x20d6b1,emissive:0x087e70,emissiveIntensity:0.8,metalness:0.35});
-function astronautPart(geometry,material,x,y,z){
-  const mesh=new THREE.Mesh(geometry,material);mesh.position.set(x,y,z);astronaut.add(mesh);return mesh;
+// Professional Tempestas expedition suit — layered graphite/forest armour, sealed helmet and survival pack.
+const suitMat=new THREE.MeshStandardMaterial({color:0x37473f,roughness:0.72,metalness:0.28});
+const armorMat=new THREE.MeshStandardMaterial({color:0x66766b,roughness:0.48,metalness:0.42});
+const darkMat=new THREE.MeshStandardMaterial({color:0x111a1b,roughness:0.62,metalness:0.48});
+const ceramicMat=new THREE.MeshStandardMaterial({color:0xb7c4bb,roughness:0.38,metalness:0.24});
+const visorMat=new THREE.MeshPhysicalMaterial({color:0x071b25,metalness:0.82,roughness:0.12,clearcoat:1,clearcoatRoughness:0.08,emissive:0x062b36,emissiveIntensity:0.55});
+const accentMat=new THREE.MeshStandardMaterial({color:0x20d6b1,emissive:0x087e70,emissiveIntensity:0.75,metalness:0.5,roughness:0.3});
+function astronautPart(geometry,material,x,y,z,scale=null){
+  const mesh=new THREE.Mesh(geometry,material);
+  mesh.position.set(x,y,z);
+  if(scale)mesh.scale.set(scale[0],scale[1],scale[2]);
+  mesh.castShadow=true;mesh.receiveShadow=true;astronaut.add(mesh);return mesh;
 }
-// RADIUS is stored in metres (physicalRadiusKm * 1000), so a 1.8 m astronaut uses metre-scale geometry.
-astronautPart(new THREE.CapsuleGeometry(0.34,0.55,4,8),suitMat,0,1.02,0);
-astronautPart(new THREE.SphereGeometry(0.31,12,10),suitMat,0,1.68,0);
-astronautPart(new THREE.SphereGeometry(0.245,12,10),visorMat,0,1.70,-0.12);
-astronautPart(new THREE.BoxGeometry(0.48,0.42,0.25),darkMat,0,1.02,0.27);
-astronautPart(new THREE.BoxGeometry(0.12,0.22,0.12),accentMat,0.24,1.1,-0.02);
+// Metre-scale silhouette, facing local -Z. Keep the existing root/group for spherical gravity and camera tracking.
+astronautPart(new THREE.CapsuleGeometry(0.32,0.58,6,12),suitMat,0,1.02,0);
+astronautPart(new THREE.BoxGeometry(0.48,0.48,0.22),darkMat,0,1.04,0.24); // sealed life-support pack
+astronautPart(new THREE.BoxGeometry(0.42,0.34,0.18),armorMat,0,1.08,-0.19); // chest shell
+astronautPart(new THREE.BoxGeometry(0.22,0.17,0.035),darkMat,0,1.13,-0.294);
+astronautPart(new THREE.BoxGeometry(0.13,0.075,0.025),accentMat,0,1.16,-0.318);
+astronautPart(new THREE.CylinderGeometry(0.205,0.22,0.12,16),darkMat,0,1.48,0); // helmet locking ring
+astronautPart(new THREE.SphereGeometry(0.285,20,16),ceramicMat,0,1.72,0);
+astronautPart(new THREE.SphereGeometry(0.238,24,18),visorMat,0,1.735,-0.105,[1.0,0.78,0.56]);
+astronautPart(new THREE.TorusGeometry(0.245,0.025,8,24),accentMat,0,1.735,-0.075,[1,0.82,0.7]);
+astronautPart(new THREE.BoxGeometry(0.11,0.055,0.035),darkMat,0,1.42,-0.08);
 for(const side of [-1,1]){
-  astronautPart(new THREE.CapsuleGeometry(0.105,0.39,3,6),suitMat,side*0.43,1.08,0);
-  astronautPart(new THREE.CapsuleGeometry(0.13,0.43,3,6),darkMat,side*0.16,0.31,0);
-  astronautPart(new THREE.BoxGeometry(0.19,0.12,0.34),darkMat,side*0.16,0.07,-0.04);
+  // Shoulder shells, articulated arms, forearm guards and sealed gloves.
+  astronautPart(new THREE.SphereGeometry(0.19,12,10),armorMat,side*0.39,1.30,0,[1,1,0.92]);
+  astronautPart(new THREE.CapsuleGeometry(0.105,0.27,4,8),suitMat,side*0.45,1.08,0.015);
+  astronautPart(new THREE.CapsuleGeometry(0.115,0.24,4,8),darkMat,side*0.48,0.79,-0.015);
+  astronautPart(new THREE.BoxGeometry(0.19,0.12,0.23),armorMat,side*0.48,0.82,-0.035);
+  astronautPart(new THREE.SphereGeometry(0.105,10,8),darkMat,side*0.48,0.59,-0.015);
+  astronautPart(new THREE.BoxGeometry(0.12,0.045,0.04),accentMat,side*0.48,1.31,-0.13);
+  // Reinforced thighs, knee caps, greaves and broad magnetic boots.
+  astronautPart(new THREE.CapsuleGeometry(0.145,0.27,4,8),suitMat,side*0.17,0.61,0);
+  astronautPart(new THREE.SphereGeometry(0.145,12,10),armorMat,side*0.17,0.40,-0.045,[1,0.72,0.78]);
+  astronautPart(new THREE.CapsuleGeometry(0.125,0.25,4,8),darkMat,side*0.17,0.22,0.005);
+  astronautPart(new THREE.BoxGeometry(0.19,0.12,0.34),armorMat,side*0.17,0.075,-0.075);
+  astronautPart(new THREE.BoxGeometry(0.15,0.035,0.22),darkMat,side*0.17,0.035,-0.09);
+  astronautPart(new THREE.BoxGeometry(0.045,0.12,0.055),accentMat,side*0.17,0.22,-0.13);
 }
+// Backpack hardware, side canisters, antenna and shoulder ID plates.
+for(const side of [-1,1]){
+  astronautPart(new THREE.CylinderGeometry(0.075,0.075,0.38,10),ceramicMat,side*0.29,1.08,0.31);
+  astronautPart(new THREE.SphereGeometry(0.075,10,8),accentMat,side*0.29,1.28,0.31);
+  astronautPart(new THREE.BoxGeometry(0.09,0.24,0.08),darkMat,side*0.29,1.08,0.40);
+}
+astronautPart(new THREE.CylinderGeometry(0.018,0.018,0.28,6),darkMat,0.18,1.48,0.25);
+astronautPart(new THREE.SphereGeometry(0.035,8,6),accentMat,0.18,1.63,0.25);
+astronautPart(new THREE.BoxGeometry(0.25,0.12,0.035),ceramicMat,0,1.32,-0.13);
 scene.add(astronaut);astronaut.visible=false;
 
 // IDEA 2 — a completely independent exploration world.
