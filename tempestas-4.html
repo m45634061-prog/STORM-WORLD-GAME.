@@ -1171,9 +1171,6 @@ function setViewMode(mode){
   controls.update();
 }
 viewModeControl.addEventListener('click',()=>{if(rocketFlying)stopRocketFlight();setViewMode(currentViewMode==='surface'?'system':'surface');});
-rocketControl.style.display='block';
-const syncRocketControl=()=>{rocketControl.style.display=currentViewMode==='system'?'block':'none';};
-const originalSetViewMode=setViewMode;
 
 
 const rocketControl=document.getElementById('rocketControl');
