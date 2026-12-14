@@ -21,6 +21,11 @@
 #timeControl button{border:1px solid #64748b88;border-radius:7px;padding:5px 9px;background:#111c2b;color:#dbeafe;cursor:pointer;font-weight:700}
 #timeControl button[aria-pressed="true"]{background:#075985;border-color:#38bdf8;color:white}
 #clockReadout{margin-inline-start:5px;color:#a5b4c8;white-space:nowrap}
+
+#exploreControl{position:fixed;top:62px;right:14px;z-index:18;padding:10px 14px;border:1px solid #5eead499;border-radius:10px;background:#04251fee;color:#b8ffe9;font-size:14px;font-weight:700;cursor:pointer;backdrop-filter:blur(8px);box-shadow:0 0 18px #2dd4bf22}
+#exploreHud{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:18;display:none;padding:11px 16px;border:1px solid #5eead477;border-radius:12px;background:#04151deF;color:#d8fff4;text-align:center;font-size:12px;line-height:1.8;backdrop-filter:blur(10px);pointer-events:none;white-space:nowrap}
+#exploreCrosshair{position:fixed;left:50%;top:50%;width:5px;height:5px;transform:translate(-50%,-50%);border:1px solid #d1fae5;border-radius:50%;z-index:17;display:none;pointer-events:none;box-shadow:0 0 8px #5eead4}
+#exploreHint{position:fixed;left:50%;top:18%;transform:translateX(-50%);z-index:19;display:none;padding:9px 13px;border-radius:9px;background:#04151deF;color:#d8fff4;font-size:12px;pointer-events:none}
 </style>
 </head>
 <body>
@@ -28,6 +33,8 @@
 <div id="constellationName" dir="auto" aria-live="polite"></div>
 <button id="constellationControl" type="button" aria-label="إظهار الكوكبات / Show constellations" title="إظهار الكوكبات / Show constellations" aria-pressed="false">✦</button>
 <button id="viewModeControl" type="button">☼ عرض النظام النجمي</button>
+<button id="exploreControl" type="button">🚀 استكشاف سطح الكوكب</button>
+<div id="exploreHud">W A S D للحركة · Shift للركض · Space للقفز · الفأرة لتوجيه الرؤية · Esc لتحرير الفأرة</div><div id="exploreCrosshair"></div><div id="exploreHint">انقر داخل المشهد لتفعيل التحكم بالفأرة</div>
 <div id="timeControl" aria-label="لوحة اختبار سرعة الزمن"><span>سرعة الزمن</span><button type="button" data-speed="1" aria-pressed="true">1x</button><button type="button" data-speed="10" aria-pressed="false">10x</button><button type="button" data-speed="60" aria-pressed="false">60x</button><span id="clockReadout">12:00 · الربيع</span></div>
 <div id="systemInfo" aria-live="polite"><strong>أستريون · Asterion</strong><p>النجم المركزي أستريون — نجم أصفر-أبيض ضخم ومستقر، وليس نجماً فائق الكتلة مرشحاً للانهيار إلى ثقب أسود.</p><p>هو المصدر الوحيد للضوء والحرارة في النظام.</p><div class="systemHint">انقر على أي كوكب لعرض خصائصه.</div></div>
 <div id="loading">جاري إنشاء Tempestas-4 الكروي...</div>
@@ -905,6 +912,130 @@ const viewModeControl=document.getElementById('viewModeControl');
 const systemInfo=document.getElementById('systemInfo');
 let currentViewMode='surface';
 let savedSurfaceCamera=null;
+
+// --- Astronaut surface exploration mode (1:1000 engine scale) ---
+const exploreControl=document.getElementById('exploreControl');
+const exploreHud=document.getElementById('exploreHud');
+const exploreCrosshair=document.getElementById('exploreCrosshair');
+const exploreHint=document.getElementById('exploreHint');
+let exploring=false, savedExploreCamera=null, yaw=0, pitch=-0.12, verticalSpeed=0;
+const exploreKeys=new Set();
+const playerUp=new THREE.Vector3(0,1,0);
+const playerForward=new THREE.Vector3(0,0,-1);
+const playerRight=new THREE.Vector3(1,0,0);
+const cameraForward=new THREE.Vector3();
+const playerMove=new THREE.Vector3();
+const playerPosition=new THREE.Vector3();
+const astronaut=new THREE.Group();
+astronaut.name='Tempestas surface astronaut';
+const suitMat=new THREE.MeshStandardMaterial({color:0xdce8ed,roughness:0.78,metalness:0.12});
+const darkMat=new THREE.MeshStandardMaterial({color:0x14232d,roughness:0.55,metalness:0.35});
+const visorMat=new THREE.MeshStandardMaterial({color:0x071c2b,metalness:0.82,roughness:0.16,emissive:0x063044,emissiveIntensity:0.45});
+const accentMat=new THREE.MeshStandardMaterial({color:0x20d6b1,emissive:0x087e70,emissiveIntensity:0.8,metalness:0.35});
+function astronautPart(geometry,material,x,y,z){
+  const mesh=new THREE.Mesh(geometry,material);mesh.position.set(x,y,z);astronaut.add(mesh);return mesh;
+}
+// Local astronaut dimensions are realistic in the 1:1000 kilometre engine scale.
+astronautPart(new THREE.CapsuleGeometry(0.00034,0.00055,4,8),suitMat,0,0.00102,0);
+astronautPart(new THREE.SphereGeometry(0.00031,12,10),suitMat,0,0.00168,0);
+astronautPart(new THREE.SphereGeometry(0.000245,12,10),visorMat,0,0.00170,-0.00012);
+astronautPart(new THREE.BoxGeometry(0.00048,0.00042,0.00025),darkMat,0,0.00102,0.00027);
+astronautPart(new THREE.BoxGeometry(0.00012,0.00022,0.00012),accentMat,0.00024,0.0011,-0.00002);
+for(const side of [-1,1]){
+  astronautPart(new THREE.CapsuleGeometry(0.000105,0.00039,3,6),suitMat,side*0.00043,0.00108,0);
+  astronautPart(new THREE.CapsuleGeometry(0.00013,0.00043,3,6),darkMat,side*0.00016,0.00031,0);
+  astronautPart(new THREE.BoxGeometry(0.00019,0.00012,0.00034),darkMat,side*0.00016,0.00007,-0.00004);
+}
+scene.add(astronaut);astronaut.visible=false;
+function setExploreCamera(){
+  const up=playerPosition.clone().normalize();
+  const yawQ=new THREE.Quaternion().setFromAxisAngle(up,yaw);
+  const forward=playerForward.clone().applyQuaternion(yawQ).projectOnPlane(up).normalize();
+  const right=new THREE.Vector3().crossVectors(forward,up).normalize();
+  const lookDir=forward.clone().multiplyScalar(Math.cos(pitch)).addScaledVector(up,Math.sin(pitch)).normalize();
+  const target=playerPosition.clone().addScaledVector(up,0.00145);
+  camera.position.copy(target).addScaledVector(forward,-0.0068).addScaledVector(up,0.0021);
+  camera.lookAt(target.clone().addScaledVector(lookDir,0.025));
+  astronaut.position.copy(playerPosition);
+  astronaut.quaternion.setFromUnitVectors(playerUp,up);
+  astronaut.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(playerUp,yaw));
+  controls.target.copy(target);
+}
+function startExploration(){
+  if(currentViewMode!=='surface'){setViewMode('surface');}
+  if(exploring)return;
+  savedExploreCamera={position:camera.position.clone(),target:controls.target.clone(),near:camera.near};
+  const spawnDirection=new THREE.Vector3(-0.42,0.38,0.82).normalize();
+  playerPosition.copy(spawnDirection).multiplyScalar(RADIUS+0.035);
+  yaw=0;pitch=-0.10;verticalSpeed=0;
+  camera.near=0.00004;camera.far=100;camera.updateProjectionMatrix();
+  controls.enabled=false;exploring=true;astronaut.visible=true;
+  exploreHud.style.display='block';exploreCrosshair.style.display='block';exploreHint.style.display='block';
+  exploreControl.textContent='↩ الخروج من استكشاف السطح';
+  setExploreCamera();
+}
+function stopExploration(){
+  if(!exploring)return;
+  exploring=false;astronaut.visible=false;controls.enabled=true;
+  if(document.pointerLockElement===renderer.domElement)document.exitPointerLock();
+  if(savedExploreCamera){
+    camera.position.copy(savedExploreCamera.position);controls.target.copy(savedExploreCamera.target);
+    camera.near=savedExploreCamera.near;camera.far=2000000;camera.updateProjectionMatrix();
+  }
+  exploreHud.style.display='none';exploreCrosshair.style.display='none';exploreHint.style.display='none';
+  exploreControl.textContent='🚀 استكشاف سطح الكوكب';
+  controls.update();
+}
+exploreControl.addEventListener('click',()=>exploring?stopExploration():startExploration());
+renderer.domElement.addEventListener('click',()=>{
+  if(exploring && document.pointerLockElement!==renderer.domElement)renderer.domElement.requestPointerLock();
+});
+document.addEventListener('pointerlockchange',()=>{
+  if(exploring)exploreHint.style.display=document.pointerLockElement===renderer.domElement?'none':'block';
+});
+document.addEventListener('mousemove',event=>{
+  if(!exploring||document.pointerLockElement!==renderer.domElement)return;
+  yaw-=event.movementX*0.0022;
+  pitch=THREE.MathUtils.clamp(pitch-event.movementY*0.0018,-1.05,0.62);
+});
+document.addEventListener('keydown',event=>{
+  if(!exploring)return;
+  if(['KeyW','KeyA','KeyS','KeyD','Space','ShiftLeft','ShiftRight'].includes(event.code))event.preventDefault();
+  exploreKeys.add(event.code);
+  if(event.code==='Escape')exploreHint.style.display='block';
+});
+document.addEventListener('keyup',event=>exploreKeys.delete(event.code));
+window.addEventListener('blur',()=>exploreKeys.clear());
+function updateAstronaut(delta){
+  if(!exploring)return;
+  const up=playerPosition.clone().normalize();
+  const yawQ=new THREE.Quaternion().setFromAxisAngle(up,yaw);
+  const forward=playerForward.clone().applyQuaternion(yawQ).projectOnPlane(up).normalize();
+  const right=new THREE.Vector3().crossVectors(forward,up).normalize();
+  playerMove.set(0,0,0);
+  if(exploreKeys.has('KeyW'))playerMove.add(forward);
+  if(exploreKeys.has('KeyS'))playerMove.sub(forward);
+  if(exploreKeys.has('KeyD'))playerMove.add(right);
+  if(exploreKeys.has('KeyA'))playerMove.sub(right);
+  const moving=playerMove.lengthSq()>0;
+  if(moving)playerMove.normalize();
+  const speed=(exploreKeys.has('ShiftLeft')||exploreKeys.has('ShiftRight'))?0.010:0.0055;
+  playerPosition.addScaledVector(playerMove,speed*delta);
+  // Follow the curved planet: gravity always points toward its centre.
+  verticalSpeed-=0.01128*delta;
+  if(exploreKeys.has('Space')&&playerPosition.length()<=RADIUS+0.0351&&verticalSpeed<=0)verticalSpeed=0.018;
+  const nextRadius=playerPosition.length()+verticalSpeed*delta;
+  if(nextRadius<RADIUS+0.035){playerPosition.setLength(RADIUS+0.035);verticalSpeed=0;}
+  else playerPosition.setLength(nextRadius);
+  if(moving){
+    const stride=Math.sin(timer.elapsedTime*12)*0.000045;
+    astronaut.children.forEach((part,index)=>{if(index>=7)part.position.y=0.00031+(index%2===0?stride:-stride);});
+  }else{
+    astronaut.children.forEach((part,index)=>{if(index>=7)part.position.y=0.00031;});
+  }
+  setExploreCamera();
+}
+
 function showSystemInfo(spec){
   systemInfo.innerHTML='<strong>'+spec.ar+' · '+spec.name+'</strong><p><b>المميزات:</b> '+spec.strength+'</p><p><b>العيوب:</b> '+spec.weakness+'</p><p><b>الأمان المداري:</b> مدارات الكواكب محاطة بممرات خالية من الكويكبات، والحزامان يقعان خارج هذه الممرات ولا يعبران مدار Tempestas-4.</p><p><b>الاستقرار البشري:</b> اختير Tempestas-4 بعد رصد طويل لاستقرار مداره وفحص مخاطر الأجسام القريبة، مع استمرار مراقبة فضائية للكويكبات.</p><div class="systemHint">انقر على كوكب آخر لمشاهدة معلوماته.</div>';
 }
@@ -1031,10 +1162,11 @@ function animate() {
   requestAnimationFrame(animate);
   const delta = Math.min(timer.getDelta(), 0.05);
   const simulationDelta = delta * timeScale;
-  controls.update();
+  if(exploring) updateAstronaut(delta);
+  else controls.update();
   // Keep the surface camera outside the highest terrain envelope. The terrain
   // shader's relief is capped around 500 m, so a 700 m radial clearance is safe.
-  if (currentViewMode === 'surface') {
+  if (currentViewMode === 'surface' && !exploring) {
     const minCameraRadius = RADIUS + 700;
     const cameraRadius = camera.position.length();
     if (cameraRadius < minCameraRadius) {
