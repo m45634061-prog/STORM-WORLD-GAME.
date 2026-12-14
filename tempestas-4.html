@@ -1014,8 +1014,8 @@ astronautPart(new THREE.SphereGeometry(0.035,8,6),accentMat,0.18,1.63,0.25);
 astronautPart(new THREE.BoxGeometry(0.25,0.12,0.035),ceramicMat,0,1.32,-0.13);
 scene.add(astronaut);astronaut.visible=false;
 
-// IDEA 2 — a completely independent exploration world.
-// It is deliberately isolated from Tempestas-4's spherical terrain and LOD.
+// Tempestas-4 exploration uses the canonical globe, terrain sampler, ecology and LOD.
+// The independent floor below is reserved only for separately generated landing worlds.
 const exploreScene = new THREE.Scene();
 exploreScene.background = new THREE.Color(0x9bb8c8);
 exploreScene.fog = new THREE.Fog(0x9bb8c8, 1800, 7800);
@@ -1034,7 +1034,7 @@ const EXPLORE_HALF_SIZE = EXPLORE_WORLD_SIZE/2;
 let explorePlanetSeed128 = getOrCreatePlanetSeed128();
 let explorePlanetPhysics = createProceduralPlanetProfile(explorePlanetSeed128);
 const explorePlanetStats = document.getElementById('explorePlanetStats');
-explorePlanetStats.textContent = `Seed ${explorePlanetSeed128} · R ${explorePlanetPhysics.radiusKm.toFixed(0)} km · M ${explorePlanetPhysics.massEarth.toFixed(2)} M⊕ · g ${explorePlanetPhysics.surfaceGravityG.toFixed(2)} g · P ${explorePlanetPhysics.surfacePressureAtm.toFixed(2)} atm`;
+explorePlanetStats.textContent = `Tempestas-4 · R ${TEMPESTAS_4_CONFIG.radiusKm.toFixed(0)} km · الخريطة الكروية الأصلية`;
 let exploreRandom = createPlanetRandom(explorePlanetSeed128);
 function createExploreTerrainShape(random, physics){
   const relief=THREE.MathUtils.clamp(1/Math.sqrt(Math.max(0.2,physics.surfaceGravityG)),0.62,1.38);
@@ -1105,7 +1105,7 @@ function exploreSurfacePoint(x,z,height=0){
   }
   const u=x/exploreSurfaceRadius,v=z/exploreSurfaceRadius;
   const inv=1/Math.sqrt(1+u*u+v*v);
-  const radial=new THREE.Vector3(u*inv,inv,z*inv);
+  const radial=new THREE.Vector3(u*inv,inv,v*inv);
   return radial.multiplyScalar(exploreSurfaceRadius+height).add(new THREE.Vector3(0,-exploreSurfaceRadius,0));
 }
 function exploreSurfaceNormal(x,z){
@@ -1116,7 +1116,8 @@ function exploreSurfaceNormal(x,z){
 }
 function exploreTangentEast(x,z,normal){
   if(activeExplorePlanetId==='tempestas'){
-    return tempestasExploreEast.clone().addScaledVector(normal,-tempestasExploreEast.dot(normal)).normalize();
+    const east=tempestasExploreEast.clone().applyAxisAngle(exploreWorldUp,planet.rotation.y);
+    return east.addScaledVector(normal,-east.dot(normal)).normalize();
   }
   const east=exploreSurfacePoint(x+1,z).sub(exploreSurfacePoint(x-1,z)).normalize();
   return east.addScaledVector(normal,-east.dot(normal)).normalize();
@@ -1380,7 +1381,8 @@ function updateAstronaut(delta){
     explorePlayerZ=THREE.MathUtils.clamp(explorePlayerZ,-EXPLORE_HALF_SIZE+100,EXPLORE_HALF_SIZE-100);
   }
   const ground=exploreTerrainHeight(explorePlayerX,explorePlayerZ);
-  exploreVerticalSpeed-=explorePlanetPhysics.surfaceGravityMS2*delta;
+  const localGravity=activeExplorePlanetId==='tempestas'?GRAVITY:explorePlanetPhysics.surfaceGravityMS2;
+  exploreVerticalSpeed-=localGravity*delta;
   if(exploreKeys.has('Space')&&exploreJumpHeight<=0.09&&exploreVerticalSpeed<=0)exploreVerticalSpeed=5.8;
   exploreJumpHeight+=exploreVerticalSpeed*delta;
   if(exploreJumpHeight<=0){exploreVerticalSpeed=0;exploreJumpHeight=0;}
