@@ -935,16 +935,16 @@ const accentMat=new THREE.MeshStandardMaterial({color:0x20d6b1,emissive:0x087e70
 function astronautPart(geometry,material,x,y,z){
   const mesh=new THREE.Mesh(geometry,material);mesh.position.set(x,y,z);astronaut.add(mesh);return mesh;
 }
-// Local astronaut dimensions are realistic in the 1:1000 kilometre engine scale.
-astronautPart(new THREE.CapsuleGeometry(0.00034,0.00055,4,8),suitMat,0,0.00102,0);
-astronautPart(new THREE.SphereGeometry(0.00031,12,10),suitMat,0,0.00168,0);
-astronautPart(new THREE.SphereGeometry(0.000245,12,10),visorMat,0,0.00170,-0.00012);
-astronautPart(new THREE.BoxGeometry(0.00048,0.00042,0.00025),darkMat,0,0.00102,0.00027);
-astronautPart(new THREE.BoxGeometry(0.00012,0.00022,0.00012),accentMat,0.00024,0.0011,-0.00002);
+// RADIUS is stored in metres (physicalRadiusKm * 1000), so a 1.8 m astronaut uses metre-scale geometry.
+astronautPart(new THREE.CapsuleGeometry(0.34,0.55,4,8),suitMat,0,1.02,0);
+astronautPart(new THREE.SphereGeometry(0.31,12,10),suitMat,0,1.68,0);
+astronautPart(new THREE.SphereGeometry(0.245,12,10),visorMat,0,1.70,-0.12);
+astronautPart(new THREE.BoxGeometry(0.48,0.42,0.25),darkMat,0,1.02,0.27);
+astronautPart(new THREE.BoxGeometry(0.12,0.22,0.12),accentMat,0.24,1.1,-0.02);
 for(const side of [-1,1]){
-  astronautPart(new THREE.CapsuleGeometry(0.000105,0.00039,3,6),suitMat,side*0.00043,0.00108,0);
-  astronautPart(new THREE.CapsuleGeometry(0.00013,0.00043,3,6),darkMat,side*0.00016,0.00031,0);
-  astronautPart(new THREE.BoxGeometry(0.00019,0.00012,0.00034),darkMat,side*0.00016,0.00007,-0.00004);
+  astronautPart(new THREE.CapsuleGeometry(0.105,0.39,3,6),suitMat,side*0.43,1.08,0);
+  astronautPart(new THREE.CapsuleGeometry(0.13,0.43,3,6),darkMat,side*0.16,0.31,0);
+  astronautPart(new THREE.BoxGeometry(0.19,0.12,0.34),darkMat,side*0.16,0.07,-0.04);
 }
 scene.add(astronaut);astronaut.visible=false;
 function setExploreCamera(){
@@ -953,9 +953,9 @@ function setExploreCamera(){
   const forward=playerForward.clone().applyQuaternion(yawQ).projectOnPlane(up).normalize();
   const right=new THREE.Vector3().crossVectors(forward,up).normalize();
   const lookDir=forward.clone().multiplyScalar(Math.cos(pitch)).addScaledVector(up,Math.sin(pitch)).normalize();
-  const target=playerPosition.clone().addScaledVector(up,0.00145);
-  camera.position.copy(target).addScaledVector(forward,-0.0068).addScaledVector(up,0.0021);
-  camera.lookAt(target.clone().addScaledVector(lookDir,0.025));
+  const target=playerPosition.clone().addScaledVector(up,1.45);
+  camera.position.copy(target).addScaledVector(forward,-6.8).addScaledVector(up,2.1);
+  camera.lookAt(target.clone().addScaledVector(lookDir,25));
   astronaut.position.copy(playerPosition);
   astronaut.quaternion.setFromUnitVectors(playerUp,up);
   astronaut.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(playerUp,yaw));
@@ -1012,11 +1012,10 @@ function startExploration(){
   ).normalize();
   // Keep the astronaut and camera clearly above the terrain envelope rather
   // than starting below the shader-displaced continental surface.
-  // The terrain shader can raise continental peaks to about 1.45 engine units.
-  // Start above that envelope so the camera and astronaut are not buried in terrain.
+  // Start slightly above the reference sphere; terrain-following height is handled separately.
   playerPosition.copy(spawnDirection).multiplyScalar(RADIUS+1.56);
   yaw=0;pitch=-0.32;verticalSpeed=0;
-  camera.near=0.00004;camera.far=100;camera.updateProjectionMatrix();
+  camera.near=0.05;camera.far=10000;camera.updateProjectionMatrix();
   controls.enabled=false;exploring=true;astronaut.visible=true;
   exploreHud.style.display='block';exploreCrosshair.style.display='block';exploreHint.style.display='block';
   exploreControl.textContent='↩ الخروج من استكشاف السطح';
@@ -1076,10 +1075,10 @@ function updateAstronaut(delta){
   if(nextRadius<RADIUS+1.50){playerPosition.setLength(RADIUS+1.50);verticalSpeed=0;}
   else playerPosition.setLength(nextRadius);
   if(moving){
-    const stride=Math.sin(timer.elapsedTime*12)*0.000045;
-    astronaut.children.forEach((part,index)=>{if(index>=7)part.position.y=0.00031+(index%2===0?stride:-stride);});
+    const stride=Math.sin(timer.elapsedTime*12)*0.045;
+    astronaut.children.forEach((part,index)=>{if(index>=7)part.position.y=0.31+(index%2===0?stride:-stride);});
   }else{
-    astronaut.children.forEach((part,index)=>{if(index>=7)part.position.y=0.00031;});
+    astronaut.children.forEach((part,index)=>{if(index>=7)part.position.y=0.31;});
   }
   setExploreCamera();
 }
