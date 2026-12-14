@@ -1048,7 +1048,8 @@ function startExploration(){
   // than starting below the shader-displaced continental surface.
   // Start slightly above the reference sphere; terrain-following height is handled separately.
   planet.updateMatrixWorld(true);
-  playerPosition.copy(planet.localToWorld(spawnDirection.clone().multiplyScalar(RADIUS+terrainHeightSampler.getHeight(spawnDirection)+1.56)));
+  const spawnBase=planet.localToWorld(spawnDirection.clone().multiplyScalar(RADIUS));
+  playerPosition.copy(getExplorerGroundPosition(spawnBase,1.56));
   yaw=0;pitch=0.32;verticalSpeed=0;
   camera.near=0.05;camera.far=10000;camera.updateProjectionMatrix();
   controls.enabled=false;exploring=true;astronaut.visible=true;
