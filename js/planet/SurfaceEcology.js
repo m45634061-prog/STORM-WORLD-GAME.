@@ -221,6 +221,7 @@ export function createSurfaceEcology(THREERef, planetGroup, radius, geographyTex
   const counts = { grass: grassCount, fruits: fruitCount, crystals: crystalCount, bubbles: bubbleCount };
   let time = 0;
   let bubbleElapsed = 0;
+  let crystalStormCharge = 0;
   return {
     counts,
     collectFruit(localPlayerPosition, collectRadius = 55) {
@@ -245,7 +246,10 @@ export function createSurfaceEcology(THREERef, planetGroup, radius, geographyTex
     update(delta, camera, stormIntensity = 0, tideLevel = 3.2, daylight = 1) {
       time += delta;
       fruitMaterial.emissiveIntensity = 1.65 + (1 - daylight) * 1.8 + stormIntensity * 0.85;
-      crystalMaterial.emissiveIntensity = 1.35 + stormIntensity * 4.2;
+      crystalStormCharge = stormIntensity > 0.72
+        ? Math.min(1, crystalStormCharge + delta * 0.24)
+        : crystalStormCharge * Math.exp(-delta * 0.035);
+      crystalMaterial.emissiveIntensity = 1.35 + stormIntensity * 3.4 + crystalStormCharge * 2.8;
       crystalMaterial.emissive.set(stormIntensity > 0.55 ? 0x9b16ff : 0x1689d8);
       const nearSurface = camera.position.length() < radius + 1850;
       for (const mesh of [grass, fruits, crystals, bubbles]) mesh.visible = nearSurface;
