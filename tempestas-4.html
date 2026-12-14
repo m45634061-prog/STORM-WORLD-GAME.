@@ -1805,11 +1805,15 @@ function animate() {
   moon.position.x = RADIUS * (1.65 + 0.18 * Math.cos(state.lunarPhase * Math.PI * 2));
   // Convert the moon's current world position into the planet's local frame,
   // matching the direction used by the spherical terrain shader.
-  planet.updateMatrixWorld(true);
-  moon.updateMatrixWorld(true);
-  const moonDirectionLocal=planet.worldToLocal(moon.getWorldPosition(new THREE.Vector3())).normalize();
-  currentExploreMoonDirection.copy(moonDirectionLocal);
-  material.uniforms.uMoonDir.value.copy(moonDirectionLocal);
+  // The full Tempestas hierarchy contains thousands of terrain/ecology objects.
+  // Do not force a recursive world-matrix update while viewing the distant star system.
+  if (currentViewMode === 'surface' || (exploring && activeExplorePlanetId === 'tempestas')) {
+    planet.updateMatrixWorld(true);
+    moon.updateMatrixWorld(true);
+    const moonDirectionLocal=planet.worldToLocal(moon.getWorldPosition(new THREE.Vector3())).normalize();
+    currentExploreMoonDirection.copy(moonDirectionLocal);
+    material.uniforms.uMoonDir.value.copy(moonDirectionLocal);
+  }
   cloudMaterial.uniforms.uTime.value += simulationDelta;
   stormClouds.rotation.x = Math.sin(timer.elapsedTime * 0.018) * 0.012;
   const environmentState = weather.update(simulationDelta, state);
@@ -1818,7 +1822,11 @@ function animate() {
   if(exploring) updateAstronaut(delta);
   ecologyUpdateElapsed += simulationDelta;
   if (ecologyUpdateElapsed >= 0.15) {
-    ecology.update(ecologyUpdateElapsed, exploring && activeExplorePlanetId==='tempestas' ? exploreCamera : camera, environmentState.stormIntensity, environmentState.tideLevel, state.daylight);
+    // Surface ecology is irrelevant in the system overview; avoid traversing
+    // and animating hundreds of local objects while the player views planets.
+    if (currentViewMode === 'surface' || (exploring && activeExplorePlanetId === 'tempestas')) {
+      ecology.update(ecologyUpdateElapsed, exploring && activeExplorePlanetId==='tempestas' ? exploreCamera : camera, environmentState.stormIntensity, environmentState.tideLevel, state.daylight);
+    }
     ecologyUpdateElapsed = 0;
   }
   clockUiElapsed += delta;
