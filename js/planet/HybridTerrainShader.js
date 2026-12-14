@@ -104,8 +104,8 @@ export const planetTerrainVertexShader = `
     // Oceanic-oceanic convergence can build volcanic island arcs; retain the
     // approved continental cores while letting plate boundaries add new land.
     float baseLandMask=geographyData.r;
-    float tectonicIslandArc=smoothstep(0.58,0.90,vTectonicConvergence)
-                           *(1.0-baseLandMask)*0.94;
+    float tectonicIslandArc=smoothstep(0.70,0.98,vTectonicConvergence)
+                           *(1.0-baseLandMask)*0.58;
     float landMask=max(baseLandMask,tectonicIslandArc);
     vGreenBiome=geographyData.g;
     vPlateauBiome=geographyData.b;
@@ -154,8 +154,13 @@ export const planetTerrainVertexShader = `
     float basin=smoothstep(0.50,0.78,basinField)*(1.0-smoothstep(0.76,0.94,vPlateauBiome));
     // Plate convergence builds long-lived orogenic belts; divergence creates rift valleys.
     // Heights are deliberately bounded to avoid needle peaks on the coarse global mesh.
-    float tectonicUplift=vTectonicConvergence*smoothstep(0.28,0.72,landMask)*1120.0;
-    float tectonicRift=vTectonicDivergence*420.0;
+    // Spread uplift across a broad orogenic belt and keep its amplitude compatible
+    // with the current global mesh. Narrow, high-amplitude boundary samples caused
+    // needle-like continental spikes on the coarse vertex grid.
+    float convergenceBelt=smoothstep(0.16,0.82,vTectonicConvergence);
+    float divergenceBelt=smoothstep(0.18,0.86,vTectonicDivergence);
+    float tectonicUplift=convergenceBelt*smoothstep(0.28,0.72,landMask)*360.0;
+    float tectonicRift=divergenceBelt*150.0;
     inlandRelief=clamp(inlandRelief-basin*22.0+tectonicUplift-tectonicRift,-420.0,1450.0);
     // A wide, submerged shelf eases into low coastal land; no fixed uplift is applied to the whole continent.
     float coastalSlope=smoothstep(0.24,0.76,landMask);
