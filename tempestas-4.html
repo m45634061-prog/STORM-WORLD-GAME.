@@ -58,6 +58,7 @@ import { PlanetaryClock, PlanetWeatherSystem } from './js/planet/PlanetEnvironme
 import { TEMPESTAS_4_CONFIG } from './js/planet/planet-config.js';
 import { createTempestasStarfield } from './js/planet/Starfield.js';
 import { createSurfaceEcology } from './js/planet/SurfaceEcology.js';
+import { TectonicEngine } from './js/planet/TectonicEngine.js';
 const RADIUS = TEMPESTAS_4_CONFIG.radiusKm * 1000;
 const GRAVITY = 9.81 * TEMPESTAS_4_CONFIG.surfaceGravityG;
 const host = document.getElementById('view');
@@ -336,11 +337,19 @@ function createGeographyMask() {
 }
 
 const mask = createGeographyMask();
+// Ten deterministic spherical Voronoi plates define convergence, rifting and transform faults.
+const tectonics = new TectonicEngine({
+  radiusKm: TEMPESTAS_4_CONFIG.physicalRadiusKm,
+  plateCount: TEMPESTAS_4_CONFIG.tectonics.plateCount,
+  seed: 41027
+});
+const tectonicMap = tectonics.createTexture(THREE, 512, 256);
 const material = createHybridTerrainMaterial({
   radius: RADIUS,
   relief: 500,
   noiseScale: 1.25,
   geographyMask: mask,
+  tectonicMap,
   oceanColor: 0x0e4d78,
   lowlandColor: 0x36333a,
   highlandColor: 0x9ba8b5,
@@ -878,10 +887,12 @@ renderer.domElement.addEventListener('click',event=>{
 });
 
 const clock = new PlanetaryClock({
-  secondsPerGameHour: 50,
+  secondsPerGameHour: TEMPESTAS_4_CONFIG.timeModel.gameplayDayMinutes * 60 / 24,
   startHour: 12,
-  lunarOrbitSeconds: 3600,
-  orbitalYearSeconds: 14400
+  lunarOrbitSeconds: TEMPESTAS_4_CONFIG.timeModel.lunarMonthDays * TEMPESTAS_4_CONFIG.timeModel.gameplayDayMinutes * 60,
+  orbitalYearSeconds: TEMPESTAS_4_CONFIG.timeModel.orbitalYearDays * TEMPESTAS_4_CONFIG.timeModel.gameplayDayMinutes * 60,
+  timeCompressionFactor: TEMPESTAS_4_CONFIG.timeModel.compressionFactor,
+  physicalDayHours: TEMPESTAS_4_CONFIG.timeModel.physicalDayHours
 });
 const weather = new PlanetWeatherSystem({
   scene,
@@ -1006,8 +1017,10 @@ function animate() {
     }
     constellationNameLabel.style.opacity = label && constellationsVisible ? '1' : '0';
   }
-  planet.rotation.y += simulationDelta * (Math.PI * 2 / 1200);
-  lunarOrbit.rotation.y += simulationDelta * (Math.PI * 2 / 3600);
+  const gameplayDaySeconds = TEMPESTAS_4_CONFIG.timeModel.gameplayDayMinutes * 60;
+  const gameplayLunarMonthSeconds = TEMPESTAS_4_CONFIG.timeModel.lunarMonthDays * gameplayDaySeconds;
+  planet.rotation.y += simulationDelta * (Math.PI * 2 / gameplayDaySeconds);
+  lunarOrbit.rotation.y += simulationDelta * (Math.PI * 2 / gameplayLunarMonthSeconds);
   const state = clock.update(simulationDelta);
   moon.position.x = RADIUS * (1.65 + 0.18 * Math.cos(state.lunarPhase * Math.PI * 2));
   cloudMaterial.uniforms.uTime.value += simulationDelta;
