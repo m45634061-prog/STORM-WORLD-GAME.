@@ -65,7 +65,7 @@ import { createHybridTerrainMaterial } from './js/planet/HybridTerrainShader.js?
 import { getPlanetGravity, DynamicColliderManager } from './js/planet/SphericalPhysics.js';
 import { PlanetaryClock, PlanetWeatherSystem } from './js/planet/PlanetEnvironment.js';
 import { TEMPESTAS_4_CONFIG } from './js/planet/planet-config.js';
-import { createProceduralPlanetProfile, createPlanetRandom, getOrCreatePlanetSeed128 } from './js/planet/ProceduralPlanetPhysics.js';
+import { createProceduralPlanetProfile, createPlanetRandom, getOrCreatePlanetSeed128, getOrCreatePlanetProfile } from './js/planet/ProceduralPlanetPhysics.js';
 import { createTempestasStarfield } from './js/planet/Starfield.js';
 import { createSurfaceEcology } from './js/planet/SurfaceEcology.js';
 import { TectonicEngine } from './js/planet/TectonicEngine.js';
@@ -730,6 +730,23 @@ const bodySpecs=[
    strength:'نشاط بركاني غني ومعادن نادرة وحرارة جوفية هائلة.',
    weakness:'ثورانات متكررة وغازات سامة وإشعاع حراري مرتفع.'}
 ];
+// Each non-Tempestas world receives its own persistent 128-bit seed and consistent physical profile.
+// Tempestas-4 always uses its canonical, hand-authored scientific configuration.
+for(const spec of bodySpecs){
+  if(spec.id==='tempestas'){
+    spec.physics=Object.freeze({
+      seed128:'CANONICAL-TEMPESTAS-4', radiusKm:TEMPESTAS_4_CONFIG.physicalRadiusKm,
+      massEarth:TEMPESTAS_4_CONFIG.massEarth, surfaceGravityG:TEMPESTAS_4_CONFIG.surfaceGravityG,
+      surfaceGravityMS2:TEMPESTAS_4_CONFIG.surfaceGravityMS2,
+      escapeVelocityKmS:TEMPESTAS_4_CONFIG.escapeVelocityKmS,
+      meanDensityGcm3:TEMPESTAS_4_CONFIG.meanDensityGcm3,
+      surfacePressureAtm:TEMPESTAS_4_CONFIG.atmosphere.surfacePressureAtm,
+      atmosphereComposition:TEMPESTAS_4_CONFIG.atmosphere.compositionPercent
+    });
+  } else {
+    spec.physics=getOrCreatePlanetProfile(spec.id);
+  }
+}
 // Kepler's third law: orbital period scales with semi-major axis to the power 3/2.
 // Tempestas-4 completes its 216-day physical year in 72 gameplay hours at 54:1 compression.
 const keplerReference=bodySpecs.find(spec=>spec.id==='tempestas');
@@ -1175,7 +1192,9 @@ function updateAstronaut(delta){
 
 
 function showSystemInfo(spec){
-  systemInfo.innerHTML='<strong>'+spec.ar+' · '+spec.name+'</strong><p><b>المميزات:</b> '+spec.strength+'</p><p><b>العيوب:</b> '+spec.weakness+'</p><p><b>الأمان المداري:</b> مدارات الكواكب محاطة بممرات خالية من الكويكبات، والحزامان يقعان خارج هذه الممرات ولا يعبران مدار Tempestas-4.</p><p><b>الاستقرار البشري:</b> اختير Tempestas-4 بعد رصد طويل لاستقرار مداره وفحص مخاطر الأجسام القريبة، مع استمرار مراقبة فضائية للكويكبات.</p><div class="systemHint">انقر على كوكب آخر لمشاهدة معلوماته.</div>';
+  const p=spec.physics;
+  const physicsHtml=p?`<p><b>الخصائص الفيزيائية:</b> نصف القطر ${p.radiusKm.toFixed(0)} كم · الكتلة ${p.massEarth.toFixed(2)} كتلة أرضية · الجاذبية ${p.surfaceGravityG.toFixed(2)}g (${p.surfaceGravityMS2.toFixed(2)} م/ث²) · سرعة الإفلات ${p.escapeVelocityKmS.toFixed(2)} كم/ث · الكثافة ${p.meanDensityGcm3.toFixed(2)} غ/سم³ · الضغط ${p.surfacePressureAtm.toFixed(2)} atm.</p><p><b>تركيب الغلاف الجوي:</b> ${p.atmosphereComposition?Object.entries(p.atmosphereComposition).map(([key,value])=>key+': '+Number(value).toFixed(1)+'%').join(' · '):'غير متوفر'}</p><p class="systemHint">بذرة الكوكب: ${p.seed128}</p>`:'';
+  systemInfo.innerHTML='<strong>'+spec.ar+' · '+spec.name+'</strong><p><b>المميزات:</b> '+spec.strength+'</p><p><b>العيوب:</b> '+spec.weakness+'</p>'+physicsHtml+'<p><b>الأمان المداري:</b> مدارات الكواكب محاطة بممرات خالية من الكويكبات، والحزامان يقعان خارج هذه الممرات ولا يعبران مدار Tempestas-4.</p><p><b>الاستقرار البشري:</b> يحتاج تقييم كل كوكب إلى تحليل غلافه الجوي وبيئته قبل اعتبار سطحه آمناً.</p><div class="systemHint">انقر على كوكب آخر لمشاهدة معلوماته.</div>';
 }
 function setViewMode(mode){
   if(mode==='system' && currentViewMode!=='system'){
