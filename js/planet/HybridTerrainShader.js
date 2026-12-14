@@ -96,12 +96,17 @@ export const planetTerrainVertexShader = `
     if(uUseGeographyMask){
       geographyData=texture2D(uGeographyMask, geographicUV);
     }
-    float landMask=geographyData.r;
     vec4 tectonicData=vec4(0.0);
     if(uUseTectonicMap) tectonicData=texture2D(uTectonicMap, geographicUV);
     vTectonicConvergence=tectonicData.r;
     vTectonicDivergence=tectonicData.g;
     vTectonicShear=tectonicData.b;
+    // Oceanic-oceanic convergence can build volcanic island arcs; retain the
+    // approved continental cores while letting plate boundaries add new land.
+    float baseLandMask=geographyData.r;
+    float tectonicIslandArc=smoothstep(0.58,0.90,vTectonicConvergence)
+                           *(1.0-baseLandMask)*0.94;
+    float landMask=max(baseLandMask,tectonicIslandArc);
     vGreenBiome=geographyData.g;
     vPlateauBiome=geographyData.b;
     // Low-amplitude 3D domain warp breaks up repeated, stamp-like noise patterns.
