@@ -1546,9 +1546,12 @@ lodElapsed += delta;
     camera.updateMatrixWorld();
     planet.updateMatrixWorld(true);
     const cameraPlanetLocal = planet.worldToLocal(camera.getWorldPosition(new THREE.Vector3()));
-    // In exploration mode refine around the astronaut's actual ground position,
-    // not the shoulder camera offset; both are planet-local metre coordinates.
-    const lodFocus = exploring ? playerPosition : cameraPlanetLocal;
+    // In exploration mode, anchor LOD to the astronaut's surface direction
+    // on the reference sphere. playerPosition includes terrain elevation, which
+    // can be hundreds of metres on mountains and otherwise blocks deep refinement.
+    const lodFocus = exploring
+      ? playerPosition.clone().setLength(RADIUS)
+      : cameraPlanetLocal;
     lod.update(lodFocus);
     lodElapsed = 0;
     let active = 0;
