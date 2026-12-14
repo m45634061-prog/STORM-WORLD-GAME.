@@ -268,12 +268,14 @@ export const planetTerrainFragmentShader = `
     float terrainLight=(0.52+diffuse*1.12)*stormVisibility;
 
     // Broad, slow ocean swells only; derivatives are evaluated before the land/ocean branch.
-    float waveA=sin(vPlanetDirection.x*19.0+vPlanetDirection.z*11.0+uTime*0.20);
-    float waveB=sin(vPlanetDirection.y*15.0-vPlanetDirection.x*9.0-uTime*0.13);
-    float swell=(waveA+waveB)*0.5;
+    // Crossing animated swells create visible moving mineral patterns on the alien sea.
+    float waveA=sin(vPlanetDirection.x*27.0+vPlanetDirection.z*17.0+uTime*0.42);
+    float waveB=sin(vPlanetDirection.y*21.0-vPlanetDirection.x*13.0-uTime*0.31);
+    float waveC=sin((vPlanetDirection.x-vPlanetDirection.z)*43.0+uTime*0.22);
+    float swell=(waveA+waveB)*0.42+waveC*0.16;
     vec3 waterNormal=normalize(radial
-      -screenTangentX*dFdx(swell)*0.30
-      -screenTangentY*dFdy(swell)*0.30);
+      -screenTangentX*dFdx(swell)*0.48
+      -screenTangentY*dFdy(swell)*0.48);
 
     // Clip with the same interpolated mask used to lower the terrain vertices.
     // This keeps the visible shoreline aligned with the actual displaced mesh.
@@ -288,8 +290,14 @@ export const planetTerrainFragmentShader = `
       vec3 reflected=reflect(-lightDirection,waterNormal);
       float waterSpecular=pow(max(dot(reflected,viewDirection),0.0),56.0)*0.42;
       float fresnel=pow(1.0-max(dot(waterNormal,viewDirection),0.0),3.0)*0.16;
-      vec3 oceanBase=uOceanColor*(0.92+diffuse*0.62)+vec3(0.018,0.026,0.034);
-      vec3 oceanColor=(oceanBase+vec3(0.34,0.46,0.56)*(waterSpecular+fresnel))*mix(1.0,0.10,uStormDarkness);
+      float mineralFlow=0.5+0.5*sin(vPlanetDirection.x*31.0+vPlanetDirection.z*23.0
+                                      +sin(vPlanetDirection.y*18.0-uTime*0.34)*2.0-uTime*0.26);
+      vec3 toxicDeep=vec3(0.018,0.052,0.047);
+      vec3 toxicShallows=vec3(0.105,0.155,0.105);
+      vec3 oceanBase=mix(toxicDeep,toxicShallows,mineralFlow*0.62)*(0.82+diffuse*0.55)
+                     +vec3(0.018,0.026,0.020);
+      vec3 movingSheen=vec3(0.22,0.34,0.22)*(waterSpecular+fresnel);
+      vec3 oceanColor=(oceanBase+movingSheen)*mix(1.0,0.10,uStormDarkness);
       gl_FragColor=vec4(oceanColor,1.0);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
@@ -318,10 +326,10 @@ export const planetTerrainFragmentShader = `
     // Brighter linear-space palette: wet coast, basalt, rusty minerals, pale peaks.
     // Linear-light equivalent of the requested deep coastal slate #1b232b.
     vec3 coastDark=vec3(0.011,0.016,0.025);
-    vec3 basaltRock=vec3(0.22,0.21,0.24);
+    vec3 basaltRock=vec3(0.105,0.125,0.145);
     // Dark iron-oxide soil matching the approved #5c4332 lowland palette.
-    vec3 rustDesert=vec3(0.107,0.056,0.032);
-    vec3 highPeakColor=vec3(0.65,0.70,0.75);
+    vec3 rustDesert=vec3(0.145,0.060,0.030);
+    vec3 highPeakColor=vec3(0.34,0.39,0.40);
 
     float lowlandBand=1.0-smoothstep(180.0,520.0,vHeight);
     float rustMask=smoothstep(0.025,0.19,macro+mineral*0.42)
@@ -332,7 +340,7 @@ export const planetTerrainFragmentShader = `
     landColor=mix(landColor,rustDesert,lowlandRust*0.88);
     // Humid green plains contrast with iron-rich rust steppes; plateaus retain a
     // muted mineral top so the large-scale geography reads clearly from orbit.
-    vec3 greenPlain=vec3(0.035,0.155,0.082);
+    vec3 greenPlain=vec3(0.018,0.105,0.078);
     float greenCoverage=vGreenBiome*(1.0-smoothstep(95.0,190.0,vHeight));
     landColor=mix(landColor,greenPlain,clamp(greenCoverage*0.92,0.0,0.92));
     vec3 plateauStone=vec3(0.24,0.20,0.15);
