@@ -453,6 +453,114 @@ export function createSurfaceEcology(THREERef, planetGroup, radius, geographyTex
     siliconShardCount++;
   }
 
+  // Cave mouths cluster on raised, fractured plate boundaries instead of appearing everywhere.
+  attempts=0;
+  while(caveCount<22 && attempts<52000){
+    attempts++;
+    const lon=(random()-0.5)*Math.PI*2,lat=Math.asin(random()*2-1);
+    const biome=sampleBiome(lon,lat);
+    if(biome[0]<0.78 || biome[2]<0.38)continue;
+    const direction=new THREERef.Vector3(Math.cos(lat)*Math.cos(lon),Math.sin(lat),Math.cos(lat)*Math.sin(lon));
+    const tectonic=terrainSampler.getTectonics(direction);
+    if((tectonic.convergence+tectonic.shear)<0.58)continue;
+    const groundHeight=terrainSampler.getHeight(direction);
+    if(groundHeight<90 || groundHeight>900)continue;
+    const radius=18+random()*15,yaw=random()*Math.PI*2;
+    place(caveInteriors,caveCount,lon,lat,groundHeight+0.7,[radius*0.82,radius*0.82,radius*0.82],yaw);
+    place(caveRims,caveCount,lon,lat,groundHeight+2.2,[radius,radius*0.9,radius],yaw);
+    caveCount++;
+  }
+
+  // Acid pools occupy humid low basins; their luminous rims make the hazard readable.
+  attempts=0;
+  while(toxicPoolCount<96 && attempts<48000){
+    attempts++;
+    const lon=(random()-0.5)*Math.PI*2,lat=Math.asin(random()*2-1);
+    const biome=sampleBiome(lon,lat);
+    if(biome[0]<0.76 || biome[1]<0.26 || biome[1]>0.70 || biome[2]>0.52)continue;
+    const direction=new THREERef.Vector3(Math.cos(lat)*Math.cos(lon),Math.sin(lat),Math.cos(lat)*Math.sin(lon));
+    const groundHeight=terrainSampler.getHeight(direction);
+    if(groundHeight<2 || groundHeight>125)continue;
+    const radius=18+random()*48;
+    place(toxicPools,toxicPoolCount,lon,lat,groundHeight+0.45,[radius,1,radius*(0.62+random()*0.5)],random()*Math.PI);
+    place(toxicRims,toxicPoolCount,lon,lat,groundHeight+0.8,[radius*1.08,1,radius*1.08],random()*Math.PI);
+    toxicPoolCount++;
+  }
+
+  // Thermal chimneys follow divergent rifts and active plate boundaries.
+  attempts=0;
+  while(ventCount<58 && attempts<52000){
+    attempts++;
+    const lon=(random()-0.5)*Math.PI*2,lat=Math.asin(random()*2-1);
+    const biome=sampleBiome(lon,lat);
+    if(biome[0]<0.66)continue;
+    const direction=new THREERef.Vector3(Math.cos(lat)*Math.cos(lon),Math.sin(lat),Math.cos(lat)*Math.sin(lon));
+    const tectonic=terrainSampler.getTectonics(direction);
+    if(tectonic.divergence<0.28 && tectonic.boundary<0.62)continue;
+    const groundHeight=terrainSampler.getHeight(direction);
+    if(groundHeight<0 || groundHeight>720)continue;
+    const height=32+random()*74,radius=8+random()*15;
+    place(thermalVents,ventCount,lon,lat,groundHeight+height*0.5,[radius,height,radius],random()*Math.PI);
+    place(ventGlows,ventCount,lon,lat,groundHeight+1.2,[radius*1.65,1,radius*1.65],random()*Math.PI);
+    ventCount++;
+  }
+
+  // Carnivorous snap-jaw growths form dense colonies in the wettest lowland pockets.
+  attempts=0;
+  while(carnivoreCount<180 && attempts<36000){
+    attempts++;
+    const lon=(random()-0.5)*Math.PI*2,lat=Math.asin(random()*2-1);
+    const biome=sampleBiome(lon,lat);
+    if(biome[0]<0.80 || biome[1]<0.54)continue;
+    const direction=new THREERef.Vector3(Math.cos(lat)*Math.cos(lon),Math.sin(lat),Math.cos(lat)*Math.sin(lon));
+    const groundHeight=terrainSampler.getHeight(direction);
+    if(groundHeight<8 || groundHeight>175)continue;
+    const size=10+random()*16;
+    place(carnivorousPlants,carnivoreCount++,lon,lat,groundHeight+size,[size,size*1.55,size],random()*Math.PI*2);
+  }
+
+  // Metallic spire forests are restricted to high plateaus, not spread across the plains.
+  attempts=0;
+  while(siliconForestCount<64 && attempts<42000){
+    attempts++;
+    const lon=(random()-0.5)*Math.PI*2,lat=Math.asin(random()*2-1);
+    const biome=sampleBiome(lon,lat);
+    if(biome[0]<0.80 || biome[2]<0.58)continue;
+    const direction=new THREERef.Vector3(Math.cos(lat)*Math.cos(lon),Math.sin(lat),Math.cos(lat)*Math.sin(lon));
+    const groundHeight=terrainSampler.getHeight(direction);
+    if(groundHeight<115)continue;
+    const height=95+random()*150,radius=13+random()*16;
+    place(siliconForest,siliconForestCount++,lon,lat,groundHeight+height*0.5,[radius,height,radius],random()*Math.PI*2);
+  }
+
+  // Only a handful of remote shear-boundary sites carry discoverable monoliths.
+  attempts=0;
+  while(monolithCount<10 && attempts<26000){
+    attempts++;
+    const lon=(random()-0.5)*Math.PI*2,lat=Math.asin(random()*2-1);
+    const biome=sampleBiome(lon,lat);
+    if(biome[0]<0.86)continue;
+    const direction=new THREERef.Vector3(Math.cos(lat)*Math.cos(lon),Math.sin(lat),Math.cos(lat)*Math.sin(lon));
+    const tectonic=terrainSampler.getTectonics(direction);
+    if(tectonic.shear<0.62)continue;
+    const groundHeight=terrainSampler.getHeight(direction);
+    if(groundHeight<140)continue;
+    place(discoveryMonoliths,monolithCount++,lon,lat,groundHeight+48,[18,96,18],random()*Math.PI*2);
+  }
+
+  // Cool fog banks hover only in low, humid valleys.
+  attempts=0;
+  while(fogBankCount<28 && attempts<22000){
+    attempts++;
+    const lon=(random()-0.5)*Math.PI*2,lat=Math.asin(random()*2-1);
+    const biome=sampleBiome(lon,lat);
+    if(biome[0]<0.80 || biome[1]<0.48)continue;
+    const direction=new THREERef.Vector3(Math.cos(lat)*Math.cos(lon),Math.sin(lat),Math.cos(lat)*Math.sin(lon));
+    const groundHeight=terrainSampler.getHeight(direction);
+    if(groundHeight<8 || groundHeight>85)continue;
+    place(valleyFogBanks,fogBankCount++,lon,lat,groundHeight+48,[180+random()*160,24+random()*22,95+random()*100],random()*Math.PI*2);
+  }
+
   attempts = 0;
   while (bubbleCount < 180 && attempts < 20000) {
     attempts++;
@@ -502,13 +610,17 @@ export function createSurfaceEcology(THREERef, planetGroup, radius, geographyTex
 
   // Upload the deterministic instance transforms and per-instance colour palettes once.
   for (const mesh of [grass, fruits, crystals, bubbles, fungusStems, fungusCaps, flowers,
-    plateTrunks, plateRoots, plateCrowns, lightningBulbs, veinMoss, nativeRocks, siliconShards]) {
+    plateTrunks, plateRoots, plateCrowns, lightningBulbs, veinMoss, nativeRocks, siliconShards,
+    caveInteriors,caveRims,toxicPools,toxicRims,thermalVents,ventGlows,carnivorousPlants,
+    siliconForest,discoveryMonoliths,valleyFogBanks]) {
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   }
 
   for (const mesh of [grass, fruits, crystals, bubbles, fungusStems, fungusCaps, flowers,
-    plateTrunks, plateRoots, plateCrowns, lightningBulbs, veinMoss, nativeRocks, siliconShards, spores]) {
+    plateTrunks, plateRoots, plateCrowns, lightningBulbs, veinMoss, nativeRocks, siliconShards, spores,
+    caveInteriors,caveRims,toxicPools,toxicRims,thermalVents,ventGlows,carnivorousPlants,
+    siliconForest,discoveryMonoliths,valleyFogBanks]) {
     mesh.frustumCulled = false;
     mesh.castShadow = false;
     mesh.receiveShadow = false;
@@ -550,7 +662,10 @@ export function createSurfaceEcology(THREERef, planetGroup, radius, geographyTex
     grass: grassCount, fruits: fruitCount, crystals: crystalCount, bubbles: bubbleCount,
     fungi: fungusCount, flowers: flowerCount, spores: sporePlaced,
     plateTrees: plateTreeCount, lightningBulbs: bulbCount, veinMoss: veinMossCount,
-    nativeRocks: nativeRockCount, siliconShards: siliconShardCount
+    nativeRocks: nativeRockCount, siliconShards: siliconShardCount,
+    caveEntrances:caveCount,toxicPools:toxicPoolCount,thermalVents:ventCount,
+    carnivorousPlants:carnivoreCount,siliconForest:siliconForestCount,
+    discoveryMonoliths:monolithCount,valleyFogBanks:fogBankCount
   };
   let time = 0;
   let bubbleElapsed = 0;
@@ -607,6 +722,19 @@ export function createSurfaceEcology(THREERef, planetGroup, radius, geographyTex
       nativeRocks.visible = nearSurface;
       siliconShards.visible = nearSurface;
       spores.visible = nearSurface;
+       caveInteriors.visible = nearSurface;
+       caveRims.visible = nearSurface;
+       toxicPools.visible = nearSurface;
+       toxicRims.visible = nearSurface;
+       thermalVents.visible = nearSurface;
+       ventGlows.visible = nearSurface;
+       carnivorousPlants.visible = nearSurface;
+       siliconForest.visible = nearSurface;
+       discoveryMonoliths.visible = nearSurface;
+       valleyFogBanks.visible = nearSurface;
+       toxicPoolMaterial.emissiveIntensity=0.72+(0.5+0.5*Math.sin(time*1.1))*0.38+stormIntensity*0.45;
+       ventMaterial.emissiveIntensity=0.95+(0.5+0.5*Math.sin(time*2.8))*0.75+stormIntensity*0.65;
+       carnivoreMaterial.emissiveIntensity=0.62+(0.5+0.5*Math.sin(time*1.6))*0.48;
       // Slow biological pulse; update only the small bulb population.
       for (let i = 0; i < bulbCount; i++) {
         const home = bulbHomes[i];
@@ -668,7 +796,9 @@ export function createSurfaceEcology(THREERef, planetGroup, radius, geographyTex
     },
     dispose() {
       for (const mesh of [grass, fruits, crystals, bubbles, fungusStems, fungusCaps, flowers,
-        plateTrunks, plateRoots, plateCrowns, lightningBulbs, veinMoss, nativeRocks, siliconShards, spores]) {
+        plateTrunks, plateRoots, plateCrowns, lightningBulbs, veinMoss, nativeRocks, siliconShards, spores,
+        caveInteriors,caveRims,toxicPools,toxicRims,thermalVents,ventGlows,carnivorousPlants,
+        siliconForest,discoveryMonoliths,valleyFogBanks]) {
         planetGroup.remove(mesh);
         mesh.dispose?.();
         mesh.geometry.dispose();
