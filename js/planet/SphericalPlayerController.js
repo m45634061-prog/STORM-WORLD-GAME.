@@ -15,8 +15,11 @@ export class SphericalPlayerController {
     gravity = 11.2815,
     geographyMask,
     orbitControls,
-    surfaceOffset = 120,
-    eyeHeight = 18,
+    tectonicMask = null,
+    environmentProvider = null,
+    noiseScale = 1.25,
+    surfaceOffset = 1.8,
+    eyeHeight = 1.65,
     moveAcceleration = 95,
     maxSpeed = 58,
     jumpSpeed = 54,
@@ -27,9 +30,13 @@ export class SphericalPlayerController {
     this.radius = radius;
     this.gravity = gravity;
     this.geographyMask = geographyMask;
+    this.tectonicMask = typeof tectonicMask === 'number' ? null : tectonicMask;
     this.orbitControls = orbitControls;
+    this.environmentProvider = environmentProvider;
     this.surfaceOffset = surfaceOffset;
-    this.terrainSampler = createTerrainHeightSampler(geographyMask, 1.25);
+    // Backward compatibility: the old second positional argument was noiseScale.
+    if (typeof tectonicMask === 'number') noiseScale = tectonicMask;
+    this.terrainSampler = createTerrainHeightSampler(geographyMask, this.tectonicMask, noiseScale);
     this.surfaceRadius = radius + surfaceOffset;
     this.eyeHeight = eyeHeight;
     this.moveAcceleration = moveAcceleration;
@@ -58,6 +65,12 @@ export class SphericalPlayerController {
     this._terrainSampleElapsed = 0;
     this.acidExposure = false;
     this._bindInput();
+  }
+
+  _terrainEnvironment() {
+    return typeof this.environmentProvider === 'function'
+      ? (this.environmentProvider() || {})
+      : (this.environmentProvider || {});
   }
 
   _bindInput() {
@@ -96,6 +109,7 @@ export class SphericalPlayerController {
     this.viewElement?.addEventListener('pointerup',this._onPointerUp);
     this.viewElement?.addEventListener('pointercancel',this._onPointerUp);
 
+    this._moveButtonBindings = [];
     this._moveButtons = [...document.querySelectorAll('[data-move]')];
     this._moveButtons.forEach(button => {
       const direction = button.dataset.move;
@@ -109,11 +123,14 @@ export class SphericalPlayerController {
       button.addEventListener('pointerup', release);
       button.addEventListener('pointercancel', release);
       button.addEventListener('lostpointercapture', release);
+      this._moveButtonBindings.push({ button, press, release });
     });
-    document.getElementById('jumpButton')?.addEventListener('pointerdown', event => {
+    this._jumpButton = document.getElementById('jumpButton');
+    this._onJumpPointerDown = event => {
       event.preventDefault();
       this.jumpQueued = true;
-    });
+    };
+    this._jumpButton?.addEventListener('pointerdown', this._onJumpPointerDown);
   }
 
   _findGreenLandDirection() {
@@ -160,7 +177,7 @@ export class SphericalPlayerController {
   start() {
     if (this.active) return;
     const spawnDirection = this._findGreenLandDirection();
-    this.surfaceRadius = this.radius + Math.max(this.terrainSampler.getHeight(spawnDirection), 3.2) + this.surfaceOffset;
+    this.surfaceRadius = this.radius + Math.max(this.terrainSampler.getHeight(spawnDirection, this._terrainEnvironment()), 3.2) + this.surfaceOffset;
     this.position.copy(spawnDirection).multiplyScalar(this.surfaceRadius);
     this.up.copy(spawnDirection);
     this.heading.set(0, 0, -1).addScaledVector(this.up, this.up.z);
@@ -250,7 +267,7 @@ export class SphericalPlayerController {
     const surfaceDirection = this.position.clone().normalize();
     this._terrainSampleElapsed += dt;
     if (this._terrainSampleElapsed >= 0.08) {
-      const terrainHeight = this.terrainSampler.getHeight(surfaceDirection);
+      const terrainHeight = this.terrainSampler.getHeight(surfaceDirection, this._terrainEnvironment());
       const biome = this.terrainSampler.getBiome(surfaceDirection);
       this.acidExposure = biome[0] < 0.30 || terrainHeight < tideLevel;
       const terrainDelta = this._terrainSampleElapsed;
@@ -304,5 +321,12 @@ export class SphericalPlayerController {
     this.viewElement?.removeEventListener('pointermove',this._onPointerMove);
     this.viewElement?.removeEventListener('pointerup',this._onPointerUp);
     this.viewElement?.removeEventListener('pointercancel',this._onPointerUp);
+    for (const binding of this._moveButtonBindings || []) {
+      binding.button.removeEventListener('pointerdown', binding.press);
+      binding.button.removeEventListener('pointerup', binding.release);
+      binding.button.removeEventListener('pointercancel', binding.release);
+      binding.button.removeEventListener('lostpointercapture', binding.release);
+    }
+    this._jumpButton?.removeEventListener('pointerdown', this._onJumpPointerDown);
   }
 }
