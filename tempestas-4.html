@@ -639,8 +639,10 @@ const bodySpecs=[
    weakness:'ثورانات متكررة وغازات سامة وإشعاع حراري مرتفع.'}
 ];
 // Kepler's third law: orbital period scales with semi-major axis to the power 3/2.
-// Tempestas-4 is the reference world: its year remains 14,400 simulation seconds.
+// Tempestas-4 completes its 216-day physical year in 72 gameplay hours at 54:1 compression.
 const keplerReference=bodySpecs.find(spec=>spec.id==='tempestas');
+keplerReference.period = TEMPESTAS_4_CONFIG.timeModel.orbitalYearDays
+  * TEMPESTAS_4_CONFIG.timeModel.gameplayDayMinutes * 60;
 for(const spec of bodySpecs){
   spec.period=keplerReference.period*Math.pow(spec.distance/keplerReference.distance,1.5);
 }
