@@ -657,9 +657,15 @@ systemTempestasBodyAnchor.add(tempestasLabel);
 systemBodies.push({mesh:tempestasHit,pivot:systemTempestasPivot,spec:bodySpecs[3]});
 orbitPivots.push({pivot:systemTempestasPivot,period:bodySpecs[3].period});
 
+function getSurfacePlanetScale(spec){
+  // Preserve each world's identity and exaggerate size differences for readability from the surface.
+  return SURFACE_PLANET_DISPLAY_SCALE*Math.pow(spec.radius/508,1.6);
+}
+const initialOrbitalPhases={veyra:0.92,nerys:2.18,kharon:-1.12,elyndra:2.82,pyralis:-0.62};
 for(const spec of bodySpecs.filter(item=>item.id!=='tempestas')){
   const pivot=new THREE.Group();
   pivot.name=spec.name+' orbit';
+  pivot.rotation.y=initialOrbitalPhases[spec.id]||0;
   systemViewGroup.add(pivot);
   const texture=createBodyTexture({base:spec.base,bands:spec.bands,craters:spec.craters,seed:spec.seed,speckles:1400});
   const body=new THREE.Mesh(
@@ -669,7 +675,7 @@ for(const spec of bodySpecs.filter(item=>item.id!=='tempestas')){
   body.name=spec.name;
   body.position.set(spec.distance,0,0);
   body.userData.spec=spec;
-  body.scale.setScalar(SURFACE_PLANET_DISPLAY_SCALE);
+  body.scale.setScalar(getSurfacePlanetScale(spec));
   pivot.add(body);
   if(spec.id==='elyndra'){
     // Elyndra's rings are a tilted, broken crystal lattice—not Saturn-like smooth bands.
@@ -700,8 +706,9 @@ for(const spec of bodySpecs.filter(item=>item.id!=='tempestas')){
     }
     shardGeometry.setAttribute('position',new THREE.Float32BufferAttribute(shardPositions,3));
     ringSystem.add(new THREE.Points(shardGeometry,new THREE.PointsMaterial({color:0xd8fbff,size:3.2,transparent:true,opacity:.82,depthWrite:false,blending:THREE.AdditiveBlending})));
-    ringSystem.scale.setScalar(SURFACE_PLANET_DISPLAY_SCALE);
+    ringSystem.scale.setScalar(getSurfacePlanetScale(spec));
     ringSystem.userData.surfaceDisplayScale=true;
+    ringSystem.userData.surfaceScaleValue=getSurfacePlanetScale(spec);
     pivot.add(ringSystem);
   }
   const label=makeLabel(spec.name);
@@ -792,8 +799,8 @@ function setViewMode(mode){
     currentViewMode='system';
   }else if(mode==='surface' && currentViewMode!=='surface'){
     systemViewGroup.visible=true;systemViewGroup.scale.setScalar(SURFACE_SYSTEM_SCALE);systemViewGroup.position.set(-bodySpecs[3].distance*SURFACE_SYSTEM_SCALE,0,0);
-    for(const entry of systemBodies){if(entry.spec.id!=='tempestas')entry.mesh.scale.setScalar(SURFACE_PLANET_DISPLAY_SCALE);}
-    systemViewGroup.traverse(node=>{if(node.userData.surfaceDisplayScale)node.scale.setScalar(SURFACE_PLANET_DISPLAY_SCALE);});
+    for(const entry of systemBodies){if(entry.spec.id!=='tempestas')entry.mesh.scale.setScalar(getSurfacePlanetScale(entry.spec));}
+    systemViewGroup.traverse(node=>{if(node.userData.surfaceDisplayScale)node.scale.setScalar(node.userData.surfaceScaleValue||SURFACE_PLANET_DISPLAY_SCALE);});
     for(const child of systemViewGroup.children){if(child.userData.isSurfaceAsteroidBelt)child.visible=true;}
     orbitLineGroup.visible=false;
     tempestasLabel.visible=false;
