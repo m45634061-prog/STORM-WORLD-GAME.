@@ -87,8 +87,8 @@ export function sampleTerrainHeight(direction, biome, noiseScale = 1.25, tectoni
     (direction.z ?? direction[2]) / dLength
   ];
   const baseLandMask = biome[0];
-  const convergence = tectonic[0] || 0;
-  const divergence = tectonic[1] || 0;
+  const convergence = tectonic.convergence ?? tectonic[0] ?? 0;
+  const divergence = tectonic.divergence ?? tectonic[1] ?? 0;
   const tectonicIslandArc = smoothstep(0.70,0.98,convergence)*(1-baseLandMask)*0.58;
   const landMask = Math.max(baseLandMask,tectonicIslandArc);
   const plateauBiome = biome[2];
@@ -158,9 +158,14 @@ export function createTerrainHeightSampler(geographyTexture, tectonicTexture, no
   if (!canvas?.getContext) throw new Error('Terrain height sampler needs the geography canvas.');
   const context = canvas.getContext('2d', { willReadFrequently: true });
   const geography = context.getImageData(0,0,canvas.width,canvas.height);
-  const tectonicImage = tectonicTexture?.image;
+  // Prefer the deterministic tectonic engine directly. This avoids relying on
+  // Three.js DataTexture.image internals, which vary across Three.js builds.
+  const tectonicSampler = typeof tectonicTexture?.sampleDirection === 'function' ? tectonicTexture : null;
+  const tectonicImage = tectonicTexture?.image ?? tectonicTexture?.source?.data;
   const tectonicData = tectonicImage?.data;
-  if (!tectonicData || !tectonicImage.width || !tectonicImage.height) throw new Error('Terrain height sampler needs the tectonic DataTexture.');
+  if (!tectonicSampler && (!tectonicData || !tectonicImage.width || !tectonicImage.height)) {
+    throw new Error('Terrain height sampler needs a tectonic engine or readable DataTexture.');
+  }
   const sample = (data,width,height,u,v,flipY) => {
     const x=u*width-0.5;
     const y=(flipY ? 1-v : v)*height-0.5;
@@ -182,7 +187,11 @@ export function createTerrainHeightSampler(geographyTexture, tectonicTexture, no
     return {u:Math.atan2(dz,dx)/(Math.PI*2)+0.5,v:Math.asin(Math.max(-1,Math.min(1,dy)))/Math.PI+0.5};
   };
   const getBiome = direction => { const q=uv(direction); return sample(geography.data,geography.width,geography.height,q.u,q.v,true); };
-  const getTectonics = direction => { const q=uv(direction); return sample(tectonicData,tectonicImage.width,tectonicImage.height,q.u,q.v,false); };
+  const getTectonics = direction => {
+    if (tectonicSampler) return tectonicSampler.sampleDirection(direction);
+    const q=uv(direction);
+    return sample(tectonicData,tectonicImage.width,tectonicImage.height,q.u,q.v,false);
+  };
   return {
     getBiome, getTectonics,
     getSurface(direction,environment={}) {
