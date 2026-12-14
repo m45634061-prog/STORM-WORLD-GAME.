@@ -1116,7 +1116,6 @@ function animate() {
   const moonDirectionLocal=planet.worldToLocal(moon.getWorldPosition(new THREE.Vector3())).normalize();
   material.uniforms.uMoonDir.value.copy(moonDirectionLocal);
   cloudMaterial.uniforms.uTime.value += simulationDelta;
-  stormClouds.rotation.y += simulationDelta * 0.00085;
   stormClouds.rotation.x = Math.sin(timer.elapsedTime * 0.018) * 0.012;
   const environmentState = weather.update(simulationDelta, state);
   ecology.update(simulationDelta, camera, environmentState.stormIntensity, environmentState.tideLevel, state.daylight);
@@ -1138,7 +1137,7 @@ function animate() {
   material.uniforms.uStormDarkness.value = environmentState.stormDarkness;
   cloudMaterial.uniforms.uStormIntensity.value = environmentState.stormIntensity;
   // Cloud bands accelerate slightly in major storms, but remain a separate weather layer.
-  stormClouds.rotation.y += simulationDelta * (0.00018 + environmentState.stormIntensity * 0.00055);
+  stormClouds.rotation.y += simulationDelta * (0.00085 + environmentState.stormIntensity * 0.00055);
   for (const cyclone of cycloneActors) {
     cyclone.lon += cyclone.speed * simulationDelta * (1 + environmentState.cycloneActivity * 2.5);
     const direction = new THREE.Vector3(
