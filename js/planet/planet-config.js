@@ -39,14 +39,14 @@ export const TEMPESTAS_4_CONFIG = Object.freeze({
   engineRadiusKm: 5.642,
   radiusKm: 5.642, // Legacy engine-scale field; keep for existing geometry.
   surfaceGravityG: 1.15,
-  meanDensityGcm3: 7.15,
+  meanDensityGcm3: 5.28, // Derived from 1.656 Earth masses and 1.20 Earth radii
 
   internalStructure: Object.freeze({
     innerCoreRadiusKm: 1450,
     innerCoreComposition: "solid iron-nickel alloy",
     outerCoreRadiusKm: 3650,
     outerCoreComposition: "liquid iron-nickel alloy",
-    mantleBaseRadiusKm: 5600,
+    mantleBaseRadiusKm: 7603,
     mantleComposition: "iron-magnesium silicates",
     oceanicCrustThicknessKm: 8,
     continentalCrustThicknessKm: 42,
