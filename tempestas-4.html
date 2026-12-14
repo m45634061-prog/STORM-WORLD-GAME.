@@ -1041,6 +1041,10 @@ createTempestasStarfield(THREE, exploreSkyRoot, TEMPESTAS_4_CONFIG).then(stats =
   });
 }).catch(error => console.error('Tempestas surface sky initialization failed:', error));
 const exploreFog = exploreScene.fog;
+const exploreNightColor=new THREE.Color(0x020713);
+const exploreDayColor=new THREE.Color(0x9bb8c8);
+const exploreTwilightColor=new THREE.Color(0x9a6654);
+const exploreSkyColor=new THREE.Color();
 const exploreHemisphere = new THREE.HemisphereLight(0xd8edff,0x4b4636,1.55);
 exploreScene.add(exploreHemisphere);
 const exploreSun = new THREE.DirectionalLight(0xffedcf,2.15);
@@ -1829,16 +1833,13 @@ function animate() {
     exploreSun.target.updateMatrixWorld(true);
     exploreSun.intensity=2.1; // Sunlight still illuminates the moon during the planet's night.
     exploreHemisphere.intensity=0.025+1.15*localDaylight;
-    const nightColor=new THREE.Color(0x020713);
-    const dayColor=new THREE.Color(0x9bb8c8);
-    const twilightColor=new THREE.Color(0x9a6654);
     const daylightBlend=THREE.MathUtils.smoothstep(localDaylight,0.02,0.88);
-    const surfaceSky=nightColor.clone().lerp(dayColor,daylightBlend);
+    exploreSkyColor.copy(exploreNightColor).lerp(exploreDayColor,daylightBlend);
     if(localDaylight>0.02 && localDaylight<0.42){
-      surfaceSky.lerp(twilightColor,1-THREE.MathUtils.smoothstep(localDaylight,0.02,0.42));
+      exploreSkyColor.lerp(exploreTwilightColor,1-THREE.MathUtils.smoothstep(localDaylight,0.02,0.42));
     }
-    exploreScene.background.copy(surfaceSky);
-    exploreFog.color.copy(surfaceSky);
+    exploreScene.background.copy(exploreSkyColor);
+    exploreFog.color.copy(exploreSkyColor);
     exploreScene.fog=exploreFog;
     exploreSkyRoot.position.copy(exploreCamera.position);
     exploreSkyRoot.visible=localDaylight<0.20;
