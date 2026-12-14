@@ -1822,7 +1822,7 @@ function animate() {
     exploreSun.position.copy(exploreCamera.position).addScaledVector(sunDirectionWorld,10000);
     exploreSun.target.position.copy(exploreCamera.position);
     exploreSun.target.updateMatrixWorld(true);
-    exploreSun.intensity=0.025+2.1*localDaylight;
+    exploreSun.intensity=2.1; // Sunlight still illuminates the moon during the planet's night.
     exploreHemisphere.intensity=0.025+1.15*localDaylight;
     const nightColor=new THREE.Color(0x020713);
     const dayColor=new THREE.Color(0x9bb8c8);
