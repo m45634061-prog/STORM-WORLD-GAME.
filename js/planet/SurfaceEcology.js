@@ -204,6 +204,14 @@ export function createSurfaceEcology(THREERef, planetGroup, radius, geographyTex
     roughness:0.3,transparent:true,opacity:0.72,side:THREERef.DoubleSide
   });
   const toxicRims = new THREERef.InstancedMesh(toxicRimGeometry,toxicRimMaterial,96);
+  const toxicGasGeometry = new THREERef.SphereGeometry(1,8,6);
+  const toxicGasMaterial = new THREERef.MeshBasicMaterial({
+    color:0xc8ff72,transparent:true,opacity:0.42,depthWrite:false,
+    blending:THREERef.AdditiveBlending
+  });
+  const toxicGas = new THREERef.InstancedMesh(toxicGasGeometry,toxicGasMaterial,192);
+  toxicGas.name = 'Tempestas-4 · Bubbling toxic marsh gas';
+  const toxicGasHomes=[];
 
   const ventGeometry = new THREERef.ConeGeometry(1,1,6);
   const ventMaterial = new THREERef.MeshStandardMaterial({
@@ -251,7 +259,7 @@ export function createSurfaceEcology(THREERef, planetGroup, radius, geographyTex
   let fungusCount = 0, flowerCount = 0;
   let plateTreeCount = 0, plateRootCount = 0, bulbCount = 0, veinMossCount = 0;
   let nativeRockCount = 0, siliconShardCount = 0;
-  let caveCount=0,toxicPoolCount=0,ventCount=0,carnivoreCount=0,siliconForestCount=0,monolithCount=0,fogBankCount=0;
+  let caveCount=0,toxicPoolCount=0,toxicGasCount=0,ventCount=0,carnivoreCount=0,siliconForestCount=0,monolithCount=0,fogBankCount=0;
   const collectedFruits = new Uint8Array(88);
   const fruitMatrix = new THREERef.Matrix4();
   const fruitPosition = new THREERef.Vector3();
@@ -485,6 +493,14 @@ export function createSurfaceEcology(THREERef, planetGroup, radius, geographyTex
     place(toxicPools,toxicPoolCount,lon,lat,groundHeight+0.45,[radius,1,radius*(0.62+random()*0.5)],random()*Math.PI);
     place(toxicRims,toxicPoolCount,lon,lat,groundHeight+0.8,[radius*1.08,1,radius*1.08],random()*Math.PI);
     toxicPoolCount++;
+    for(let bubble=0;bubble<2;bubble++){
+      const gasLon=lon+(random()-0.5)*0.0009;
+      const gasLat=THREERef.MathUtils.clamp(lat+(random()-0.5)*0.0009,-1.48,1.48);
+      const gasScale=1.8+random()*2.8;
+      const gasHome={lon:gasLon,lat:gasLat,groundHeight,phase:random()*Math.PI*2,scale:gasScale};
+      toxicGasHomes.push(gasHome);
+      place(toxicGas,toxicGasCount++,gasLon,gasLat,groundHeight+12,[gasScale,gasScale*1.6,gasScale]);
+    }
   }
 
   // Thermal chimneys follow divergent rifts and active plate boundaries.
@@ -611,7 +627,7 @@ export function createSurfaceEcology(THREERef, planetGroup, radius, geographyTex
   // Upload the deterministic instance transforms and per-instance colour palettes once.
   for (const mesh of [grass, fruits, crystals, bubbles, fungusStems, fungusCaps, flowers,
     plateTrunks, plateRoots, plateCrowns, lightningBulbs, veinMoss, nativeRocks, siliconShards,
-    caveInteriors,caveRims,toxicPools,toxicRims,thermalVents,ventGlows,carnivorousPlants,
+    caveInteriors,caveRims,toxicPools,toxicRims,toxicGas,thermalVents,ventGlows,carnivorousPlants,
     siliconForest,discoveryMonoliths,valleyFogBanks]) {
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
@@ -619,7 +635,7 @@ export function createSurfaceEcology(THREERef, planetGroup, radius, geographyTex
 
   for (const mesh of [grass, fruits, crystals, bubbles, fungusStems, fungusCaps, flowers,
     plateTrunks, plateRoots, plateCrowns, lightningBulbs, veinMoss, nativeRocks, siliconShards, spores,
-    caveInteriors,caveRims,toxicPools,toxicRims,thermalVents,ventGlows,carnivorousPlants,
+    caveInteriors,caveRims,toxicPools,toxicRims,toxicGas,thermalVents,ventGlows,carnivorousPlants,
     siliconForest,discoveryMonoliths,valleyFogBanks]) {
     mesh.frustumCulled = false;
     mesh.castShadow = false;
@@ -663,7 +679,7 @@ export function createSurfaceEcology(THREERef, planetGroup, radius, geographyTex
     fungi: fungusCount, flowers: flowerCount, spores: sporePlaced,
     plateTrees: plateTreeCount, lightningBulbs: bulbCount, veinMoss: veinMossCount,
     nativeRocks: nativeRockCount, siliconShards: siliconShardCount,
-    caveEntrances:caveCount,toxicPools:toxicPoolCount,thermalVents:ventCount,
+    caveEntrances:caveCount,toxicPools:toxicPoolCount,toxicGasBubbles:toxicGasCount,thermalVents:ventCount,
     carnivorousPlants:carnivoreCount,siliconForest:siliconForestCount,
     discoveryMonoliths:monolithCount,valleyFogBanks:fogBankCount
   };
@@ -726,6 +742,7 @@ export function createSurfaceEcology(THREERef, planetGroup, radius, geographyTex
        caveRims.visible = nearSurface;
        toxicPools.visible = nearSurface;
        toxicRims.visible = nearSurface;
+       toxicGas.visible = nearSurface;
        thermalVents.visible = nearSurface;
        ventGlows.visible = nearSurface;
        carnivorousPlants.visible = nearSurface;
@@ -735,6 +752,16 @@ export function createSurfaceEcology(THREERef, planetGroup, radius, geographyTex
        toxicPoolMaterial.emissiveIntensity=0.72+(0.5+0.5*Math.sin(time*1.1))*0.38+stormIntensity*0.45;
        ventMaterial.emissiveIntensity=0.95+(0.5+0.5*Math.sin(time*2.8))*0.75+stormIntensity*0.65;
        carnivoreMaterial.emissiveIntensity=0.62+(0.5+0.5*Math.sin(time*1.6))*0.48;
+       if(nearSurface && toxicGasCount){
+         for(let i=0;i<toxicGasCount;i++){
+           const home=toxicGasHomes[i];
+           const rise=8+(0.5+0.5*Math.sin(time*1.9+home.phase))*22;
+           const pulse=home.scale*(0.78+0.22*Math.sin(time*2.4+home.phase));
+           place(toxicGas,i,home.lon,home.lat,home.groundHeight+rise,[pulse,pulse*1.6,pulse]);
+         }
+         toxicGas.instanceMatrix.needsUpdate=true;
+         toxicGasMaterial.opacity=0.30+(0.5+0.5*Math.sin(time*1.5))*0.22;
+       }
       // Slow biological pulse; update only the small bulb population.
       for (let i = 0; i < bulbCount; i++) {
         const home = bulbHomes[i];
@@ -797,7 +824,7 @@ export function createSurfaceEcology(THREERef, planetGroup, radius, geographyTex
     dispose() {
       for (const mesh of [grass, fruits, crystals, bubbles, fungusStems, fungusCaps, flowers,
         plateTrunks, plateRoots, plateCrowns, lightningBulbs, veinMoss, nativeRocks, siliconShards, spores,
-        caveInteriors,caveRims,toxicPools,toxicRims,thermalVents,ventGlows,carnivorousPlants,
+        caveInteriors,caveRims,toxicPools,toxicRims,toxicGas,thermalVents,ventGlows,carnivorousPlants,
         siliconForest,discoveryMonoliths,valleyFogBanks]) {
         planetGroup.remove(mesh);
         mesh.dispose?.();
