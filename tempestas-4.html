@@ -90,13 +90,13 @@ const skyStatsPromise = createTempestasStarfield(THREE, scene, TEMPESTAS_4_CONFI
 skyStatsPromise.then(skyStats => {
   updateConstellationVisibility = skyStats.updateConstellationVisibility;
   identifyTempestasConstellation = skyStats.identifyConstellation;
-  if (updateConstellationVisibility) updateConstellationVisibility(camera, constellationsVisible, lastConstellationCode);
+  if (updateConstellationVisibility && constellationLookupElapsed === 0) updateConstellationVisibility(camera, constellationsVisible, lastConstellationCode);
   if (skyStats.error) console.error('Tempestas sky data error:', skyStats.error);
 }).catch(error => console.error('Tempestas-4 sky initialization failed:', error));
 const camera = new THREE.PerspectiveCamera(48, innerWidth / innerHeight, 10, 80000);
 camera.position.set(0, 9200, 15800);
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.0));
+const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 0.85));
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -110,13 +110,8 @@ controls.minDistance = RADIUS * 1.12;
 controls.maxDistance = RADIUS * 5.5;
 controls.target.set(0, 0, 0);
 
-const hemisphereLight = new THREE.HemisphereLight(0x777184, 0x17151d, 0.82);
-scene.add(hemisphereLight);
-const ambientLight = new THREE.AmbientLight(0xffffff, 0.28);
-scene.add(ambientLight);
-const sun = new THREE.DirectionalLight(0xfff5e4, 2.2);
-sun.position.set(-16000, 5200, 10500);
-scene.add(sun);
+let sun = null; // Assigned to Asterion's only physical light source below.
+
 
 function createGeographyMask() {
   // A 2:1 mask keeps the same geography while cutting pixel work by 75%.
@@ -397,7 +392,7 @@ const moonTexture=createBodyTexture({
   craters:180,seed:417,speckles:2400
 });
 const moon = new THREE.Mesh(
-  new THREE.SphereGeometry(RADIUS * 0.105, 72, 56),
+  new THREE.SphereGeometry(RADIUS * 0.105, 48, 32),
   new THREE.MeshStandardMaterial({
     map:moonTexture, bumpMap:moonTexture, bumpScale:22,
     color:0xffffff, roughness:0.94, metalness:0.015,
@@ -405,7 +400,7 @@ const moon = new THREE.Mesh(
   })
 );
 moon.name = 'Tempestas-4 Natural Moon';
-moon.position.set(RADIUS * 2.8, 0, 0);
+moon.position.set(RADIUS * 1.65, 0, 0);
 moon.castShadow = true;
 moon.receiveShadow = true;
 lunarOrbit.add(moon);
@@ -535,22 +530,51 @@ for (const cyclone of cycloneActors) {
 // Orbital distances are intentionally presentation-scaled; planet order and identities are fictional.
 const systemViewGroup = new THREE.Group();
 systemViewGroup.name = 'Asterion System View';
-systemViewGroup.visible = false;
+systemViewGroup.visible = true;
+// In surface mode the system is translated so Tempestas-4 remains at the origin.
+systemViewGroup.position.set(-8500,0,0);
 scene.add(systemViewGroup);
 
+const starVisual = new THREE.Group();
+starVisual.name='Asterion · layered stellar photosphere and corona';
+systemViewGroup.add(starVisual);
 const systemStar = new THREE.Mesh(
-  new THREE.SphereGeometry(1320,64,48),
-  new THREE.MeshBasicMaterial({color:0xffe7a6})
+  new THREE.SphereGeometry(1320,72,56),
+  new THREE.MeshBasicMaterial({color:0xffe7ad})
 );
 systemStar.name='Asterion';
-systemViewGroup.add(systemStar);
-const starGlow = new THREE.Mesh(
-  new THREE.SphereGeometry(1780,48,32),
-  new THREE.MeshBasicMaterial({color:0xffb84d,transparent:true,opacity:0.13,side:THREE.BackSide,depthWrite:false})
-);
-systemStar.add(starGlow);
-const starLight = new THREE.PointLight(0xffe0a1,12500000,52000,2);
+starVisual.add(systemStar);
+
+// Layered corona: several translucent shells create a bright, turbulent stellar halo.
+const coronaMaterial = new THREE.ShaderMaterial({
+  uniforms:{uTime:{value:0}},
+  vertexShader:`varying vec3 vNormal; varying vec3 vPosition; void main(){vNormal=normalize(normalMatrix*normal);vPosition=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
+  fragmentShader:`uniform float uTime; varying vec3 vNormal; varying vec3 vPosition;
+    void main(){float rim=pow(1.0-abs(dot(normalize(vNormal),normalize(-vPosition))),2.2);
+      float turbulence=0.5+0.5*sin(vPosition.y*0.012+sin(vPosition.x*0.009+uTime*1.8)*2.0+uTime*2.2);
+      vec3 gold=vec3(1.0,0.30,0.035),white=vec3(1.0,0.88,0.58);
+      vec3 c=mix(gold,white,turbulence*0.48);
+      gl_FragColor=vec4(c,rim*(0.20+turbulence*0.20));}`,
+  transparent:true,side:THREE.BackSide,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false
+});
+const corona=new THREE.Mesh(new THREE.SphereGeometry(1510,48,32),coronaMaterial);
+starVisual.add(corona);
+for(const [radius,color,opacity] of [[1660,0xffa43b,.12],[1910,0xff6a22,.075],[2260,0xffd27a,.035]]){
+  const halo=new THREE.Mesh(new THREE.SphereGeometry(radius,40,28),new THREE.MeshBasicMaterial({color,transparent:true,opacity,side:THREE.BackSide,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false}));
+  starVisual.add(halo);
+}
+// Prominent asymmetric magnetic prominences around the stellar limb.
+const prominenceMaterial=new THREE.MeshBasicMaterial({color:0xff8a32,transparent:true,opacity:.72,blending:THREE.AdditiveBlending,depthWrite:false});
+for(let i=0;i<10;i++){
+  const a=i/10*Math.PI*2;
+  const arc=new THREE.Mesh(new THREE.TorusGeometry(1510+(i%3)*65,18+(i%4)*9,6,36,Math.PI*(.24+(i%3)*.10)),prominenceMaterial.clone());
+  arc.position.set(Math.cos(a)*1390,Math.sin(a)*1390,Math.sin(i*2.1)*180);
+  arc.rotation.z=a+Math.PI*.5;arc.rotation.x=(i%2?1:-1)*.45;
+  starVisual.add(arc);
+}
+const starLight = new THREE.PointLight(0xffe6b8,850000000,90000,2);
 systemViewGroup.add(starLight);
+sun=starLight;
 
 const systemBodies=[];
 const orbitPivots=[];
@@ -636,8 +660,35 @@ for(const spec of bodySpecs.filter(item=>item.id!=='tempestas')){
   body.userData.spec=spec;
   pivot.add(body);
   if(spec.id==='elyndra'){
-    const ring=new THREE.Mesh(new THREE.RingGeometry(spec.radius*1.25,spec.radius*1.75,96),new THREE.MeshBasicMaterial({color:0xbdebf0,side:THREE.DoubleSide,transparent:true,opacity:0.52}));
-    ring.rotation.x=-Math.PI/2.7;ring.position.copy(body.position);pivot.add(ring);
+    // Elyndra's rings are a tilted, broken crystal lattice—not Saturn-like smooth bands.
+    const ringSystem=new THREE.Group();
+    ringSystem.name='Elyndra-5 · fractured crystalline ring lattice';
+    ringSystem.position.copy(body.position);
+    ringSystem.rotation.set(-Math.PI/2.35,0.18,0.32);
+    const ringBands=[
+      {inner:1.22,outer:1.34,color:0x8cecff,opacity:.42,start:.10,length:Math.PI*1.48},
+      {inner:1.39,outer:1.47,color:0xe6fbff,opacity:.58,start:Math.PI*.78,length:Math.PI*1.08},
+      {inner:1.54,outer:1.72,color:0x8b83ff,opacity:.30,start:Math.PI*.08,length:Math.PI*1.72},
+      {inner:1.80,outer:1.86,color:0x55d8d0,opacity:.46,start:Math.PI*1.12,length:Math.PI*.76}
+    ];
+    for(const band of ringBands){
+      const mesh=new THREE.Mesh(
+        new THREE.RingGeometry(spec.radius*band.inner,spec.radius*band.outer,128,1,band.start,band.length),
+        new THREE.MeshBasicMaterial({color:band.color,side:THREE.DoubleSide,transparent:true,opacity:band.opacity,depthWrite:false,blending:THREE.AdditiveBlending})
+      );
+      ringSystem.add(mesh);
+    }
+    // Sparse crystalline fragments break the ring silhouette into uneven arcs.
+    const shardGeometry=new THREE.BufferGeometry();
+    const shardPositions=[];
+    for(let i=0;i<180;i++){
+      const angle=(i/180)*Math.PI*2+(Math.sin(i*4.7)*.035);
+      const radius=spec.radius*(1.30+((i*37)%100)/100*.48);
+      shardPositions.push(Math.cos(angle)*radius,Math.sin(angle)*radius,Math.sin(i*8.1)*spec.radius*.018);
+    }
+    shardGeometry.setAttribute('position',new THREE.Float32BufferAttribute(shardPositions,3));
+    ringSystem.add(new THREE.Points(shardGeometry,new THREE.PointsMaterial({color:0xd8fbff,size:3.2,transparent:true,opacity:.82,depthWrite:false,blending:THREE.AdditiveBlending})));
+    pivot.add(ringSystem);
   }
   const label=makeLabel(spec.name);
   label.position.set(spec.distance,spec.radius+420,0);
@@ -645,12 +696,13 @@ for(const spec of bodySpecs.filter(item=>item.id!=='tempestas')){
   systemBodies.push({mesh:body,pivot,spec});
   orbitPivots.push({pivot,period:spec.period});
 }
-// Star and six orbital bodies are all grouped so the view switch stays inexpensive.
-// Keep the real, full-scale Tempestas-4 in the initial surface scene.
-// It is moved into its compact orbital slot only when the system view is opened.
+// The orbital system remains visible in surface mode. Its fifth orbital body
+// (Tempestas-4) is aligned with the real planet at the world origin.
 scene.add(planet,lunarOrbit);
 planet.scale.setScalar(1);planet.position.set(0,0,0);
 lunarOrbit.scale.setScalar(1);lunarOrbit.position.set(0,0,0);
+systemViewGroup.visible=true;
+systemViewGroup.position.set(-bodySpecs[3].distance,0,0);
 const viewModeControl=document.getElementById('viewModeControl');
 const systemInfo=document.getElementById('systemInfo');
 let currentViewMode='surface';
@@ -661,7 +713,9 @@ function showSystemInfo(spec){
 function setViewMode(mode){
   if(mode==='system' && currentViewMode!=='system'){
     savedSurfaceCamera={position:camera.position.clone(),target:controls.target.clone()};
-    systemViewGroup.visible=true;planet.scale.setScalar(0.09);planet.position.set(8500,0,0);tempPivot.add(planet);lunarOrbit.scale.setScalar(0.09);lunarOrbit.position.set(8500,0,0);tempPivot.add(lunarOrbit);
+    systemViewGroup.visible=true;systemViewGroup.position.set(0,0,0);
+    planet.scale.setScalar(0.09);planet.position.set(bodySpecs[3].distance,0,0);systemTempestasPivot.add(planet);
+    lunarOrbit.scale.setScalar(0.09);lunarOrbit.position.set(bodySpecs[3].distance,0,0);systemTempestasPivot.add(lunarOrbit);
     camera.position.set(0,19000,36000);controls.target.set(0,0,0);
     controls.minDistance=6500;controls.maxDistance=62000;
     viewModeControl.textContent='◉ العودة إلى سطح Tempestas-4';
@@ -670,7 +724,7 @@ function setViewMode(mode){
     showSystemInfo({name:'Asterion',ar:'أستريون',strength:'نجم أصفر أبيض مستقر يمنح الكواكب الضوء والطاقة اللازمة.',weakness:'يصدر نشاطاً إشعاعياً دورياً يتطلب حماية الأقمار الصناعية.'});
     currentViewMode='system';
   }else if(mode==='surface' && currentViewMode!=='surface'){
-    systemViewGroup.visible=false;
+    systemViewGroup.visible=true;systemViewGroup.position.set(-bodySpecs[3].distance,0,0);
     scene.add(planet,lunarOrbit);planet.scale.setScalar(1);planet.position.set(0,0,0);lunarOrbit.scale.setScalar(1);lunarOrbit.position.set(0,0,0);
     camera.position.copy(savedSurfaceCamera?.position||new THREE.Vector3(0,9200,15800));
     controls.target.copy(savedSurfaceCamera?.target||new THREE.Vector3(0,0,0));
@@ -701,9 +755,10 @@ const clock = new PlanetaryClock({
 });
 const weather = new PlanetWeatherSystem({
   scene,
-  sunLight: sun,
-  ambientLight,
-  hemisphereLight,
+  // No ambient, hemisphere, or secondary directional lights: Asterion alone illuminates the system.
+  sunLight: null,
+  ambientLight: null,
+  hemisphereLight: null,
   stormCycleSeconds: 240,
   maxStormSurge: 3.2,
   preserveBackground: true
@@ -754,6 +809,8 @@ function animate() {
   requestAnimationFrame(animate);
   const delta = Math.min(timer.getDelta(), 0.05);
   controls.update();
+  coronaMaterial.uniforms.uTime.value += delta;
+  starVisual.rotation.y += delta * 0.018;
   if(currentViewMode==='system'){
     for(const item of orbitPivots)item.pivot.rotation.y+=delta*(Math.PI*2/item.period);
   }
@@ -784,7 +841,7 @@ function animate() {
   const environmentState = weather.update(delta, state);
   ecology.update(delta, camera, environmentState.stormIntensity, environmentState.tideLevel, state.daylight);
   // Keep the custom terrain shader's directional light synchronized with the moving sun.
-  material.uniforms.uLightDirection.value.copy(sun.position).normalize();
+  material.uniforms.uLightDirection.value.set(-1,0,0);
   material.uniforms.uTime.value += delta;
   material.uniforms.uSeaLevel.value = environmentState.tideLevel;
   material.uniforms.uStormDarkness.value = environmentState.stormDarkness;
