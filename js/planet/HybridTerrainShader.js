@@ -286,7 +286,8 @@ export const planetTerrainFragmentShader = `
     float diffuse=max(dot(surfaceNormal,normalize(uLightDirection)),0.0);
     // ShaderMaterial does not receive Three.js scene lights automatically:
     // this explicit ambient + directional model keeps the night side readable.
-    float stormVisibility=mix(1.0,0.075,uStormDarkness);
+    // Preserve a readable ambient floor during severe storms and at night.
+    float stormVisibility=mix(1.0,0.38,uStormDarkness);
     float terrainLight=(0.68+diffuse*0.92)*stormVisibility;
 
     // Broad, slow ocean swells only; derivatives are evaluated before the land/ocean branch.
@@ -347,7 +348,7 @@ export const planetTerrainFragmentShader = `
       vec3 movingSheen=silverSpecular*(waterSpecular*0.72+fresnel*0.36);
       vec3 oceanColor=(oceanBase+movingSheen);
       oceanColor=mix(oceanColor,shoreFoam,clamp(foamMask*0.72,0.0,0.72));
-      oceanColor*=mix(1.0,0.10,uStormDarkness);
+      oceanColor*=mix(1.0,0.40,uStormDarkness);
       gl_FragColor=vec4(oceanColor,1.0);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
