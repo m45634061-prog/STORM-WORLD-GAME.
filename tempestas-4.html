@@ -999,12 +999,12 @@ exploreScene.add(exploreSun);
 const EXPLORE_WORLD_SIZE = 12000;
 const EXPLORE_HALF_SIZE = EXPLORE_WORLD_SIZE/2;
 // This world has its own persistent 128-bit identity; it never borrows Tempestas-4 data.
-const explorePlanetSeed128 = getOrCreatePlanetSeed128();
-const explorePlanetPhysics = createProceduralPlanetProfile(explorePlanetSeed128);
+let explorePlanetSeed128 = getOrCreatePlanetSeed128();
+let explorePlanetPhysics = createProceduralPlanetProfile(explorePlanetSeed128);
 const explorePlanetStats = document.getElementById('explorePlanetStats');
 explorePlanetStats.textContent = `Seed ${explorePlanetSeed128} · R ${explorePlanetPhysics.radiusKm.toFixed(0)} km · M ${explorePlanetPhysics.massEarth.toFixed(2)} M⊕ · g ${explorePlanetPhysics.surfaceGravityG.toFixed(2)} g · P ${explorePlanetPhysics.surfacePressureAtm.toFixed(2)} atm`;
-const exploreRandom = createPlanetRandom(explorePlanetSeed128);
-const exploreTerrainShape = Object.freeze({
+let exploreRandom = createPlanetRandom(explorePlanetSeed128);
+let exploreTerrainShape = Object.freeze({
   broadAmplitude:38+exploreRandom()*28, rollingAmplitude:10+exploreRandom()*14,
   broadPhaseX:exploreRandom()*Math.PI*2, broadPhaseZ:exploreRandom()*Math.PI*2,
   rollingPhase:exploreRandom()*Math.PI*2,
@@ -1013,6 +1013,27 @@ const exploreTerrainShape = Object.freeze({
   ridgeBX:(exploreRandom()-0.5)*3200, ridgeBZ:(exploreRandom()-0.5)*3200,
   ridgeBHeight:55+exploreRandom()*90, ridgeBWidth:900+exploreRandom()*850
 });
+let activeExplorePlanetId = 'independent-explorer';
+function regenerateExploreTerrain(seed128, physics, planetId){
+  explorePlanetSeed128=seed128; explorePlanetPhysics=physics; activeExplorePlanetId=planetId;
+  exploreRandom=createPlanetRandom(seed128);
+  exploreTerrainShape=Object.freeze({
+    broadAmplitude:38+exploreRandom()*28, rollingAmplitude:10+exploreRandom()*14,
+    broadPhaseX:exploreRandom()*Math.PI*2, broadPhaseZ:exploreRandom()*Math.PI*2,
+    rollingPhase:exploreRandom()*Math.PI*2,
+    ridgeAX:(exploreRandom()-0.5)*2200, ridgeAZ:(exploreRandom()-0.5)*2200,
+    ridgeAHeight:85+exploreRandom()*110, ridgeAWidth:850+exploreRandom()*650,
+    ridgeBX:(exploreRandom()-0.5)*3200, ridgeBZ:(exploreRandom()-0.5)*3200,
+    ridgeBHeight:55+exploreRandom()*90, ridgeBWidth:900+exploreRandom()*850
+  });
+  while(exploreWorld.children.length){
+    const child=exploreWorld.children[0]; exploreWorld.remove(child);
+    if(child.geometry)child.geometry.dispose();
+    if(Array.isArray(child.material))child.material.forEach(m=>m.dispose()); else if(child.material)child.material.dispose();
+  }
+  buildIndependentExploreWorld();
+  explorePlanetStats.textContent=planetId+' · Seed '+seed128+' · R '+physics.radiusKm.toFixed(0)+' km · M '+physics.massEarth.toFixed(2)+' M⊕ · g '+physics.surfaceGravityG.toFixed(2)+' g · P '+physics.surfacePressureAtm.toFixed(2)+' atm';
+}
 function exploreTerrainHeight(x,z){
   const shape=exploreTerrainShape;
   const broad=Math.sin(x*0.00072+shape.broadPhaseX)*Math.cos(z*0.00061-shape.broadPhaseZ)*shape.broadAmplitude;
@@ -1307,6 +1328,20 @@ function stopRocketFlight(){
  rocketControl.textContent='🛰️ قيادة الصاروخ';
  if(savedRocketCamera){camera.position.copy(savedRocketCamera.position);controls.target.copy(savedRocketCamera.target);}
  controls.update();
+}
+function landOnSelectedPlanet(){
+  if(!rocketFlying)return;
+  const entry=systemBodies[rocketTargetIndex]; if(!entry)return;
+  if(entry.spec.id==='tempestas'){rocketTargetReadout.textContent='تمبستاس-4 يحتفظ بسطحه الأصلي؛ لا يمكن استبداله بهذا العالم المستقل.';return;}
+  const pos=entry.mesh.getWorldPosition(new THREE.Vector3());
+  const distance=rocketGroup.position.distanceTo(pos);
+  const scale=entry.mesh.getWorldScale(new THREE.Vector3()).x||1;
+  if(distance>entry.spec.radius*scale*5){rocketTargetReadout.textContent='اقترب أكثر من '+entry.spec.name+' قبل الهبوط · '+Math.round(distance)+' وحدة';return;}
+  const spec=entry.spec; stopRocketFlight();
+  if(currentViewMode!=='surface')setViewMode('surface');
+  regenerateExploreTerrain(spec.physics.seed128,spec.physics,spec.name);
+  startExploration();
+  exploreHint.textContent='هبطت على '+spec.name+' · انقر داخل المشهد للنظر بالفأرة · WASD للحركة · Space للقفز';
 }
 function updateRocketCamera(delta=0.05){
  rocketForwardWorld.copy(rocketForward).applyQuaternion(rocketGroup.quaternion).normalize();
