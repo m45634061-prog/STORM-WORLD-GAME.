@@ -99,7 +99,7 @@ skyStatsPromise.then(skyStats => {
   if (skyStats.error) console.error('Tempestas sky data error:', skyStats.error);
 }).catch(error => console.error('Tempestas-4 sky initialization failed:', error));
 const camera = new THREE.PerspectiveCamera(48, innerWidth / innerHeight, 10, 2000000);
-camera.position.set(0, 9200, 15800);
+camera.position.set(0, 9200*SURFACE_RETURN_ZOOM_OUT, 15800*SURFACE_RETURN_ZOOM_OUT);
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 0.85));
 renderer.setSize(innerWidth, innerHeight);
@@ -536,9 +536,11 @@ for (const cyclone of cycloneActors) {
 const systemViewGroup = new THREE.Group();
 systemViewGroup.name = 'Asterion System View';
 systemViewGroup.visible = true;
-// In surface mode the system is translated so Tempestas-4 remains at the origin.
-systemViewGroup.scale.setScalar(0.095);
-systemViewGroup.position.set(-6840,0,0);
+// Keep the miniature star system beyond Tempestas-4's physical horizon.
+const SURFACE_SYSTEM_SCALE = 0.35;
+const SURFACE_RETURN_ZOOM_OUT = 1.30;
+systemViewGroup.scale.setScalar(SURFACE_SYSTEM_SCALE);
+systemViewGroup.position.set(-bodySpecs[3].distance*SURFACE_SYSTEM_SCALE,0,0);
 scene.add(systemViewGroup);
 
 const starVisual = new THREE.Group();
@@ -725,7 +727,8 @@ scene.add(planet,lunarOrbit);
 planet.scale.setScalar(1);planet.position.set(0,0,0);
 lunarOrbit.scale.setScalar(1);lunarOrbit.position.set(0,0,0);
 systemViewGroup.visible=true;
-systemViewGroup.position.set(-bodySpecs[3].distance*0.095,0,0);
+systemViewGroup.scale.setScalar(SURFACE_SYSTEM_SCALE);
+systemViewGroup.position.set(-bodySpecs[3].distance*SURFACE_SYSTEM_SCALE,0,0);
 const viewModeControl=document.getElementById('viewModeControl');
 const systemInfo=document.getElementById('systemInfo');
 let currentViewMode='surface';
@@ -750,12 +753,14 @@ function setViewMode(mode){
     showSystemInfo({name:'Asterion',ar:'أستريون',strength:'نجم أصفر-أبيض ضخم ومستقر يمد الكواكب بالضوء والحرارة.',weakness:'ليس نجماً فائق الكتلة، ولا يقترب من مرحلة الانهيار إلى ثقب أسود.'});
     currentViewMode='system';
   }else if(mode==='surface' && currentViewMode!=='surface'){
-    systemViewGroup.visible=true;systemViewGroup.scale.setScalar(0.095);systemViewGroup.position.set(-bodySpecs[3].distance*0.095,0,0);
+    systemViewGroup.visible=true;systemViewGroup.scale.setScalar(SURFACE_SYSTEM_SCALE);systemViewGroup.position.set(-bodySpecs[3].distance*SURFACE_SYSTEM_SCALE,0,0);
     orbitLineGroup.visible=false;
     tempestasLabel.visible=false;
     scene.add(planet,lunarOrbit);planet.scale.setScalar(1);planet.position.set(0,0,0);lunarOrbit.scale.setScalar(1);lunarOrbit.position.set(0,0,0);
-    camera.position.copy(savedSurfaceCamera?.position||new THREE.Vector3(0,9200,15800));
     controls.target.copy(savedSurfaceCamera?.target||new THREE.Vector3(0,0,0));
+    const restoredSurfacePosition=savedSurfaceCamera?.position.clone()||new THREE.Vector3(0,9200,15800);
+    restoredSurfacePosition.sub(controls.target).multiplyScalar(SURFACE_RETURN_ZOOM_OUT).add(controls.target);
+    camera.position.copy(restoredSurfacePosition);
     controls.minDistance=RADIUS*1.12;controls.maxDistance=RADIUS*5.5;
     viewModeControl.textContent='☼ عرض النظام النجمي';
     systemInfo.style.display='none';
