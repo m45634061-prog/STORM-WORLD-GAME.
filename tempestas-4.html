@@ -119,7 +119,7 @@ const SURFACE_RETURN_ZOOM_OUT = 1.30;
 const camera = new THREE.PerspectiveCamera(48, innerWidth / innerHeight, 10, 2000000);
 camera.position.set(0, 9200*SURFACE_RETURN_ZOOM_OUT, 15800*SURFACE_RETURN_ZOOM_OUT);
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 0.75));
+renderer.setPixelRatio(Math.min(devicePixelRatio, 0.6));
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -476,11 +476,11 @@ const lod = new PlanetLODManager(planet, {
   // 64-vertex patches around the explorer. Thirteen local levels bring the
   // ground mesh close enough for walking without densifying the whole planet.
   segments: 128,
-  maxDepth: 12,
+  maxDepth: 7,
   // Metre-scale near-ground refinement: the 4 m floor lets the LOD reach
   // the final levels even with the camera held just above the terrain.
-  splitDistance: 10000,
-  minimumSplitDistance: 12,
+  splitDistance: 4200,
+  minimumSplitDistance: 55,
   mergeFactor: 1.3,
   material
 });
@@ -1817,7 +1817,7 @@ function animate() {
   currentExploreEnvironment={moonDirection:currentExploreMoonDirection,seaLevel:environmentState.tideLevel,tidalAmplitude:currentTidalAmplitude};
   if(exploring) updateAstronaut(delta);
   ecologyUpdateElapsed += simulationDelta;
-  if (ecologyUpdateElapsed >= 0.05) {
+  if (ecologyUpdateElapsed >= 0.15) {
     ecology.update(ecologyUpdateElapsed, exploring && activeExplorePlanetId==='tempestas' ? exploreCamera : camera, environmentState.stormIntensity, environmentState.tideLevel, state.daylight);
     ecologyUpdateElapsed = 0;
   }
@@ -1898,7 +1898,7 @@ function animate() {
   const hour = Math.floor(state.hour);
   const minute = Math.floor((state.hour-hour)*60);
 lodElapsed += delta;
-  if (currentViewMode==='surface' && (!exploring || activeExplorePlanetId==='tempestas') && lodElapsed >= 0.35) {
+  if (currentViewMode==='surface' && (!exploring || activeExplorePlanetId==='tempestas') && lodElapsed >= 0.60) {
     const lodCamera=exploring?exploreCamera:camera;
     lodCamera.updateMatrixWorld();
     planet.updateMatrixWorld(true);
