@@ -1181,7 +1181,7 @@ let rocketFlying=false,rocketYaw=0,rocketPitch=0,rocketSpeed=0,rocketTargetIndex
 let savedRocketCamera=null;
 const rocketTargetReadout=document.getElementById('rocketTarget');
 const rocketCameraPosition=new THREE.Vector3(),rocketCameraTarget=new THREE.Vector3(),rocketWorldUp=new THREE.Vector3(0,1,0);
-const rocketToTarget=new THREE.Vector3(),rocketGravity=new THREE.Vector3(),rocketForwardWorld=new THREE.Vector3(),rocketRightWorld=new THREE.Vector3();
+const rocketToTarget=new THREE.Vector3(),rocketGravity=new THREE.Vector3(),rocketForwardWorld=new THREE.Vector3(),rocketRightWorld=new THREE.Vector3(),rocketWorldScale=new THREE.Vector3();
 const rocketYawQuaternion=new THREE.Quaternion(),rocketPitchQuaternion=new THREE.Quaternion();
 const rocketTargetNames=['Tempestas-4','Veyra-1','Nerys-2','Kharon-3','Elyndra-5','Pyralis-6'];
 let rocketVelocity=new THREE.Vector3();
@@ -1267,7 +1267,7 @@ function updateRocketFlight(delta){
    targetEntry.mesh.getWorldPosition(rocketToTarget);
    rocketToTarget.sub(rocketGroup.position);
    const distanceSq=Math.max(rocketToTarget.lengthSq(),1);
-   const visualRadius=targetEntry.spec.radius*(targetEntry.mesh.getWorldScale(new THREE.Vector3()).x||1);
+   const visualRadius=targetEntry.spec.radius*(targetEntry.mesh.getWorldScale(rocketWorldScale).x||1);
    const mu=Math.max(1,visualRadius*visualRadius*.32);
    rocketGravity.copy(rocketToTarget).multiplyScalar(mu/(distanceSq*Math.sqrt(distanceSq)));
  }
