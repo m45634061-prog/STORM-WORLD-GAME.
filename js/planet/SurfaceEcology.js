@@ -74,7 +74,7 @@ export function createSurfaceEcology(THREERef, planetGroup, radius, geographyTex
   const grassMaterial = makeWindMaterial();
   const grassGeometry = makeBladeGeometry();
   const grass = new THREERef.InstancedMesh(grassGeometry, grassMaterial, 9000);
-  grass.name = 'Tempestas-4 Instanced Green Plains';
+  grass.name = 'Tempestas-4 Instanced Alien Flora';
   grass.instanceMatrix.setUsage(THREERef.DynamicDrawUsage);
 
   const fruitGeometry = new THREERef.IcosahedronGeometry(1, 2);
@@ -129,15 +129,20 @@ export function createSurfaceEcology(THREERef, planetGroup, radius, geographyTex
     const lon = (random() - 0.5) * Math.PI * 2;
     const lat = Math.asin(random() * 2 - 1);
     const biome = sampleBiome(lon, lat);
-    if (biome[0] < 0.72 || biome[1] < 0.16) continue;
+    // Use the actual land mask as the primary test. The green biome channel is
+    // only a visual sub-biome and must not suppress almost all surface life.
+    if (biome[0] < 0.68) continue;
     const direction = new THREERef.Vector3(Math.cos(lat)*Math.cos(lon),Math.sin(lat),Math.cos(lat)*Math.sin(lon));
     const groundHeight = terrainSampler.getHeight(direction);
-    if (groundHeight < 12) continue;
-    place(grass, grassCount, lon, lat, groundHeight + 2,
-      [0.8 + random() * 1.1, 13 + random() * 24, 0.8 + random() * 1.1], random() * Math.PI * 2);
-    const hue = 0.43 + random() * 0.12;
-    const saturation = 0.42 + random() * 0.34;
-    const lightness = 0.20 + random() * 0.17;
+    if (groundHeight < 2) continue;
+    // Taller, broader alien fronds remain readable at ordinary exploration distance.
+    const plantHeight = 24 + random() * 42;
+    const plantWidth = 1.8 + random() * 3.8;
+    place(grass, grassCount, lon, lat, groundHeight + 3,
+      [plantWidth, plantHeight, plantWidth], random() * Math.PI * 2);
+    const hue = random() < 0.58 ? 0.43 + random() * 0.12 : 0.48 + random() * 0.18;
+    const saturation = 0.48 + random() * 0.42;
+    const lightness = 0.18 + random() * 0.22;
     grass.setColorAt(grassCount, new THREERef.Color().setHSL(hue, saturation, lightness));
     grassCount++;
   }
@@ -256,8 +261,14 @@ export function createSurfaceEcology(THREERef, planetGroup, radius, geographyTex
         : crystalStormCharge * Math.exp(-delta * 0.035);
       crystalMaterial.emissiveIntensity = 1.35 + stormIntensity * 3.4 + crystalStormCharge * 2.8;
       crystalMaterial.emissive.set(stormIntensity > 0.55 ? 0x9b16ff : 0x1689d8);
-      const nearSurface = camera.position.length() < radius + 1850;
-      for (const mesh of [grass, fruits, crystals, bubbles]) mesh.visible = nearSurface;
+      // Flora is not switched off at orbital distance: the planet should retain
+      // visible life while approaching. Collectibles and ocean bubbles remain local.
+      const cameraDistance = camera.position.length();
+      const nearSurface = cameraDistance < radius + 12000;
+      grass.visible = true;
+      fruits.visible = nearSurface;
+      crystals.visible = nearSurface;
+      bubbles.visible = nearSurface;
       if (grassMaterial.userData.ecologyShader) {
         grassMaterial.userData.ecologyShader.uniforms.uEcologyTime.value = time;
       }
