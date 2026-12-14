@@ -740,7 +740,7 @@ function createAsteroidBelt(name, orbitRadius, count, seed, tint, thickness){
     const y=(random()-0.5)*thickness*0.16;
     dummy.position.set(Math.cos(angle)*radius,y,Math.sin(angle)*radius);
     // Exaggerated presentation scale so the belts are visible from the system-view camera.
-    const size=95+random()*190;
+    const size=145+random()*260;
     dummy.scale.set(size*(0.65+random()*0.7),size*(0.55+random()*0.8),size*(0.65+random()*0.7));
     dummy.rotation.set(random()*Math.PI,random()*Math.PI,random()*Math.PI);
     dummy.updateMatrix();
