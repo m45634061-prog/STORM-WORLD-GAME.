@@ -1124,7 +1124,8 @@ function findSafeTempestasExploreSpawn(){
 }
 function exploreSurfacePoint(x,z,height=0){
   if(activeExplorePlanetId==='tempestas'){
-    return tempestasExploreDirection(x,z).multiplyScalar(RADIUS+height).applyAxisAngle(exploreWorldUp,planet.rotation.y);
+    const worldQuaternion=planet.getWorldQuaternion(new THREE.Quaternion());
+    return tempestasExploreDirection(x,z).multiplyScalar(RADIUS+height).applyQuaternion(worldQuaternion);
   }
   const u=x/exploreSurfaceRadius,v=z/exploreSurfaceRadius;
   const inv=1/Math.sqrt(1+u*u+v*v);
@@ -1133,13 +1134,15 @@ function exploreSurfacePoint(x,z,height=0){
 }
 function exploreSurfaceNormal(x,z){
   if(activeExplorePlanetId==='tempestas'){
-    return tempestasExploreDirection(x,z).applyAxisAngle(exploreWorldUp,planet.rotation.y).normalize();
+    const worldQuaternion=planet.getWorldQuaternion(new THREE.Quaternion());
+    return tempestasExploreDirection(x,z).applyQuaternion(worldQuaternion).normalize();
   }
   return new THREE.Vector3(x/exploreSurfaceRadius,1,z/exploreSurfaceRadius).normalize();
 }
 function exploreTangentEast(x,z,normal){
   if(activeExplorePlanetId==='tempestas'){
-    const east=tempestasExploreEast.clone().applyAxisAngle(exploreWorldUp,planet.rotation.y);
+    const worldQuaternion=planet.getWorldQuaternion(new THREE.Quaternion());
+    const east=tempestasExploreEast.clone().applyQuaternion(worldQuaternion);
     return east.addScaledVector(normal,-east.dot(normal)).normalize();
   }
   const east=exploreSurfacePoint(x+1,z).sub(exploreSurfacePoint(x-1,z)).normalize();
@@ -1462,7 +1465,7 @@ function setViewMode(mode){
     for(const child of systemViewGroup.children){if(child.userData.isSurfaceAsteroidBelt)child.visible=true;}
     orbitLineGroup.visible=false;
     tempestasLabel.visible=false;
-    surfaceWorldRoot.add(planet,lunarOrbit);planet.scale.setScalar(1);planet.position.set(0,0,0);lunarOrbit.scale.setScalar(1);lunarOrbit.position.set(0,0,0);
+    surfaceWorldRoot.add(planet,lunarOrbit);surfaceWorldRoot.rotation.y=systemTempestasPivot.rotation.y;planet.scale.setScalar(1);planet.position.set(0,0,0);lunarOrbit.scale.setScalar(1);lunarOrbit.position.set(0,0,0);
     controls.target.copy(savedSurfaceCamera?.target||new THREE.Vector3(0,0,0));
     const restoredSurfacePosition=savedSurfaceCamera?.position.clone()||new THREE.Vector3(0,9200,15800);
     restoredSurfacePosition.sub(controls.target).multiplyScalar(SURFACE_RETURN_ZOOM_OUT).add(controls.target);
@@ -1798,6 +1801,7 @@ function animate() {
   planet.rotation.y += simulationDelta * (Math.PI * 2 / gameplayDaySeconds);
   lunarOrbit.rotation.y += simulationDelta * (Math.PI * 2 / gameplayLunarMonthSeconds);
   const state = clock.update(simulationDelta);
+  if(currentViewMode==='surface')surfaceWorldRoot.rotation.y=systemTempestasPivot.rotation.y;
   moon.position.x = RADIUS * (1.65 + 0.18 * Math.cos(state.lunarPhase * Math.PI * 2));
   // Convert the moon's current world position into the planet's local frame,
   // matching the direction used by the spherical terrain shader.
