@@ -913,6 +913,7 @@ systemViewGroup.visible=true;
 systemViewGroup.scale.setScalar(SURFACE_SYSTEM_SCALE);
 systemViewGroup.position.set(-bodySpecs[3].distance*SURFACE_SYSTEM_SCALE,0,0);
 const viewModeControl=document.getElementById('viewModeControl');
+const rocketControl=document.getElementById('rocketControl');
 const systemInfo=document.getElementById('systemInfo');
 let currentViewMode='surface';
     rocketControl.style.display='none';
@@ -1173,7 +1174,6 @@ function setViewMode(mode){
 viewModeControl.addEventListener('click',()=>{if(rocketFlying)stopRocketFlight();setViewMode(currentViewMode==='surface'?'system':'surface');});
 
 
-const rocketControl=document.getElementById('rocketControl');
 const rocketHud=document.getElementById('rocketHud');
 const rocketSpeedReadout=document.getElementById('rocketSpeed');
 const rocketKeys=new Set();
