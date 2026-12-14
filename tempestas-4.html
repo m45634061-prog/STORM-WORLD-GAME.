@@ -541,7 +541,6 @@ systemViewGroup.name = 'Asterion System View';
 systemViewGroup.visible = true;
 // Keep the miniature star system beyond Tempestas-4's physical horizon.
 systemViewGroup.scale.setScalar(SURFACE_SYSTEM_SCALE);
-systemViewGroup.position.set(-bodySpecs[3].distance*SURFACE_SYSTEM_SCALE,0,0);
 scene.add(systemViewGroup);
 
 const starVisual = new THREE.Group();
@@ -627,6 +626,8 @@ const bodySpecs=[
    strength:'نشاط بركاني غني ومعادن نادرة وحرارة جوفية هائلة.',
    weakness:'ثورانات متكررة وغازات سامة وإشعاع حراري مرتفع.'}
 ];
+// Position the miniature system only after bodySpecs has been initialized.
+systemViewGroup.position.set(-bodySpecs[3].distance*SURFACE_SYSTEM_SCALE,0,0);
 // Tempestas-4 uses a true orbital pivot at Asterion's center.
 // The body anchor is offset by the orbital radius; the planet and its moon orbit together.
 const systemTempestasPivot=new THREE.Group();
