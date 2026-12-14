@@ -1004,28 +1004,39 @@ let explorePlanetPhysics = createProceduralPlanetProfile(explorePlanetSeed128);
 const explorePlanetStats = document.getElementById('explorePlanetStats');
 explorePlanetStats.textContent = `Seed ${explorePlanetSeed128} · R ${explorePlanetPhysics.radiusKm.toFixed(0)} km · M ${explorePlanetPhysics.massEarth.toFixed(2)} M⊕ · g ${explorePlanetPhysics.surfaceGravityG.toFixed(2)} g · P ${explorePlanetPhysics.surfacePressureAtm.toFixed(2)} atm`;
 let exploreRandom = createPlanetRandom(explorePlanetSeed128);
-let exploreTerrainShape = Object.freeze({
-  broadAmplitude:38+exploreRandom()*28, rollingAmplitude:10+exploreRandom()*14,
-  broadPhaseX:exploreRandom()*Math.PI*2, broadPhaseZ:exploreRandom()*Math.PI*2,
-  rollingPhase:exploreRandom()*Math.PI*2,
-  ridgeAX:(exploreRandom()-0.5)*2200, ridgeAZ:(exploreRandom()-0.5)*2200,
-  ridgeAHeight:85+exploreRandom()*110, ridgeAWidth:850+exploreRandom()*650,
-  ridgeBX:(exploreRandom()-0.5)*3200, ridgeBZ:(exploreRandom()-0.5)*3200,
-  ridgeBHeight:55+exploreRandom()*90, ridgeBWidth:900+exploreRandom()*850
-});
+function createExploreTerrainShape(random, physics){
+  const relief=THREE.MathUtils.clamp(1/Math.sqrt(Math.max(0.2,physics.surfaceGravityG)),0.62,1.38);
+  const craters=[];
+  for(let i=0;i<7;i++){
+    craters.push({
+      x:(random()-0.5)*EXPLORE_WORLD_SIZE*0.72,
+      z:(random()-0.5)*EXPLORE_WORLD_SIZE*0.72,
+      radius:150+random()*520,
+      depth:(8+random()*30)*relief
+    });
+  }
+  return Object.freeze({
+    relief,
+    broadAmplitude:(38+random()*28)*relief,
+    rollingAmplitude:(10+random()*14)*relief,
+    broadPhaseX:random()*Math.PI*2,
+    broadPhaseZ:random()*Math.PI*2,
+    rollingPhase:random()*Math.PI*2,
+    detailPhaseX:random()*Math.PI*2,
+    detailPhaseZ:random()*Math.PI*2,
+    ridgeAX:(random()-0.5)*2200,ridgeAZ:(random()-0.5)*2200,
+    ridgeAHeight:(85+random()*110)*relief,ridgeAWidth:850+random()*650,
+    ridgeBX:(random()-0.5)*3200,ridgeBZ:(random()-0.5)*3200,
+    ridgeBHeight:(55+random()*90)*relief,ridgeBWidth:900+random()*850,
+    craters
+  });
+}
+let exploreTerrainShape = createExploreTerrainShape(exploreRandom, explorePlanetPhysics);
 let activeExplorePlanetId = 'independent-explorer';
 function regenerateExploreTerrain(seed128, physics, planetId){
   explorePlanetSeed128=seed128; explorePlanetPhysics=physics; activeExplorePlanetId=planetId;
   exploreRandom=createPlanetRandom(seed128);
-  exploreTerrainShape=Object.freeze({
-    broadAmplitude:38+exploreRandom()*28, rollingAmplitude:10+exploreRandom()*14,
-    broadPhaseX:exploreRandom()*Math.PI*2, broadPhaseZ:exploreRandom()*Math.PI*2,
-    rollingPhase:exploreRandom()*Math.PI*2,
-    ridgeAX:(exploreRandom()-0.5)*2200, ridgeAZ:(exploreRandom()-0.5)*2200,
-    ridgeAHeight:85+exploreRandom()*110, ridgeAWidth:850+exploreRandom()*650,
-    ridgeBX:(exploreRandom()-0.5)*3200, ridgeBZ:(exploreRandom()-0.5)*3200,
-    ridgeBHeight:55+exploreRandom()*90, ridgeBWidth:900+exploreRandom()*850
-  });
+  exploreTerrainShape=createExploreTerrainShape(exploreRandom,physics);
   while(exploreWorld.children.length){
     const child=exploreWorld.children[0]; exploreWorld.remove(child);
     if(child.geometry)child.geometry.dispose();
@@ -1033,15 +1044,30 @@ function regenerateExploreTerrain(seed128, physics, planetId){
   }
   buildIndependentExploreWorld();
   explorePlanetStats.textContent=planetId+' · Seed '+seed128+' · R '+physics.radiusKm.toFixed(0)+' km · M '+physics.massEarth.toFixed(2)+' M⊕ · g '+physics.surfaceGravityG.toFixed(2)+' g · P '+physics.surfacePressureAtm.toFixed(2)+' atm';
+  const sky= new THREE.Color(palette[2]).lerp(new THREE.Color(0x9bb8c8),THREE.MathUtils.clamp(physics.surfacePressureAtm/2,0.08,0.72));
+  if(physics.surfacePressureAtm<=0.01){exploreScene.background.set(0x070b13);exploreScene.fog=null;}
+  else{exploreScene.background.copy(sky);exploreScene.fog=new THREE.Fog(sky,1400,5200+Math.min(physics.surfacePressureAtm,3)*1200);}
 }
 function exploreTerrainHeight(x,z){
   const shape=exploreTerrainShape;
   const broad=Math.sin(x*0.00072+shape.broadPhaseX)*Math.cos(z*0.00061-shape.broadPhaseZ)*shape.broadAmplitude;
   const rolling=Math.sin(x*0.0021+z*0.0014+shape.rollingPhase)*Math.cos(z*0.0018-x*0.0011)*shape.rollingAmplitude;
+  const detail=(Math.sin(x*0.008+shape.detailPhaseX)*Math.cos(z*0.007+shape.detailPhaseZ)
+    +0.45*Math.sin((x+z)*0.019+shape.detailPhaseX*1.7)
+    +0.2*Math.cos((x-z)*0.043+shape.detailPhaseZ))*5.5*shape.relief;
   const ridgeA=shape.ridgeAHeight*Math.exp(-(((x-shape.ridgeAX)/shape.ridgeAWidth)**2+((z-shape.ridgeAZ)/shape.ridgeAWidth*1.45)**2));
   const ridgeB=shape.ridgeBHeight*Math.exp(-(((x-shape.ridgeBX)/shape.ridgeBWidth)**2+((z-shape.ridgeBZ)/shape.ridgeBWidth*0.9)**2));
-  const basin=-24*Math.exp(-(((x+350)/720)**2+((z+250)/640)**2));
-  return broad+rolling+ridgeA+ridgeB+basin;
+  const basin=-24*shape.relief*Math.exp(-(((x+350)/720)**2+((z+250)/640)**2));
+  let craterRelief=0;
+  for(const crater of shape.craters){
+    const d=Math.hypot(x-crater.x,z-crater.z)/crater.radius;
+    if(d<2.2){
+      const bowl=-crater.depth*Math.exp(-d*d*2.8);
+      const rim=crater.depth*0.24*Math.exp(-((d-1.02)/0.16)**2);
+      craterRelief+=bowl+rim;
+    }
+  }
+  return broad+rolling+detail+ridgeA+ridgeB+basin+craterRelief;
 }
 function buildIndependentExploreWorld(){
   const segments=240;
@@ -1076,7 +1102,7 @@ function buildIndependentExploreWorld(){
   // Scatter natural boulders across the new floor; no objects are placed on the original planet.
   const random=exploreRandom;
   const rockGeometry=new THREE.DodecahedronGeometry(1,1);
-  const rockMaterial=new THREE.MeshStandardMaterial({color:0x77766e,roughness:0.96,flatShading:true});
+  const rockMaterial=new THREE.MeshStandardMaterial({color:palette[1],roughness:0.96,flatShading:true});
   const rocks=new THREE.InstancedMesh(rockGeometry,rockMaterial,420);
   const dummy=new THREE.Object3D();
   for(let i=0;i<420;i++){
