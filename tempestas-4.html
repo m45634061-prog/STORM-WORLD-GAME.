@@ -1119,9 +1119,14 @@ function animate() {
   const surfaceSky=new THREE.Color(0x5c8d99);
   surfaceSky.lerp(new THREE.Color(0x9a5638),dusk*0.72);
   surfaceSky.lerp(new THREE.Color(0x75402d),stormHaze*0.58);
-  scene.background.copy(surfaceSky);
-  scene.fog.color.copy(surfaceSky);
-  scene.fog.density=0.00000072+stormHaze*0.00000105;
+  if(currentViewMode==='surface'){
+    scene.background.copy(surfaceSky);
+    scene.fog.color.copy(surfaceSky);
+    scene.fog.density=0.000025+stormHaze*0.000018;
+  }else{
+    scene.background.set(0x02040a);
+    scene.fog.density=0;
+  }
   material.uniforms.uTime.value += delta;
   material.uniforms.uSeaLevel.value = environmentState.tideLevel;
   material.uniforms.uTidalAmp.value = 2.0 + (environmentState.lunarStorm||0)*1.8
