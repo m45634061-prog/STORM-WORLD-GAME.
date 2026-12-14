@@ -1399,7 +1399,7 @@ function updateRocketFlight(delta){
  for(const part of rocketGroup.children){if(part.material===rocketGlow)part.visible=flameOn;}
  const targetDistance=targetEntry?rocketGroup.position.distanceTo(targetEntry.mesh.getWorldPosition(rocketToTarget)):0;
  rocketSpeedReadout.textContent='السرعة: '+Math.round(rocketSpeed)+' وحدة/ث';
- rocketTargetReadout.textContent='الوجهة: '+rocketTargetNames[rocketTargetIndex]+' · المسافة: '+Math.round(targetDistance);
+ rocketTargetReadout.textContent='الوجهة: '+rocketTargetNames[rocketTargetIndex]+' · المسافة: '+Math.round(targetDistance)+' · اضغط L للهبوط عند الاقتراب';
  updateRocketCamera(delta);
 }
 rocketControl.addEventListener('click',()=>rocketFlying?stopRocketFlight():startRocketFlight());
@@ -1407,6 +1407,7 @@ document.addEventListener('keydown',event=>{
  if(!rocketFlying)return;
  if(['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ShiftLeft','ShiftRight'].includes(event.code)){event.preventDefault();rocketKeys.add(event.code);}
  if(event.code.startsWith('Digit')){const n=Number(event.code.slice(5))-1;if(n>=0&&n<systemBodies.length){rocketTargetIndex=n;const selected=systemBodies[n]?.spec;if(selected){systemInfo.style.display='block';showSystemInfo(selected);}}}
+ if(event.code==='KeyL'){event.preventDefault();landOnSelectedPlanet();}
  if(event.code==='Escape'){stopRocketFlight();}
 });
 document.addEventListener('keyup',event=>rocketKeys.delete(event.code));
