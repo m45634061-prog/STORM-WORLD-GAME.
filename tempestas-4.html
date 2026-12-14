@@ -1158,9 +1158,6 @@ function updateAstronaut(delta){
 }
 
 
-  // playerPosition is the single source of truth in planet-local metres.
-  // The astronaut is parented to the planet, so the planet's spin is inherited
-  // automatically and must not be added to the astronaut transform a second time.
 function showSystemInfo(spec){
   systemInfo.innerHTML='<strong>'+spec.ar+' · '+spec.name+'</strong><p><b>المميزات:</b> '+spec.strength+'</p><p><b>العيوب:</b> '+spec.weakness+'</p><p><b>الأمان المداري:</b> مدارات الكواكب محاطة بممرات خالية من الكويكبات، والحزامان يقعان خارج هذه الممرات ولا يعبران مدار Tempestas-4.</p><p><b>الاستقرار البشري:</b> اختير Tempestas-4 بعد رصد طويل لاستقرار مداره وفحص مخاطر الأجسام القريبة، مع استمرار مراقبة فضائية للكويكبات.</p><div class="systemHint">انقر على كوكب آخر لمشاهدة معلوماته.</div>';
 }
