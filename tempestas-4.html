@@ -950,16 +950,24 @@ for(const side of [-1,1]){
 }
 scene.add(astronaut);astronaut.visible=false;
 function setExploreCamera(){
-  // Local vertical follows the planet's true radial surface normal.
-  const up=playerPosition.clone().normalize();
+  // Rebase the rendered world around the explorer. Planet-scale coordinates
+  // (millions of metres) lose GPU depth/position precision when the camera is
+  // only a few metres above the surface; keeping the camera near (0,0,0)
+  // prevents the terrain from disappearing in exploration mode.
+  const planetRotation=planet.quaternion;
+  const playerWorldPosition=playerPosition.clone().applyQuaternion(planetRotation).add(planet.position);
+  const up=playerPosition.clone().normalize().applyQuaternion(planetRotation).normalize();
   const alignToSurface=new THREE.Quaternion().setFromUnitVectors(playerUp,up);
   const yawAroundSurface=new THREE.Quaternion().setFromAxisAngle(up,yaw);
   const forward=playerForward.clone().applyQuaternion(alignToSurface)
     .applyQuaternion(yawAroundSurface).projectOnPlane(up).normalize();
 
-  // Third-person view: keep the astronaut between the camera and the horizon.
-  // Mouse vertical movement changes the camera's orbit elevation, not the astronaut.
-  const target=playerPosition.clone().addScaledVector(up,1.05);
+  // Shift every scene object by the explorer's world position, while keeping
+  // the camera and astronaut close to the floating origin.
+  scene.position.copy(playerWorldPosition).negate();
+  scene.updateMatrixWorld(true);
+
+  const target=up.clone().multiplyScalar(1.05);
   const orbitDistance=8.0;
   const cameraHeight=orbitDistance*Math.sin(pitch);
   const cameraBack=orbitDistance*Math.cos(pitch);
@@ -969,7 +977,7 @@ function setExploreCamera(){
     .addScaledVector(up,cameraHeight);
   camera.lookAt(target);
 
-  astronaut.position.copy(playerPosition);
+  astronaut.position.copy(playerWorldPosition);
   astronaut.quaternion.copy(yawAroundSurface).multiply(alignToSurface);
   controls.target.copy(target);
 }
@@ -1030,7 +1038,7 @@ function startExploration(){
   });
   playerPosition.copy(spawnDirection).multiplyScalar(RADIUS+spawnSurface.surfaceHeight+0.08);
   yaw=0;pitch=0.32;verticalSpeed=0;
-  camera.near=0.05;camera.far=10000;camera.updateProjectionMatrix();
+  camera.near=0.1;camera.far=100000;camera.updateProjectionMatrix();
   controls.enabled=false;exploring=true;astronaut.visible=true;
   exploreHud.style.display='block';exploreCrosshair.style.display='block';exploreHint.style.display='block';
   exploreControl.textContent='↩ الخروج من استكشاف السطح';
@@ -1039,6 +1047,9 @@ function startExploration(){
 function stopExploration(){
   if(!exploring)return;
   exploring=false;astronaut.visible=false;controls.enabled=true;
+  // Restore the normal planet-centred world before restoring the orbital camera.
+  scene.position.set(0,0,0);
+  scene.updateMatrixWorld(true);
   if(document.pointerLockElement===renderer.domElement)document.exitPointerLock();
   if(savedExploreCamera){
     camera.position.copy(savedExploreCamera.position);controls.target.copy(savedExploreCamera.target);
