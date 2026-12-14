@@ -10,11 +10,16 @@ export const planetTerrainVertexShader = `
   varying float vLatitude;
   varying float vGreenBiome;
   varying float vPlateauBiome;
+  varying float vTectonicConvergence;
+  varying float vTectonicDivergence;
+  varying float vTectonicShear;
   uniform float uRadius;
   uniform float uRelief;
   uniform float uNoiseScale;
   uniform sampler2D uGeographyMask;
   uniform bool uUseGeographyMask;
+  uniform sampler2D uTectonicMap;
+  uniform bool uUseTectonicMap;
   uniform float uSeaLevel;
 
   vec3 mod289(vec3 x){ return x-floor(x*(1.0/289.0))*289.0; }
@@ -92,6 +97,11 @@ export const planetTerrainVertexShader = `
       geographyData=texture2D(uGeographyMask, geographicUV);
     }
     float landMask=geographyData.r;
+    vec4 tectonicData=vec4(0.0);
+    if(uUseTectonicMap) tectonicData=texture2D(uTectonicMap, geographicUV);
+    vTectonicConvergence=tectonicData.r;
+    vTectonicDivergence=tectonicData.g;
+    vTectonicShear=tectonicData.b;
     vGreenBiome=geographyData.g;
     vPlateauBiome=geographyData.b;
     // Low-amplitude 3D domain warp breaks up repeated, stamp-like noise patterns.
@@ -137,7 +147,11 @@ export const planetTerrainVertexShader = `
     // Tectonic basins form broad, deep depressions without flattening whole regions.
     float basinField=noise3(terrainDirection*2.15+vec3(18.0,6.0,11.0));
     float basin=smoothstep(0.50,0.78,basinField)*(1.0-smoothstep(0.76,0.94,vPlateauBiome));
-    inlandRelief=clamp(inlandRelief-basin*22.0,-22.0,180.0);
+    // Plate convergence builds long-lived orogenic belts; divergence creates rift valleys.
+    // Heights are deliberately bounded to avoid needle peaks on the coarse global mesh.
+    float tectonicUplift=vTectonicConvergence*smoothstep(0.28,0.72,landMask)*1120.0;
+    float tectonicRift=vTectonicDivergence*420.0;
+    inlandRelief=clamp(inlandRelief-basin*22.0+tectonicUplift-tectonicRift,-420.0,1450.0);
     // A wide, submerged shelf eases into low coastal land; no fixed uplift is applied to the whole continent.
     float coastalSlope=smoothstep(0.24,0.76,landMask);
     float rawHeight=-24.0+coastalSlope*(30.0+inlandRelief);
@@ -167,6 +181,9 @@ export const planetTerrainFragmentShader = `
   varying float vLatitude;
   varying float vGreenBiome;
   varying float vPlateauBiome;
+  varying float vTectonicConvergence;
+  varying float vTectonicDivergence;
+  varying float vTectonicShear;
   uniform vec3 uOceanColor;
   uniform vec3 uLowlandColor;
   uniform vec3 uHighlandColor;
@@ -303,6 +320,8 @@ export const planetTerrainFragmentShader = `
     vec3 plateauStone=vec3(0.24,0.20,0.15);
     landColor=mix(landColor,plateauStone,vPlateauBiome*smoothstep(420.0,1050.0,vHeight)*0.52);
     landColor=mix(landColor,basaltRock,basaltVariation*0.28);
+    float faultScar=max(vTectonicShear*0.22,vTectonicDivergence*0.14);
+    landColor=mix(landColor,coastDark,faultScar);
     landColor=mix(landColor,highPeakColor,max(highPeak,polarIce)*0.88);
     landColor*=1.0+clamp(micro,-0.035,0.035);
 
@@ -326,6 +345,7 @@ export function createHybridTerrainMaterial({
   relief = 180,
   noiseScale = 5.0,
   geographyMask = null,
+  tectonicMap = null,
   oceanColor = 0x14222e,
   lowlandColor = 0x36333a,
   highlandColor = 0x9ba8b5,
@@ -338,6 +358,8 @@ export function createHybridTerrainMaterial({
       uNoiseScale: { value: noiseScale },
       uGeographyMask: { value: geographyMask || new THREE.Texture() },
       uUseGeographyMask: { value: Boolean(geographyMask) },
+      uTectonicMap: { value: tectonicMap || new THREE.Texture() },
+      uUseTectonicMap: { value: Boolean(tectonicMap) },
       uOceanColor: { value: new THREE.Color(oceanColor) },
       uLowlandColor: { value: new THREE.Color(lowlandColor) },
       uHighlandColor: { value: new THREE.Color(highlandColor) },
