@@ -54,7 +54,7 @@ export function createSurfaceEcology(THREERef, planetGroup, radius, geographyTex
 
   const makeWindMaterial = () => {
     const material = new THREERef.MeshStandardMaterial({
-      color: 0x4b9b62, roughness: 0.88, side: THREERef.DoubleSide
+      color: 0x315f52, roughness: 0.88, side: THREERef.DoubleSide
     });
     material.onBeforeCompile = shader => {
       shader.uniforms.uEcologyTime = { value: 0 };
@@ -73,7 +73,7 @@ export function createSurfaceEcology(THREERef, planetGroup, radius, geographyTex
 
   const grassMaterial = makeWindMaterial();
   const grassGeometry = makeBladeGeometry();
-  const grass = new THREERef.InstancedMesh(grassGeometry, grassMaterial, 1450);
+  const grass = new THREERef.InstancedMesh(grassGeometry, grassMaterial, 9000);
   grass.name = 'Tempestas-4 Instanced Green Plains';
   grass.instanceMatrix.setUsage(THREERef.DynamicDrawUsage);
 
@@ -124,7 +124,7 @@ export function createSurfaceEcology(THREERef, planetGroup, radius, geographyTex
   // Deterministic spherical distribution. Biome channels are sampled from the same
   // mask used by the terrain shader, so life appears on land rather than over water.
   let attempts = 0;
-  while (grassCount < 1450 && attempts < 24000) {
+  while (grassCount < 9000 && attempts < 140000) {
     attempts++;
     const lon = (random() - 0.5) * Math.PI * 2;
     const lat = Math.asin(random() * 2 - 1);
@@ -133,8 +133,13 @@ export function createSurfaceEcology(THREERef, planetGroup, radius, geographyTex
     const direction = new THREERef.Vector3(Math.cos(lat)*Math.cos(lon),Math.sin(lat),Math.cos(lat)*Math.sin(lon));
     const groundHeight = terrainSampler.getHeight(direction);
     if (groundHeight < 12) continue;
-    place(grass, grassCount++, lon, lat, groundHeight + 2,
-      [0.65 + random() * 0.65, 18 + random() * 23, 0.65 + random() * 0.65], random() * Math.PI * 2);
+    place(grass, grassCount, lon, lat, groundHeight + 2,
+      [0.8 + random() * 1.1, 13 + random() * 24, 0.8 + random() * 1.1], random() * Math.PI * 2);
+    const hue = 0.43 + random() * 0.12;
+    const saturation = 0.42 + random() * 0.34;
+    const lightness = 0.20 + random() * 0.17;
+    grass.setColorAt(grassCount, new THREERef.Color().setHSL(hue, saturation, lightness));
+    grassCount++;
   }
 
   attempts = 0;
