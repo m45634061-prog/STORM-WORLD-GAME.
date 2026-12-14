@@ -1427,8 +1427,9 @@ function updateAstronaut(delta){
   if(exploreKeys.has('KeyA')||exploreKeys.has('ArrowLeft'))playerMove.sub(right);
   const moving=playerMove.lengthSq()>0;
   if(moving)playerMove.normalize();
-  // Exploration movement target: exactly 100 metres per second, with or without sprint.
-  const speed=100.0;
+  // Keep walking and sprinting distinct, matching the controls advertised in the HUD.
+  const sprinting=exploreKeys.has('ShiftLeft')||exploreKeys.has('ShiftRight');
+  const speed=sprinting?160.0:100.0;
   const previousExploreX=explorePlayerX,previousExploreZ=explorePlayerZ;
   if(moving){
     explorePlayerX+=playerMove.dot(east)*speed*delta;
@@ -1465,7 +1466,7 @@ function updateAstronaut(delta){
   // Armour pieces are individually positioned meshes, not limb groups.
   // Moving every child as a fake walking animation displaced the helmet and limbs into the ground.
   // Keep the camera's follow height in sync with jumping and terrain elevation.
-  setExploreCamera();
+  setExploreCamera(delta);
 }
 
 
