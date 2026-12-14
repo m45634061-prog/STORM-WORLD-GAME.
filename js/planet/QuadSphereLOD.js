@@ -140,12 +140,10 @@ export class PlanetLODManager {
     this.group.add(patch.mesh);
   }
 
-  #updatePatch(patch, cameraPosition) {
+  #updatePatch(patch, cameraRadius, cameraDirection) {
     // Measure the camera against the patch's spherical angular bounds.
-    // A world-space bounding sphere around a planet-scale face can contain the
-    // camera for several unrelated faces, causing the whole globe to subdivide.
-    const cameraRadius = cameraPosition.length();
-    const cameraDirection = cameraPosition.clone().normalize();
+    // Camera radius and direction are shared by the whole traversal; computing
+    // them once avoids a Vector3 clone/normalization for every active patch.
     const centerAngle = Math.acos(THREE.MathUtils.clamp(
       cameraDirection.dot(patch.centerDirection), -1, 1
     ));
@@ -163,12 +161,22 @@ export class PlanetLODManager {
     );
     if (patch.depth < this.maxDepth && distance < threshold) this.#split(patch);
     else if (patch.children && distance > threshold * this.mergeFactor) this.#merge(patch);
-    if (patch.children) for (const child of patch.children) this.#updatePatch(child, cameraPosition);
+    if (patch.children) {
+      for (const child of patch.children) {
+        this.#updatePatch(child, cameraRadius, cameraDirection);
+      }
+    }
   }
 
   update(cameraWorldPosition) {
     if (this.disposed) return;
-    for (const root of this.roots) this.#updatePatch(root, cameraWorldPosition);
+    // Deep LOD can visit thousands of patches. Normalize the camera once per
+    // update instead of allocating and normalizing a vector for every patch.
+    const cameraRadius = cameraWorldPosition.length();
+    const cameraDirection = cameraWorldPosition.clone().normalize();
+    for (const root of this.roots) {
+      this.#updatePatch(root, cameraRadius, cameraDirection);
+    }
   }
 
   dispose() {
