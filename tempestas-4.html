@@ -1049,6 +1049,7 @@ function startExploration(){
   camera.near=0.1;camera.far=100000;camera.updateProjectionMatrix();
   controls.enabled=false;exploring=true;astronaut.visible=true;
   exploreHud.style.display='block';exploreCrosshair.style.display='block';exploreHint.style.display='block';
+  rocketControl.style.display='block';rocketControl.textContent='🚀 إطلاق الصاروخ من السطح';
   exploreControl.textContent='↩ الخروج من استكشاف السطح';
   setExploreCamera();
 }
@@ -1066,6 +1067,7 @@ function stopExploration(){
     camera.near=savedExploreCamera.near;camera.far=2000000;camera.updateProjectionMatrix();
   }
   exploreHud.style.display='none';exploreCrosshair.style.display='none';exploreHint.style.display='none';
+  rocketControl.style.display='none';rocketControl.textContent='🛰️ قيادة الصاروخ';
   exploreControl.textContent='🚀 استكشاف سطح الكوكب';
   controls.update();
 }
@@ -1168,6 +1170,7 @@ function setViewMode(mode){
     viewModeControl.textContent='☼ عرض النظام النجمي';
     systemInfo.style.display='none';
     currentViewMode='surface';
+    rocketControl.style.display='none';
   }
   controls.update();
 }
@@ -1206,14 +1209,23 @@ for(let side of [-1,1]){
  flame.rotation.x=Math.PI/2;flame.position.set(side*20,-5,235);flame.visible=false;rocketGroup.add(flame);
 }
 function startRocketFlight(){
- if(currentViewMode!=='system')setViewMode('system');
- if(rocketFlying||exploring)return;
+ if(rocketFlying)return;
+ const launchingFromSurface=exploring;
+ const surfaceLaunchPosition=launchingFromSurface?playerPosition.clone():null;
+ if(launchingFromSurface){stopExploration();setViewMode('system');}
+ else if(currentViewMode!=='system')setViewMode('system');
  savedRocketCamera={position:camera.position.clone(),target:controls.target.clone()};
- const launchPoint=systemTempestasBodyAnchor.getWorldPosition(new THREE.Vector3());
- const up=new THREE.Vector3(0,1,0).applyQuaternion(systemTempestasBodyAnchor.getWorldQuaternion(new THREE.Quaternion())).normalize();
- rocketGroup.position.copy(launchPoint).addScaledVector(up,RADIUS*.09+260);
+ const planetWorldQuaternion=planet.getWorldQuaternion(new THREE.Quaternion());
+ const up=launchingFromSurface
+  ?new THREE.Vector3(0,1,0).applyQuaternion(planetWorldQuaternion).normalize()
+  :new THREE.Vector3(0,1,0).applyQuaternion(systemTempestasBodyAnchor.getWorldQuaternion(new THREE.Quaternion())).normalize();
+ const launchPoint=launchingFromSurface
+  ?planet.localToWorld(surfaceLaunchPosition.clone())
+  :systemTempestasBodyAnchor.getWorldPosition(new THREE.Vector3()).addScaledVector(up,RADIUS*.09+260);
+ rocketGroup.position.copy(launchPoint).addScaledVector(up,launchingFromSurface?34:0);
  rocketGroup.quaternion.setFromUnitVectors(rocketForward,up);
- rocketYaw=0;rocketPitch=0;rocketTargetIndex=0;rocketVelocity.copy(up).multiplyScalar(30);
+ rocketGroup.scale.setScalar(launchingFromSurface?0.14:1);
+ rocketYaw=0;rocketPitch=0;rocketTargetIndex=0;rocketVelocity.copy(up).multiplyScalar(launchingFromSurface?8:30);
  rocketSpeed=rocketVelocity.length();
  rocketGroup.visible=true;
  if(rocketGroup.parent!==scene)scene.add(rocketGroup);
