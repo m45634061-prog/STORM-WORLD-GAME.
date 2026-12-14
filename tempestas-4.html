@@ -462,49 +462,18 @@ const lod = new PlanetLODManager(planet, {
 
 
 
-// Teal-Amber Rim: view-dependent atmospheric shell.
+// Ocean and continents share one surface; a restrained cool atmospheric rim
+// separates the rocky silhouette from the deep-black star field.
 const atmosphere = new THREE.Mesh(
-  new THREE.SphereGeometry(RADIUS * 1.052, 96, 64),
-  new THREE.ShaderMaterial({
-    uniforms: {
-      uSunDirection: { value: new THREE.Vector3(0, 1, 0) },
-      uDaylight: { value: 1.0 }, uStorm: { value: 0.0 }, uOpacity: { value: 0.065 }
-    },
-    vertexShader: `
-      varying vec3 vNormal; varying vec3 vViewDirection; varying vec3 vWorldDirection;
-      void main(){
-        vec4 worldPosition=modelMatrix*vec4(position,1.0);
-        vNormal=normalize(mat3(modelMatrix)*normal);
-        vViewDirection=normalize(cameraPosition-worldPosition.xyz);
-        vWorldDirection=normalize(worldPosition.xyz);
-        gl_Position=projectionMatrix*viewMatrix*worldPosition;
-      }
-    `,
-    fragmentShader: `
-      uniform vec3 uSunDirection; uniform float uDaylight; uniform float uStorm; uniform float uOpacity;
-      varying vec3 vNormal; varying vec3 vViewDirection; varying vec3 vWorldDirection;
-      void main(){
-        float rim=pow(1.0-max(dot(normalize(vNormal),normalize(vViewDirection)),0.0),2.35);
-        float sunSide=max(dot(normalize(vWorldDirection),normalize(uSunDirection)),0.0);
-        vec3 teal=vec3(0.231,0.604,0.698);
-        vec3 amber=vec3(0.761,0.557,0.361);
-        vec3 copper=vec3(0.48,0.205,0.105);
-        float amberMix=clamp((1.0-uDaylight)*0.72+(1.0-sunSide)*0.28+uStorm*0.55,0.0,1.0);
-        vec3 color=mix(teal,amber,amberMix);
-        color=mix(color,copper,clamp(uStorm*0.48,0.0,0.48));
-        float alpha=rim*uOpacity*(0.72+uStorm*0.5);
-        gl_FragColor=vec4(color,alpha);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-      }
-    `,
-    side: THREE.BackSide, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false
+  new THREE.SphereGeometry(RADIUS * 1.052, 64, 48),
+  new THREE.MeshBasicMaterial({
+    color: 0x4b806f, side: THREE.BackSide, transparent: true,
+    opacity: 0.065, blending: THREE.AdditiveBlending, depthWrite: false
   })
 );
 atmosphere.castShadow = false;
 atmosphere.receiveShadow = false;
 planet.add(atmosphere);
-scene.fog = new THREE.FogExp2(0x5c8d99, 0.00000085);
 
 // Procedural, animated storm-cloud shell. It sits above the maximum terrain height.
 const cloudMaterial = new THREE.ShaderMaterial({
@@ -1026,7 +995,7 @@ function animate() {
     // when the explorer enters its lower layers.
     const altitude = Math.max(0, camera.position.length() - RADIUS);
     const fade = THREE.MathUtils.clamp(altitude / 120000, 0, 1);
-    atmosphere.material.uniforms.uOpacity.value = 0.004 + 0.061 * fade;
+    atmosphere.material.opacity = 0.004 + 0.061 * fade;
   }
   coronaMaterial.uniforms.uTime.value += delta;
   starSurfaceMaterial.uniforms.uTime.value += delta;
@@ -1109,24 +1078,7 @@ function animate() {
     clockUiElapsed=0;
   }
   // Keep the custom terrain shader's directional light synchronized with the moving sun.
-  const localSunDirection=planet.worldToLocal(starLight.getWorldPosition(new THREE.Vector3())).normalize();
-  material.uniforms.uLightDirection.value.copy(localSunDirection);
-  atmosphere.material.uniforms.uSunDirection.value.copy(localSunDirection);
-  atmosphere.material.uniforms.uDaylight.value=state.daylight;
-  atmosphere.material.uniforms.uStorm.value=environmentState.stormIntensity;
-  const dusk=THREE.MathUtils.clamp((0.34-state.daylight)/0.34,0,1);
-  const stormHaze=environmentState.stormIntensity;
-  const surfaceSky=new THREE.Color(0x5c8d99);
-  surfaceSky.lerp(new THREE.Color(0x9a5638),dusk*0.72);
-  surfaceSky.lerp(new THREE.Color(0x75402d),stormHaze*0.58);
-  if(currentViewMode==='surface'){
-    scene.background.copy(surfaceSky);
-    scene.fog.color.copy(surfaceSky);
-    scene.fog.density=0.000025+stormHaze*0.000018;
-  }else{
-    scene.background.set(0x02040a);
-    scene.fog.density=0;
-  }
+  material.uniforms.uLightDirection.value.copy(planet.worldToLocal(starLight.getWorldPosition(new THREE.Vector3())).normalize());
   material.uniforms.uTime.value += delta;
   material.uniforms.uSeaLevel.value = environmentState.tideLevel;
   material.uniforms.uTidalAmp.value = 2.0 + (environmentState.lunarStorm||0)*1.8
