@@ -750,7 +750,7 @@ export function createSurfaceEcology(THREERef, planetGroup, radius, geographyTex
       // Flora is not switched off at orbital distance: the planet should retain
       // visible life while approaching. Collectibles and ocean bubbles remain local.
       const cameraDistance = camera.position.length();
-      const nearSurface = cameraDistance < radius + 12000;
+      const nearSurface = cameraDistance < radius + 2800;
       grass.visible = true;
       fruits.visible = nearSurface;
       crystals.visible = nearSurface;
