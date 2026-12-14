@@ -469,7 +469,7 @@ lunarOrbit.add(moon);
 lunarOrbit.name = 'Tempestas-4 · Surface World Moon Orbit';
 surfaceWorldRoot.add(lunarOrbit);
 // Instanced surface life stays hidden at orbital distance and animates only near the explorer.
-const ecology = createSurfaceEcology(THREE, planet, RADIUS, mask);
+const ecology = createSurfaceEcology(THREE, planet, RADIUS, mask, tectonics);
 const lod = new PlanetLODManager(planet, {
   radius: RADIUS,
   // Preserve the 128-vertex global shell, then stream progressively smaller
