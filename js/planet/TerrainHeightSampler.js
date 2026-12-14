@@ -31,7 +31,7 @@ export function simplexNoise3(point) {
   for (let k = 0; k < 4; k++) {
     const p = permute(permute(permute(iz + cz[k]) + iy + cy[k]) + ix + cx[k]);
     const j = p - 49 * Math.floor(p / 196);
-    const xIndex = Math.floor(j / 14);
+    const xIndex = Math.floor(j / 7);
     const yIndex = Math.floor(j - 7 * xIndex);
     const gx = xIndex * (2/7) + 1/7;
     const gy = yIndex * (2/7) + 1/7;
@@ -78,14 +78,18 @@ const noiseAt = (d, scale, offset = [0,0,0]) => simplexNoise3([
 ]);
 
 /** Match the terrain vertex shader's displacement closely enough for surface placement/collision. */
-export function sampleTerrainHeight(direction, biome, noiseScale = 1.25) {
+export function sampleTerrainHeight(direction, biome, noiseScale = 1.25, tectonic = [0,0,0], environment = {}) {
   const dLength = Math.hypot(direction.x ?? direction[0], direction.y ?? direction[1], direction.z ?? direction[2]) || 1;
   const d = [
     (direction.x ?? direction[0]) / dLength,
     (direction.y ?? direction[1]) / dLength,
     (direction.z ?? direction[2]) / dLength
   ];
-  const landMask = biome[0];
+  const baseLandMask = biome[0];
+  const convergence = tectonic[0] || 0;
+  const divergence = tectonic[1] || 0;
+  const tectonicIslandArc = smoothstep(0.70,0.98,convergence)*(1-baseLandMask)*0.58;
+  const landMask = Math.max(baseLandMask,tectonicIslandArc);
   const plateauBiome = biome[2];
 
   // Keep this CPU calculation in lockstep with HybridTerrainShader.js.
@@ -124,34 +128,59 @@ export function sampleTerrainHeight(direction, biome, noiseScale = 1.25) {
 
   const basinField = noiseAt(p, 2.15, [18,6,11]);
   const basin = smoothstep(0.50,0.78,basinField) * (1-smoothstep(0.76,0.94,plateauBiome));
-  inlandRelief = Math.max(-22, Math.min(180, inlandRelief - basin*22));
-
-  const coastalSlope = smoothstep(0.24,0.76,landMask);
-  return -24 + coastalSlope*(30 + inlandRelief);
+  const convergenceBelt = smoothstep(0.10,0.90,convergence);
+  const divergenceBelt = smoothstep(0.12,0.90,divergence);
+  const tectonicUplift = convergenceBelt*smoothstep(0.28,0.72,landMask)*170;
+  const tectonicRift = divergenceBelt*95;
+  inlandRelief = Math.max(-420,Math.min(1450,inlandRelief-basin*22+tectonicUplift-tectonicRift));
+  const coastalSlope = smoothstep(0.18,0.82,landMask);
+  const rawHeight = -24 + coastalSlope*(30+inlandRelief);
+  const moon = environment.moonDirection || [1,0,0];
+  const moonLength = Math.hypot(moon[0],moon[1],moon[2]) || 1;
+  const moonDot = d[0]*moon[0]/moonLength+d[1]*moon[1]/moonLength+d[2]*moon[2]/moonLength;
+  const tidalShape = 0.5*(3*moonDot*moonDot-1);
+  const localSeaLevel = (environment.seaLevel || 0) + tidalShape*(environment.tidalAmplitude ?? 2);
+  const shorelineDelta = rawHeight-localSeaLevel;
+  const smoothLandRise = 0.5*(shorelineDelta+Math.sqrt(shorelineDelta*shorelineDelta+64))-4;
+  return { rawHeight, localSeaLevel, surfaceHeight:localSeaLevel+smoothLandRise, landMask, underwater:rawHeight<localSeaLevel };
 }
 
-/** Cache the geography pixels once; sampling adds no per-frame canvas readback. */
-export function createTerrainHeightSampler(geographyTexture, noiseScale = 1.25) {
+/** CPU texture sampler matching the shader's equirectangular UV mapping. */
+export function createTerrainHeightSampler(geographyTexture, tectonicTexture, noiseScale = 1.25) {
   const canvas = geographyTexture?.image;
   if (!canvas?.getContext) throw new Error('Terrain height sampler needs the geography canvas.');
   const context = canvas.getContext('2d', { willReadFrequently: true });
-  const pixels = context.getImageData(0,0,canvas.width,canvas.height).data;
-  const width = canvas.width, height = canvas.height;
-  const getBiome = direction => {
-    const xDir = direction.x ?? direction[0];
-    const yDir = direction.y ?? direction[1];
-    const zDir = direction.z ?? direction[2];
-    const lon = Math.atan2(zDir,xDir);
-    const lat = Math.asin(Math.max(-1,Math.min(1,yDir)));
-    const x = Math.max(0,Math.min(width-1,Math.floor((lon/(Math.PI*2)+0.5)*width)));
-    const y = Math.max(0,Math.min(height-1,Math.floor((0.5-lat/Math.PI)*height)));
-    const i = (y*width+x)*4;
-    return [pixels[i]/255,pixels[i+1]/255,pixels[i+2]/255];
-  };
-  return {
-    getBiome,
-    getHeight(direction) {
-      return sampleTerrainHeight(direction,getBiome(direction),noiseScale);
+  const geography = context.getImageData(0,0,canvas.width,canvas.height);
+  const tectonicImage = tectonicTexture?.image;
+  const tectonicData = tectonicImage?.data;
+  if (!tectonicData || !tectonicImage.width || !tectonicImage.height) throw new Error('Terrain height sampler needs the tectonic DataTexture.');
+  const sample = (data,width,height,u,v,flipY) => {
+    const x=u*width-0.5;
+    const y=(flipY ? 1-v : v)*height-0.5;
+    const x0=Math.floor(x), y0=Math.floor(y), tx=x-x0, ty=y-y0;
+    const wrap=n=>((n%width)+width)%width;
+    const clamp=(n,max)=>Math.max(0,Math.min(max-1,n));
+    const read=(ix,iy,c)=>data[(clamp(iy,height)*width+wrap(ix))*4+c]/255;
+    const values=[];
+    for(let c=0;c<3;c++){
+      const a=read(x0,y0,c)*(1-tx)+read(x0+1,y0,c)*tx;
+      const b=read(x0,y0+1,c)*(1-tx)+read(x0+1,y0+1,c)*tx;
+      values.push(a*(1-ty)+b*ty);
     }
+    return values;
+  };
+  const uv = direction => {
+    const x=direction.x??direction[0], y=direction.y??direction[1], z=direction.z??direction[2];
+    const length=Math.hypot(x,y,z)||1, dx=x/length, dy=y/length, dz=z/length;
+    return {u:Math.atan2(dz,dx)/(Math.PI*2)+0.5,v:Math.asin(Math.max(-1,Math.min(1,dy)))/Math.PI+0.5};
+  };
+  const getBiome = direction => { const q=uv(direction); return sample(geography.data,geography.width,geography.height,q.u,q.v,true); };
+  const getTectonics = direction => { const q=uv(direction); return sample(tectonicData,tectonicImage.width,tectonicImage.height,q.u,q.v,false); };
+  return {
+    getBiome, getTectonics,
+    getSurface(direction,environment={}) {
+      return sampleTerrainHeight(direction,getBiome(direction),noiseScale,getTectonics(direction),environment);
+    },
+    getHeight(direction,environment={}) { return this.getSurface(direction,environment).surfaceHeight; }
   };
 }
