@@ -128,11 +128,14 @@ export function sampleTerrainHeight(direction, biome, noiseScale = 1.25, tectoni
 
   const basinField = noiseAt(p, 2.15, [18,6,11]);
   const basin = smoothstep(0.50,0.78,basinField) * (1-smoothstep(0.76,0.94,plateauBiome));
+  const valleySignal = 1-Math.abs(noiseAt(p,3.15,[12,23,5]));
+  const valleyNetwork = smoothstep(0.76,0.94,valleySignal)
+    *smoothstep(45,180,inlandRelief)*smoothstep(0.48,0.78,landMask);
   const convergenceBelt = smoothstep(0.10,0.90,convergence);
   const divergenceBelt = smoothstep(0.12,0.90,divergence);
   const tectonicUplift = convergenceBelt*smoothstep(0.28,0.72,landMask)*170;
   const tectonicRift = divergenceBelt*95;
-  inlandRelief = Math.max(-420,Math.min(1450,inlandRelief-basin*22+tectonicUplift-tectonicRift));
+  inlandRelief = Math.max(-420,Math.min(1450,inlandRelief-basin*22-valleyNetwork*18+tectonicUplift-tectonicRift));
   const coastalSlope = smoothstep(0.18,0.82,landMask);
   const rawHeight = -24 + coastalSlope*(30+inlandRelief);
   const moon = environment.moonDirection || [1,0,0];
