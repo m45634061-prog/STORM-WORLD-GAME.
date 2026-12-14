@@ -58,14 +58,15 @@ export function createSurfaceEcology(THREERef, planetGroup, radius, geographyTex
     });
     material.onBeforeCompile = shader => {
       shader.uniforms.uEcologyTime = { value: 0 };
+      shader.uniforms.uWindStrength = { value: 0.35 };
       material.userData.ecologyShader = shader;
       shader.vertexShader = shader.vertexShader.replace(
         '#include <common>',
-        '#include <common>\nuniform float uEcologyTime;'
+        '#include <common>\nuniform float uEcologyTime;\nuniform float uWindStrength;'
       );
       shader.vertexShader = shader.vertexShader.replace(
         '#include <begin_vertex>',
-        '#include <begin_vertex>\n#ifdef USE_INSTANCING\ntransformed.x += sin(uEcologyTime * 1.7 + instanceMatrix[3].x * 0.0015 + position.y * 2.0) * position.y * 0.10;\n#endif'
+        '#include <begin_vertex>\n#ifdef USE_INSTANCING\nfloat windPhase = uEcologyTime * (1.7 + uWindStrength * 1.8) + instanceMatrix[3].x * 0.0015 + position.y * 2.0;\ntransformed.x += sin(windPhase) * position.y * (0.045 + uWindStrength * 0.12);\ntransformed.z += cos(windPhase * 0.73) * position.y * uWindStrength * 0.035;\n#endif'
       );
     };
     return material;
@@ -103,7 +104,28 @@ export function createSurfaceEcology(THREERef, planetGroup, radius, geographyTex
   const bubbleDirections = [];
   const bubblePhases = [];
 
+  // Additional native lifeforms: umbrella fungi and radiant ground flowers.
+  const fungusStemGeometry = new THREERef.CylinderGeometry(2.2, 3.2, 34, 6);
+  const fungusStemMaterial = new THREERef.MeshStandardMaterial({
+    color: 0x8b6a9f, roughness: 0.72, emissive: 0x241033, emissiveIntensity: 0.35
+  });
+  const fungusStems = new THREERef.InstancedMesh(fungusStemGeometry, fungusStemMaterial, 150);
+  fungusStems.name = 'Tempestas-4 Violet Spore Fungus Stems';
+  const fungusCapGeometry = new THREERef.SphereGeometry(1, 10, 7);
+  const fungusCapMaterial = new THREERef.MeshStandardMaterial({
+    color: 0x9b4dc2, roughness: 0.42, emissive: 0x4d0d70, emissiveIntensity: 1.1
+  });
+  const fungusCaps = new THREERef.InstancedMesh(fungusCapGeometry, fungusCapMaterial, 150);
+  fungusCaps.name = 'Tempestas-4 Violet Spore Fungus Caps';
+  const flowerGeometry = new THREERef.DodecahedronGeometry(1, 0);
+  const flowerMaterial = new THREERef.MeshStandardMaterial({
+    color: 0x75d9b2, roughness: 0.3, emissive: 0x168b78, emissiveIntensity: 1.25
+  });
+  const flowers = new THREERef.InstancedMesh(flowerGeometry, flowerMaterial, 260);
+  flowers.name = 'Tempestas-4 Luminous Ground Flowers';
+
   let grassCount = 0, fruitCount = 0, crystalCount = 0, bubbleCount = 0;
+  let fungusCount = 0, flowerCount = 0;
   const collectedFruits = new Uint8Array(88);
   const fruitMatrix = new THREERef.Matrix4();
   const fruitPosition = new THREERef.Vector3();
@@ -175,6 +197,41 @@ export function createSurfaceEcology(THREERef, planetGroup, radius, geographyTex
       [5 + random() * 4, 15 + random() * 16, 5 + random() * 4], random() * Math.PI);
   }
 
+  // Alien fungi prefer humid green plains; their caps sit above short flexible stems.
+  attempts = 0;
+  while (fungusCount < 150 && attempts < 18000) {
+    attempts++;
+    const lon = (random() - 0.5) * Math.PI * 2;
+    const lat = Math.asin(random() * 2 - 1);
+    const biome = sampleBiome(lon, lat);
+    if (biome[0] < 0.78 || biome[1] < 0.42) continue;
+    const direction = new THREERef.Vector3(Math.cos(lat)*Math.cos(lon),Math.sin(lat),Math.cos(lat)*Math.sin(lon));
+    const groundHeight = terrainSampler.getHeight(direction);
+    if (groundHeight < 18) continue;
+    const stemHeight = 26 + random() * 22;
+    place(fungusStems, fungusCount, lon, lat, groundHeight + stemHeight * 0.5,
+      [0.8 + random() * 0.5, stemHeight / 34, 0.8 + random() * 0.5], random() * Math.PI);
+    place(fungusCaps, fungusCount, lon, lat, groundHeight + stemHeight + 5,
+      [10 + random() * 10, 4 + random() * 4, 10 + random() * 10], random() * Math.PI);
+    fungusCount++;
+  }
+
+  // Small faceted flowers grow in scattered colonies instead of a uniform carpet.
+  attempts = 0;
+  while (flowerCount < 260 && attempts < 24000) {
+    attempts++;
+    const lon = (random() - 0.5) * Math.PI * 2;
+    const lat = Math.asin(random() * 2 - 1);
+    const biome = sampleBiome(lon, lat);
+    if (biome[0] < 0.72 || biome[1] < 0.38) continue;
+    const direction = new THREERef.Vector3(Math.cos(lat)*Math.cos(lon),Math.sin(lat),Math.cos(lat)*Math.sin(lon));
+    const groundHeight = terrainSampler.getHeight(direction);
+    if (groundHeight < 8) continue;
+    place(flowers, flowerCount++, lon, lat, groundHeight + 9,
+      [3.5 + random() * 3.5, 4 + random() * 5, 3.5 + random() * 3.5], random() * Math.PI);
+    flowers.setColorAt(flowerCount - 1, new THREERef.Color().setHSL(0.42 + random() * 0.28, 0.72, 0.48 + random() * 0.18));
+  }
+
   attempts = 0;
   while (bubbleCount < 180 && attempts < 20000) {
     attempts++;
@@ -190,7 +247,38 @@ export function createSurfaceEcology(THREERef, planetGroup, radius, geographyTex
     place(bubbles, bubbleCount++, lon, lat, 13, [2.5 + random() * 2.8, 3 + random() * 5, 2.5 + random() * 2.8]);
   }
 
-  for (const mesh of [grass, fruits, crystals, bubbles]) {
+  // Floating spores drift above green land and are rendered as one lightweight point cloud.
+  const sporeCount = 320;
+  const sporePositions = new Float32Array(sporeCount * 3);
+  const sporeHomes = [];
+  const sporePhases = [];
+  let sporePlaced = 0;
+  attempts = 0;
+  while (sporePlaced < sporeCount && attempts < 30000) {
+    attempts++;
+    const lon = (random() - 0.5) * Math.PI * 2;
+    const lat = Math.asin(random() * 2 - 1);
+    const biome = sampleBiome(lon, lat);
+    if (biome[0] < 0.76 || biome[1] < 0.35) continue;
+    const direction = new THREERef.Vector3(Math.cos(lat)*Math.cos(lon),Math.sin(lat),Math.cos(lat)*Math.sin(lon));
+    const groundHeight = terrainSampler.getHeight(direction);
+    if (groundHeight < 5) continue;
+    const home = surfacePoint(lon, lat, groundHeight + 70 + random() * 210);
+    sporeHomes.push(home);
+    sporePhases.push(random() * Math.PI * 2);
+    sporePositions.set([home.x, home.y, home.z], sporePlaced * 3);
+    sporePlaced++;
+  }
+  const sporeGeometry = new THREERef.BufferGeometry();
+  sporeGeometry.setAttribute('position', new THREERef.BufferAttribute(sporePositions, 3));
+  const sporeMaterial = new THREERef.PointsMaterial({
+    color: 0x9effd4, size: 7, transparent: true, opacity: 0.72,
+    depthWrite: false, blending: THREERef.AdditiveBlending, sizeAttenuation: true
+  });
+  const spores = new THREERef.Points(sporeGeometry, sporeMaterial);
+  spores.name = 'Tempestas-4 Floating Bioluminescent Spores';
+
+  for (const mesh of [grass, fruits, crystals, bubbles, fungusStems, fungusCaps, flowers, spores]) {
     mesh.frustumCulled = false;
     mesh.castShadow = false;
     mesh.receiveShadow = false;
@@ -228,7 +316,10 @@ export function createSurfaceEcology(THREERef, planetGroup, radius, geographyTex
     lightningGroups.push(line);
   }
 
-  const counts = { grass: grassCount, fruits: fruitCount, crystals: crystalCount, bubbles: bubbleCount };
+  const counts = {
+    grass: grassCount, fruits: fruitCount, crystals: crystalCount, bubbles: bubbleCount,
+    fungi: fungusCount, flowers: flowerCount, spores: sporePlaced
+  };
   let time = 0;
   let bubbleElapsed = 0;
   let crystalStormCharge = 0;
@@ -255,11 +346,15 @@ export function createSurfaceEcology(THREERef, planetGroup, radius, geographyTex
     },
     update(delta, camera, stormIntensity = 0, tideLevel = 3.2, daylight = 1) {
       time += delta;
-      fruitMaterial.emissiveIntensity = 1.65 + (1 - daylight) * 1.8 + stormIntensity * 0.85;
+      // Night-blooming fruit pulses softly; storms briefly intensify its glow.
+      fruitMaterial.emissiveIntensity = 1.35 + (1 - daylight) * 1.6
+        + stormIntensity * 0.85 + (0.5 + 0.5 * Math.sin(time * 1.7)) * 0.42;
       crystalStormCharge = stormIntensity > 0.72
         ? Math.min(1, crystalStormCharge + delta * 0.24)
         : crystalStormCharge * Math.exp(-delta * 0.035);
-      crystalMaterial.emissiveIntensity = 1.35 + stormIntensity * 3.4 + crystalStormCharge * 2.8;
+      // Resonance crystals charge during storms and breathe with a slow light pulse.
+      crystalMaterial.emissiveIntensity = 1.0 + stormIntensity * 3.4
+        + crystalStormCharge * 2.8 + (0.5 + 0.5 * Math.sin(time * 1.15)) * 0.55;
       crystalMaterial.emissive.set(stormIntensity > 0.55 ? 0x9b16ff : 0x1689d8);
       // Flora is not switched off at orbital distance: the planet should retain
       // visible life while approaching. Collectibles and ocean bubbles remain local.
@@ -269,8 +364,35 @@ export function createSurfaceEcology(THREERef, planetGroup, radius, geographyTex
       fruits.visible = nearSurface;
       crystals.visible = nearSurface;
       bubbles.visible = nearSurface;
+      fungusStems.visible = nearSurface;
+      fungusCaps.visible = nearSurface;
+      flowers.visible = nearSurface;
+      spores.visible = nearSurface;
+      fungusCapMaterial.emissiveIntensity = 0.65 + (1 - daylight) * 1.25 + stormIntensity * 0.7;
+      flowerMaterial.emissiveIntensity = 0.8 + (1 - daylight) * 1.6 + stormIntensity * 0.55;
       if (grassMaterial.userData.ecologyShader) {
         grassMaterial.userData.ecologyShader.uniforms.uEcologyTime.value = time;
+        grassMaterial.userData.ecologyShader.uniforms.uWindStrength.value = 0.22 + stormIntensity * 1.65;
+      }
+      // Spore motes bob vertically and drift tangentially over their native habitat.
+      if (nearSurface) {
+        const positions = sporeGeometry.attributes.position.array;
+        for (let i = 0; i < sporePlaced; i++) {
+          const home = sporeHomes[i];
+          const phase = time * 0.34 + sporePhases[i];
+          const radial = home.clone().normalize();
+          const tangent = new THREERef.Vector3().crossVectors(radial, up);
+          if (tangent.lengthSq() < 0.001) tangent.set(1,0,0);
+          tangent.normalize();
+          const drift = Math.sin(phase * 0.7) * 18;
+          const bob = Math.sin(phase) * 12;
+          const p = home.clone().addScaledVector(tangent, drift).addScaledVector(radial, bob);
+          positions[i * 3] = p.x;
+          positions[i * 3 + 1] = p.y;
+          positions[i * 3 + 2] = p.z;
+        }
+        sporeGeometry.attributes.position.needsUpdate = true;
+        sporeMaterial.opacity = 0.42 + (0.5 + 0.5 * Math.sin(time * 1.3)) * 0.34 + stormIntensity * 0.12;
       }
       bubbleElapsed += delta;
       if (bubbleElapsed > 0.10) {
@@ -295,7 +417,7 @@ export function createSurfaceEcology(THREERef, planetGroup, radius, geographyTex
       });
     },
     dispose() {
-      for (const mesh of [grass, fruits, crystals, bubbles]) {
+      for (const mesh of [grass, fruits, crystals, bubbles, fungusStems, fungusCaps, flowers, spores]) {
         planetGroup.remove(mesh);
         mesh.dispose?.();
         mesh.geometry.dispose();
