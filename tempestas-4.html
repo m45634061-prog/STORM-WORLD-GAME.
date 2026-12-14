@@ -35,7 +35,7 @@
 <button id="viewModeControl" type="button">☼ عرض النظام النجمي</button>
 <button id="exploreControl" type="button">🚀 استكشاف سطح الكوكب</button>
 <button id="rocketControl" type="button" style="position:fixed;top:110px;right:14px;z-index:18;display:none;padding:10px 14px;border:1px solid #fbbf24aa;border-radius:10px;background:#251704ee;color:#ffedbd;font-size:14px;font-weight:700;cursor:pointer;backdrop-filter:blur(8px)">🛰️ قيادة الصاروخ</button>
-<div id="rocketHud" style="position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:18;display:none;padding:12px 16px;border:1px solid #fbbf2488;border-radius:12px;background:#100d07ed;color:#fff0c7;text-align:center;font-size:12px;line-height:1.9;backdrop-filter:blur(10px);pointer-events:none;white-space:nowrap">W دفع · S عكس الدفع · A/D انحراف · الفأرة توجيه · Shift دفع إضافي · Esc خروج<br><span id="rocketSpeed">السرعة: 0</span></div>
+<div id="rocketHud" style="position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:18;display:none;padding:12px 16px;border:1px solid #fbbf2488;border-radius:12px;background:#100d07ed;color:#fff0c7;text-align:center;font-size:12px;line-height:1.9;backdrop-filter:blur(10px);pointer-events:none;white-space:nowrap">W دفع · S عكس الدفع · A/D انعطاف · ↑/↓ ميلان · الفأرة توجيه · Shift دفع إضافي · 1–6 اختيار الوجهة · Esc خروج<br><span id="rocketSpeed">السرعة: 0</span> · <span id="rocketTarget">الوجهة: Tempestas-4</span></div>
 <div id="exploreHud">W A S D للحركة · Shift للركض · Space للقفز · الفأرة لتوجيه الرؤية · Esc لتحرير الفأرة</div><div id="exploreCrosshair"></div><div id="exploreHint">انقر داخل المشهد لتفعيل التحكم بالفأرة</div>
 <div id="timeControl" aria-label="لوحة اختبار سرعة الزمن"><span>سرعة الزمن</span><button type="button" data-speed="1" aria-pressed="true">1x</button><button type="button" data-speed="10" aria-pressed="false">10x</button><button type="button" data-speed="60" aria-pressed="false">60x</button><span id="clockReadout">12:00 · الربيع</span></div>
 <div id="systemInfo" aria-live="polite"><strong>أستريون · Asterion</strong><p>النجم المركزي أستريون — نجم أصفر-أبيض ضخم ومستقر، وليس نجماً فائق الكتلة مرشحاً للانهيار إلى ثقب أسود.</p><p>هو المصدر الوحيد للضوء والحرارة في النظام.</p><div class="systemHint">انقر على أي كوكب لعرض خصائصه.</div></div>
@@ -1177,7 +1177,13 @@ const rocketControl=document.getElementById('rocketControl');
 const rocketHud=document.getElementById('rocketHud');
 const rocketSpeedReadout=document.getElementById('rocketSpeed');
 const rocketKeys=new Set();
-let rocketFlying=false,rocketYaw=0,rocketPitch=0,rocketSpeed=0;
+let rocketFlying=false,rocketYaw=0,rocketPitch=0,rocketSpeed=0,rocketTargetIndex=0;
+let savedRocketCamera=null;
+const rocketTargetReadout=document.getElementById('rocketTarget');
+const rocketCameraPosition=new THREE.Vector3(),rocketCameraTarget=new THREE.Vector3(),rocketWorldUp=new THREE.Vector3(0,1,0);
+const rocketToTarget=new THREE.Vector3(),rocketGravity=new THREE.Vector3(),rocketForwardWorld=new THREE.Vector3(),rocketRightWorld=new THREE.Vector3();
+const rocketYawQuaternion=new THREE.Quaternion(),rocketPitchQuaternion=new THREE.Quaternion();
+const rocketTargetNames=['Tempestas-4','Veyra-1','Nerys-2','Kharon-3','Elyndra-5','Pyralis-6'];
 let rocketVelocity=new THREE.Vector3();
 const rocketForward=new THREE.Vector3(0,0,-1);
 const rocketGroup=new THREE.Group();
@@ -1202,19 +1208,21 @@ for(let side of [-1,1]){
 function startRocketFlight(){
  if(currentViewMode!=='system')setViewMode('system');
  if(rocketFlying||exploring)return;
+ savedRocketCamera={position:camera.position.clone(),target:controls.target.clone()};
  const launchPoint=systemTempestasBodyAnchor.getWorldPosition(new THREE.Vector3());
  const up=new THREE.Vector3(0,1,0).applyQuaternion(systemTempestasBodyAnchor.getWorldQuaternion(new THREE.Quaternion())).normalize();
  rocketGroup.position.copy(launchPoint).addScaledVector(up,RADIUS*.09+260);
  rocketGroup.quaternion.setFromUnitVectors(rocketForward,up);
- rocketYaw=0;rocketPitch=0;rocketVelocity.copy(up).multiplyScalar(30);
+ rocketYaw=0;rocketPitch=0;rocketTargetIndex=0;rocketVelocity.copy(up).multiplyScalar(30);
  rocketSpeed=rocketVelocity.length();
  rocketGroup.visible=true;
  if(rocketGroup.parent!==scene)scene.add(rocketGroup);
  rocketFlying=true;controls.enabled=false;
  rocketControl.textContent='✕ إيقاف قيادة الصاروخ';
  rocketHud.style.display='block';
- rocketGroup.children.forEach((part,index)=>{if(part.material===rocketGlow)part.visible=true;});
- updateRocketCamera();
+ rocketGroup.children.forEach(part=>{if(part.material===rocketGlow)part.visible=true;});
+ camera.position.copy(rocketGroup.position).addScaledVector(up,210).addScaledVector(up,-620);
+ updateRocketCamera(1);
 }
 function stopRocketFlight(){
  if(!rocketFlying)return;
@@ -1222,45 +1230,65 @@ function stopRocketFlight(){
  if(document.pointerLockElement===renderer.domElement)document.exitPointerLock();
  rocketHud.style.display='none';rocketGroup.visible=false;
  rocketControl.textContent='🛰️ قيادة الصاروخ';
- camera.position.set(61000,95000,230000);controls.target.set(61000,0,0);controls.update();
+ if(savedRocketCamera){camera.position.copy(savedRocketCamera.position);controls.target.copy(savedRocketCamera.target);}
+ controls.update();
 }
-function updateRocketCamera(){
- const forward=rocketForward.clone().applyQuaternion(rocketGroup.quaternion).normalize();
- const up=new THREE.Vector3(0,1,0).applyQuaternion(rocketGroup.quaternion).normalize();
- const target=rocketGroup.position.clone().addScaledVector(forward,180);
- camera.up.copy(up);
- camera.position.copy(rocketGroup.position).addScaledVector(forward,-620).addScaledVector(up,210);
- camera.lookAt(target);controls.target.copy(target);
+function updateRocketCamera(delta=0.05){
+ rocketForwardWorld.copy(rocketForward).applyQuaternion(rocketGroup.quaternion).normalize();
+ rocketWorldUp.set(0,1,0).applyQuaternion(rocketGroup.quaternion).normalize();
+ rocketCameraTarget.copy(rocketGroup.position).addScaledVector(rocketForwardWorld,180);
+ rocketCameraPosition.copy(rocketGroup.position).addScaledVector(rocketForwardWorld,-620).addScaledVector(rocketWorldUp,210);
+ camera.up.copy(rocketWorldUp);
+ const blend=1-Math.exp(-Math.max(0,delta)*9);
+ camera.position.lerp(rocketCameraPosition,blend);
+ camera.lookAt(rocketCameraTarget);
+ controls.target.copy(rocketCameraTarget);
 }
 function updateRocketFlight(delta){
  if(!rocketFlying)return;
  const turnRate=0.72*delta;
  if(rocketKeys.has('KeyA'))rocketYaw+=turnRate;
  if(rocketKeys.has('KeyD'))rocketYaw-=turnRate;
- if(rocketKeys.has('ArrowUp'))rocketPitch+=turnRate;
- if(rocketKeys.has('ArrowDown'))rocketPitch-=turnRate;
- const yawQ=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),rocketYaw);
- const right=new THREE.Vector3(1,0,0).applyQuaternion(yawQ);
- const pitchQ=new THREE.Quaternion().setFromAxisAngle(right,rocketPitch);
- rocketGroup.quaternion.copy(yawQ).multiply(pitchQ);
- const forward=rocketForward.clone().applyQuaternion(rocketGroup.quaternion).normalize();
- const thrust=rocketKeys.has('ShiftLeft')||rocketKeys.has('ShiftRight')?5200:1900;
- if(rocketKeys.has('KeyW'))rocketVelocity.addScaledVector(forward,thrust*delta);
- if(rocketKeys.has('KeyS'))rocketVelocity.addScaledVector(forward,-thrust*.72*delta);
- rocketVelocity.multiplyScalar(Math.pow(.999,delta*60));
- const maxSpeed=rocketKeys.has('ShiftLeft')||rocketKeys.has('ShiftRight')?18000:9000;
+ if(rocketKeys.has('ArrowUp'))rocketPitch=Math.min(1.35,rocketPitch+turnRate);
+ if(rocketKeys.has('ArrowDown'))rocketPitch=Math.max(-1.35,rocketPitch-turnRate);
+ rocketYawQuaternion.setFromAxisAngle(rocketWorldUp,rocketYaw);
+ rocketRightWorld.set(1,0,0).applyQuaternion(rocketYawQuaternion).normalize();
+ rocketPitchQuaternion.setFromAxisAngle(rocketRightWorld,rocketPitch);
+ rocketGroup.quaternion.copy(rocketYawQuaternion).multiply(rocketPitchQuaternion);
+ rocketForwardWorld.copy(rocketForward).applyQuaternion(rocketGroup.quaternion).normalize();
+ const boost=rocketKeys.has('ShiftLeft')||rocketKeys.has('ShiftRight');
+ const thrust=boost?5200:1900;
+ if(rocketKeys.has('KeyW'))rocketVelocity.addScaledVector(rocketForwardWorld,thrust*delta);
+ if(rocketKeys.has('KeyS'))rocketVelocity.addScaledVector(rocketForwardWorld,-thrust*.72*delta);
+ // A small, deterministic gravity field from nearby worlds gives navigation a physical feel.
+ rocketGravity.set(0,0,0);
+ const targetEntry=systemBodies[rocketTargetIndex];
+ if(targetEntry){
+   targetEntry.mesh.getWorldPosition(rocketToTarget);
+   rocketToTarget.sub(rocketGroup.position);
+   const distanceSq=Math.max(rocketToTarget.lengthSq(),1);
+   const visualRadius=targetEntry.spec.radius*(targetEntry.mesh.getWorldScale(new THREE.Vector3()).x||1);
+   const mu=Math.max(1,visualRadius*visualRadius*.32);
+   rocketGravity.copy(rocketToTarget).multiplyScalar(mu/(distanceSq*Math.sqrt(distanceSq)));
+ }
+ rocketVelocity.addScaledVector(rocketGravity,delta);
+ rocketVelocity.multiplyScalar(Math.pow(.9995,delta*60));
+ const maxSpeed=boost?18000:9000;
  if(rocketVelocity.length()>maxSpeed)rocketVelocity.setLength(maxSpeed);
  rocketGroup.position.addScaledVector(rocketVelocity,delta);
  rocketSpeed=rocketVelocity.length();
  const flameOn=rocketKeys.has('KeyW');
- rocketGroup.children.forEach(part=>{if(part.material===rocketGlow)part.visible=flameOn;});
+ for(const part of rocketGroup.children){if(part.material===rocketGlow)part.visible=flameOn;}
+ const targetDistance=targetEntry?rocketGroup.position.distanceTo(targetEntry.mesh.getWorldPosition(rocketToTarget)):0;
  rocketSpeedReadout.textContent='السرعة: '+Math.round(rocketSpeed)+' وحدة/ث';
- updateRocketCamera();
+ rocketTargetReadout.textContent='الوجهة: '+rocketTargetNames[rocketTargetIndex]+' · المسافة: '+Math.round(targetDistance);
+ updateRocketCamera(delta);
 }
 rocketControl.addEventListener('click',()=>rocketFlying?stopRocketFlight():startRocketFlight());
 document.addEventListener('keydown',event=>{
  if(!rocketFlying)return;
  if(['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ShiftLeft','ShiftRight'].includes(event.code)){event.preventDefault();rocketKeys.add(event.code);}
+ if(event.code.startsWith('Digit')){const n=Number(event.code.slice(5))-1;if(n>=0&&n<systemBodies.length){rocketTargetIndex=n;}}
  if(event.code==='Escape'){stopRocketFlight();}
 });
 document.addEventListener('keyup',event=>rocketKeys.delete(event.code));
