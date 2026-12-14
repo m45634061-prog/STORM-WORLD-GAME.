@@ -1049,13 +1049,15 @@ astronaut.visible=false;
 let explorePlayerX=0,explorePlayerZ=0,exploreVerticalSpeed=0;
 function setExploreCamera(){
   const ground=exploreTerrainHeight(explorePlayerX,explorePlayerZ);
-  astronaut.position.set(explorePlayerX,ground,explorePlayerZ);
+  astronaut.position.x=explorePlayerX;
+  astronaut.position.z=explorePlayerZ;
   astronaut.rotation.y=yaw;
-  const target=new THREE.Vector3(explorePlayerX,ground+1.35,explorePlayerZ);
+  const playerY=astronaut.position.y;
+  const target=new THREE.Vector3(explorePlayerX,playerY+1.35,explorePlayerZ);
   const horizontal=8.5*Math.cos(pitch);
   exploreCamera.position.set(
     explorePlayerX+Math.sin(yaw)*horizontal,
-    ground+1.35+8.5*Math.sin(pitch)+1.1,
+    playerY+1.35+8.5*Math.sin(pitch)+1.1,
     explorePlayerZ+Math.cos(yaw)*horizontal
   );
   exploreCamera.up.set(0,1,0);
@@ -1066,6 +1068,7 @@ function startExploration(){
   if(currentViewMode!=='surface')setViewMode('surface');
   savedExploreCamera={position:camera.position.clone(),target:controls.target.clone(),near:camera.near,far:camera.far};
   explorePlayerX=0;explorePlayerZ=0;exploreVerticalSpeed=0;
+  astronaut.position.set(0,exploreTerrainHeight(0,0),0);
   yaw=0;pitch=0.24;
   exploreKeys.clear();
   controls.enabled=false;
@@ -1151,11 +1154,7 @@ function updateAstronaut(delta){
     astronaut.children.forEach((part,index)=>{if(index>=7)part.position.y=0.31;});
   }
   // Keep the camera's follow height in sync with jumping and terrain elevation.
-  const baseGround=exploreTerrainHeight(explorePlayerX,explorePlayerZ);
-  const verticalOffset=Math.max(0,astronaut.position.y-baseGround);
   setExploreCamera();
-  exploreCamera.position.y+=verticalOffset;
-  exploreCamera.lookAt(explorePlayerX,astronaut.position.y+1.35,explorePlayerZ);
 }
 
 
@@ -1560,7 +1559,7 @@ function animate() {
   const hour = Math.floor(state.hour);
   const minute = Math.floor((state.hour-hour)*60);
 lodElapsed += delta;
-  if (currentViewMode==='surface' && lodElapsed >= 0.25) {
+  if (currentViewMode==='surface' && !exploring && lodElapsed >= 0.25) {
     camera.updateMatrixWorld();
     planet.updateMatrixWorld(true);
     const cameraPlanetLocal = planet.worldToLocal(camera.getWorldPosition(new THREE.Vector3()));
