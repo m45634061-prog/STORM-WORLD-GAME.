@@ -80,7 +80,7 @@ export function createSurfaceEcology(THREERef, planetGroup, radius, geographyTex
   const fruitGeometry = new THREERef.IcosahedronGeometry(1, 2);
   const fruitMaterial = new THREERef.MeshStandardMaterial({
     color: 0x48205f, roughness: 0.34, metalness: 0.04,
-    emissive: 0x7d20bd, emissiveIntensity: 1.65
+    emissive: 0xb000ff, emissiveIntensity: 1.65
   });
   const fruits = new THREERef.InstancedMesh(fruitGeometry, fruitMaterial, 88);
   fruits.name = 'Bioluminescent Tuber-Melon';
@@ -189,7 +189,7 @@ export function createSurfaceEcology(THREERef, planetGroup, radius, geographyTex
 
   // Four compact lightning filaments flash above volcanic/highland regions.
   const lightningMaterial = new THREERef.LineBasicMaterial({
-    color: 0x9ceaff, transparent: true, opacity: 0, blending: THREERef.AdditiveBlending
+    color: 0x38f5ff, transparent: true, opacity: 0, blending: THREERef.AdditiveBlending
   });
   const lightningGroups = [];
   for (let n = 0; n < 4; n++) {
@@ -242,8 +242,11 @@ export function createSurfaceEcology(THREERef, planetGroup, radius, geographyTex
       if (collected) fruits.instanceMatrix.needsUpdate = true;
       return collected;
     },
-    update(delta, camera, stormIntensity = 0, tideLevel = 3.2) {
+    update(delta, camera, stormIntensity = 0, tideLevel = 3.2, daylight = 1) {
       time += delta;
+      fruitMaterial.emissiveIntensity = 1.65 + (1 - daylight) * 1.8 + stormIntensity * 0.85;
+      crystalMaterial.emissiveIntensity = 1.35 + stormIntensity * 4.2;
+      crystalMaterial.emissive.set(stormIntensity > 0.55 ? 0x9b16ff : 0x1689d8);
       const nearSurface = camera.position.length() < radius + 1850;
       for (const mesh of [grass, fruits, crystals, bubbles]) mesh.visible = nearSurface;
       if (grassMaterial.userData.ecologyShader) {
@@ -267,8 +270,8 @@ export function createSurfaceEcology(THREERef, planetGroup, radius, geographyTex
       }
       lightningGroups.forEach((line, index) => {
         const flash = Math.max(0, Math.sin(time * (2.2 + index * 0.37) + index * 1.9));
-        line.visible = nearSurface && stormIntensity > 0.42 && flash > 0.94;
-        line.material.opacity = line.visible ? (0.35 + flash * 0.65) * stormIntensity : 0;
+        line.visible = nearSurface && stormIntensity > 0.42 && flash > 0.86;
+        line.material.opacity = line.visible ? Math.min(1, (0.55 + flash * 0.85) * stormIntensity) : 0;
       });
     },
     dispose() {
