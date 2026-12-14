@@ -519,7 +519,7 @@ document.getElementById('constellationControl').addEventListener('click', event 
   constellationNameLabel.style.opacity = constellationsVisible && lastConstellationLabel ? '1' : '0';
 });
 
-weather.setStorm(0);
+// Storms are fully automatic; no manual initialization is required.
 const timer = new THREE.Clock();
 let lodElapsed = 0;
 let constellationLookupElapsed = 0;
