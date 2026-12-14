@@ -1019,14 +1019,15 @@ scene.add(astronaut);astronaut.visible=false;
 const exploreScene = new THREE.Scene();
 exploreScene.background = new THREE.Color(0x9bb8c8);
 exploreScene.fog = new THREE.Fog(0x9bb8c8, 1800, 7800);
-const exploreCamera = new THREE.PerspectiveCamera(68, innerWidth/innerHeight, 0.1, 16000);
+const exploreCamera = new THREE.PerspectiveCamera(68, innerWidth/innerHeight, 0.1, RADIUS*5);
 const exploreWorld = new THREE.Group();
-exploreWorld.name = 'Independent exploration floor · Idea 2';
+exploreWorld.name = 'Independent exploration terrain · Other planets only';
 exploreScene.add(exploreWorld);
-exploreScene.add(new THREE.HemisphereLight(0xd8edff,0x4b4636,1.55));
+const exploreHemisphere = new THREE.HemisphereLight(0xd8edff,0x4b4636,1.55);
+exploreScene.add(exploreHemisphere);
 const exploreSun = new THREE.DirectionalLight(0xffedcf,2.15);
-exploreSun.position.set(-900,1500,700);
 exploreScene.add(exploreSun);
+exploreScene.add(exploreSun.target);
 const EXPLORE_WORLD_SIZE = 12000;
 const EXPLORE_HALF_SIZE = EXPLORE_WORLD_SIZE/2;
 // This world has its own persistent 128-bit identity; it never borrows Tempestas-4 data.
@@ -1063,17 +1064,62 @@ function createExploreTerrainShape(random, physics){
   });
 }
 let exploreTerrainShape = createExploreTerrainShape(exploreRandom, explorePlanetPhysics);
-let activeExplorePlanetId = 'independent-explorer';
-let exploreSurfaceRadius=6000000;
+let activeExplorePlanetId = 'tempestas';
+let exploreSurfaceRadius=RADIUS;
 const exploreWorldUp=new THREE.Vector3(0,1,0);
+const currentExploreMoonDirection=new THREE.Vector3(1,0,0);
+let currentExploreEnvironment={moonDirection:currentExploreMoonDirection,seaLevel:0,tidalAmplitude:2};
+const tempestasExploreCenter=new THREE.Vector3(1,0,0);
+const tempestasExploreEast=new THREE.Vector3(0,0,1);
+const tempestasExploreNorth=new THREE.Vector3(0,1,0);
+function setTempestasExploreAnchor(direction){
+  tempestasExploreCenter.copy(direction).normalize();
+  const longitude=Math.atan2(tempestasExploreCenter.z,tempestasExploreCenter.x);
+  tempestasExploreEast.set(-Math.sin(longitude),0,Math.cos(longitude)).normalize();
+  tempestasExploreNorth.crossVectors(tempestasExploreEast,tempestasExploreCenter).normalize();
+}
+function tempestasExploreDirection(x,z){
+  return tempestasExploreCenter.clone()
+    .addScaledVector(tempestasExploreEast,x/RADIUS)
+    .addScaledVector(tempestasExploreNorth,z/RADIUS).normalize();
+}
+function findSafeTempestasExploreSpawn(){
+  let best=null,bestScore=-Infinity;
+  for(let lat=0.20;lat<=0.68;lat+=0.04){
+    for(let lon=-1.02;lon<=0.10;lon+=0.04){
+      const direction=new THREE.Vector3(Math.cos(lat)*Math.cos(lon),Math.sin(lat),Math.cos(lat)*Math.sin(lon));
+      const biome=terrainSampler.getBiome(direction);
+      if(biome[0]<0.78)continue;
+      const surface=terrainSampler.getSurface(direction,currentExploreEnvironment);
+      if(surface.underwater)continue;
+      const score=biome[0]*100+Math.min(300,surface.surfaceHeight)*0.02
+        -Math.abs(lon+0.55)*8-Math.abs(lat-0.42)*8;
+      if(score>bestScore){bestScore=score;best=direction;}
+    }
+  }
+  return best||new THREE.Vector3(Math.cos(0.42)*Math.cos(-0.55),Math.sin(0.42),Math.cos(0.42)*Math.sin(-0.55));
+}
 function exploreSurfacePoint(x,z,height=0){
+  if(activeExplorePlanetId==='tempestas'){
+    return tempestasExploreDirection(x,z).multiplyScalar(RADIUS+height).applyAxisAngle(exploreWorldUp,planet.rotation.y);
+  }
   const u=x/exploreSurfaceRadius,v=z/exploreSurfaceRadius;
   const inv=1/Math.sqrt(1+u*u+v*v);
-  const radial=new THREE.Vector3(u*inv,inv,v*inv);
+  const radial=new THREE.Vector3(u*inv,inv,z*inv);
   return radial.multiplyScalar(exploreSurfaceRadius+height).add(new THREE.Vector3(0,-exploreSurfaceRadius,0));
 }
 function exploreSurfaceNormal(x,z){
+  if(activeExplorePlanetId==='tempestas'){
+    return tempestasExploreDirection(x,z).applyAxisAngle(exploreWorldUp,planet.rotation.y).normalize();
+  }
   return new THREE.Vector3(x/exploreSurfaceRadius,1,z/exploreSurfaceRadius).normalize();
+}
+function exploreTangentEast(x,z,normal){
+  if(activeExplorePlanetId==='tempestas'){
+    return tempestasExploreEast.clone().addScaledVector(normal,-tempestasExploreEast.dot(normal)).normalize();
+  }
+  const east=exploreSurfacePoint(x+1,z).sub(exploreSurfacePoint(x-1,z)).normalize();
+  return east.addScaledVector(normal,-east.dot(normal)).normalize();
 }
 function regenerateExploreTerrain(seed128, physics, planetId){
   explorePlanetSeed128=seed128; explorePlanetPhysics=physics; activeExplorePlanetId=planetId;
@@ -1100,6 +1146,9 @@ function regenerateExploreTerrain(seed128, physics, planetId){
   else{exploreScene.background.copy(sky);exploreScene.fog=new THREE.Fog(sky,1400,5200+Math.min(physics.surfacePressureAtm,3)*1200);}
 }
 function exploreTerrainHeight(x,z){
+  if(activeExplorePlanetId==='tempestas'){
+    return terrainSampler.getSurface(tempestasExploreDirection(x,z),currentExploreEnvironment).surfaceHeight;
+  }
   const shape=exploreTerrainShape;
   const broad=Math.sin(x*0.00072+shape.broadPhaseX)*Math.cos(z*0.00061-shape.broadPhaseZ)*shape.broadAmplitude;
   const rolling=Math.sin(x*0.0021+z*0.0014+shape.rollingPhase)*Math.cos(z*0.0018-x*0.0011)*shape.rollingAmplitude;
@@ -1190,19 +1239,18 @@ function buildIndependentExploreWorld(){
     exploreWorld.add(mountain);
   }
 }
-buildIndependentExploreWorld();
 exploreScene.add(astronaut);
 astronaut.visible=false;
 let explorePlayerX=0,explorePlayerZ=0,exploreVerticalSpeed=0,exploreJumpHeight=0;
 function setExploreCamera(delta=1){
   const ground=exploreTerrainHeight(explorePlayerX,explorePlayerZ);
   const normal=exploreSurfaceNormal(explorePlayerX,explorePlayerZ);
-  // Keep boot soles clear of the triangulated mesh; its vertices approximate the continuous height sampler.
+  // Match the canonical spherical terrain sampler and keep boot soles above the shader surface.
   const playerPoint=exploreSurfacePoint(explorePlayerX,explorePlayerZ,ground+exploreJumpHeight+1.8);
-  const east=exploreSurfacePoint(explorePlayerX+1,explorePlayerZ,ground).sub(exploreSurfacePoint(explorePlayerX-1,explorePlayerZ,ground)).normalize();
-  east.addScaledVector(normal,-east.dot(normal)).normalize();
+  const east=exploreTangentEast(explorePlayerX,explorePlayerZ,normal);
   const north=new THREE.Vector3().crossVectors(east,normal).normalize();
-  if(north.z<0)north.negate();
+  if(activeExplorePlanetId!=='tempestas' && north.z<0)north.negate();
+  playerPosition.copy(playerPoint);
   const forward=east.clone().multiplyScalar(-Math.sin(yaw)).addScaledVector(north,-Math.cos(yaw)).normalize();
   astronaut.position.copy(playerPoint);
   astronaut.quaternion.setFromUnitVectors(exploreWorldUp,normal);
@@ -1227,7 +1275,16 @@ function startExploration(){
   if(currentViewMode!=='surface')setViewMode('surface');
   savedExploreCamera={position:camera.position.clone(),target:controls.target.clone(),near:camera.near,far:camera.far};
   explorePlayerX=0;explorePlayerZ=0;exploreVerticalSpeed=0;exploreJumpHeight=0;
-  exploreSurfaceRadius=Math.max(1000,explorePlanetPhysics.radiusKm*1000);
+  if(activeExplorePlanetId==='tempestas'){
+    setTempestasExploreAnchor(findSafeTempestasExploreSpawn());
+    exploreSurfaceRadius=RADIUS;
+    exploreWorld.visible=false;
+    if(surfaceWorldRoot.parent!==exploreScene)exploreScene.add(surfaceWorldRoot);
+    surfaceWorldRoot.visible=true;
+  }else{
+    exploreSurfaceRadius=Math.max(1000,explorePlanetPhysics.radiusKm*1000);
+    exploreWorld.visible=true;
+  }
   yaw=0;pitch=0.24;
   exploreCameraReady=false;
   exploreKeys.clear();
@@ -1244,6 +1301,10 @@ function startExploration(){
 function stopExploration(){
   if(!exploring)return;
   exploring=false;
+  if(activeExplorePlanetId==='tempestas' && surfaceWorldRoot.parent===exploreScene){
+    exploreScene.remove(surfaceWorldRoot);
+    scene.add(surfaceWorldRoot);
+  }
   astronaut.visible=false;
   controls.enabled=true;
   exploreKeys.clear();
@@ -1285,10 +1346,9 @@ window.addEventListener('blur',()=>exploreKeys.clear());
 function updateAstronaut(delta){
   if(!exploring)return;
   const normal=exploreSurfaceNormal(explorePlayerX,explorePlayerZ);
-  const east=exploreSurfacePoint(explorePlayerX+1,explorePlayerZ).sub(exploreSurfacePoint(explorePlayerX-1,explorePlayerZ)).normalize();
-  east.addScaledVector(normal,-east.dot(normal)).normalize();
+  const east=exploreTangentEast(explorePlayerX,explorePlayerZ,normal);
   const north=new THREE.Vector3().crossVectors(east,normal).normalize();
-  if(north.z<0)north.negate();
+  if(activeExplorePlanetId!=='tempestas' && north.z<0)north.negate();
   const forward=east.clone().multiplyScalar(-Math.sin(yaw)).addScaledVector(north,-Math.cos(yaw));
   const right=new THREE.Vector3().crossVectors(forward,normal).normalize();
   playerMove.set(0,0,0);
@@ -1301,11 +1361,24 @@ function updateAstronaut(delta){
   // Exploration movement target: exactly 100 metres per second, with or without sprint.
   const speed=100.0;
   if(moving){
-    explorePlayerX+=playerMove.x*speed*delta;
-    explorePlayerZ+=playerMove.z*speed*delta;
+    explorePlayerX+=playerMove.dot(east)*speed*delta;
+    explorePlayerZ+=playerMove.dot(north)*speed*delta;
   }
-  explorePlayerX=THREE.MathUtils.clamp(explorePlayerX,-EXPLORE_HALF_SIZE+100,EXPLORE_HALF_SIZE-100);
-  explorePlayerZ=THREE.MathUtils.clamp(explorePlayerZ,-EXPLORE_HALF_SIZE+100,EXPLORE_HALF_SIZE-100);
+  if(activeExplorePlanetId==='tempestas'){
+    if(Math.max(Math.abs(explorePlayerX),Math.abs(explorePlayerZ))>12000){
+      const oldForward=east.clone().multiplyScalar(-Math.sin(yaw)).addScaledVector(north,-Math.cos(yaw)).normalize();
+      const newAnchor=tempestasExploreDirection(explorePlayerX,explorePlayerZ);
+      setTempestasExploreAnchor(newAnchor);
+      explorePlayerX=0;explorePlayerZ=0;
+      const newNormal=exploreSurfaceNormal(0,0);
+      const newEast=exploreTangentEast(0,0,newNormal);
+      const newNorth=new THREE.Vector3().crossVectors(newEast,newNormal).normalize();
+      yaw=Math.atan2(-oldForward.dot(newEast),-oldForward.dot(newNorth));
+    }
+  }else{
+    explorePlayerX=THREE.MathUtils.clamp(explorePlayerX,-EXPLORE_HALF_SIZE+100,EXPLORE_HALF_SIZE-100);
+    explorePlayerZ=THREE.MathUtils.clamp(explorePlayerZ,-EXPLORE_HALF_SIZE+100,EXPLORE_HALF_SIZE-100);
+  }
   const ground=exploreTerrainHeight(explorePlayerX,explorePlayerZ);
   exploreVerticalSpeed-=explorePlanetPhysics.surfaceGravityMS2*delta;
   if(exploreKeys.has('Space')&&exploreJumpHeight<=0.09&&exploreVerticalSpeed<=0)exploreVerticalSpeed=5.8;
@@ -1663,7 +1736,7 @@ function animate() {
     entry.mesh.rotation.y+=simulationDelta*(Math.PI*2/spinPeriod);
   }
   constellationLookupElapsed += delta;
-  if (identifyTempestasConstellation && constellationLookupElapsed >= 0.12) {
+  if (!exploring && identifyTempestasConstellation && constellationLookupElapsed >= 0.12) {
     constellationLookupElapsed = 0;
     if (updateConstellationVisibility) updateConstellationVisibility(camera, constellationsVisible, lastConstellationCode);
     const region = identifyTempestasConstellation(camera);
@@ -1691,11 +1764,14 @@ function animate() {
   planet.updateMatrixWorld(true);
   moon.updateMatrixWorld(true);
   const moonDirectionLocal=planet.worldToLocal(moon.getWorldPosition(new THREE.Vector3())).normalize();
+  currentExploreMoonDirection.copy(moonDirectionLocal);
   material.uniforms.uMoonDir.value.copy(moonDirectionLocal);
   cloudMaterial.uniforms.uTime.value += simulationDelta;
   stormClouds.rotation.x = Math.sin(timer.elapsedTime * 0.018) * 0.012;
   const environmentState = weather.update(simulationDelta, state);
-  ecology.update(simulationDelta, camera, environmentState.stormIntensity, environmentState.tideLevel, state.daylight);
+  const currentTidalAmplitude=2.0+(environmentState.lunarStorm||0)*1.8+environmentState.stormIntensity*0.65;
+  currentExploreEnvironment={moonDirection:currentExploreMoonDirection,seaLevel:environmentState.tideLevel,tidalAmplitude:currentTidalAmplitude};
+  ecology.update(simulationDelta, exploring && activeExplorePlanetId==='tempestas' ? exploreCamera : camera, environmentState.stormIntensity, environmentState.tideLevel, state.daylight);
   clockUiElapsed += delta;
   if(clockUiElapsed>=0.5){
     const hh=String(Math.floor(state.hour)).padStart(2,'0');
@@ -1733,16 +1809,13 @@ function animate() {
   const hour = Math.floor(state.hour);
   const minute = Math.floor((state.hour-hour)*60);
 lodElapsed += delta;
-  if (currentViewMode==='surface' && !exploring && lodElapsed >= 0.25) {
-    camera.updateMatrixWorld();
+  if (currentViewMode==='surface' && (!exploring || activeExplorePlanetId==='tempestas') && lodElapsed >= 0.25) {
+    const lodCamera=exploring?exploreCamera:camera;
+    lodCamera.updateMatrixWorld();
     planet.updateMatrixWorld(true);
-    const cameraPlanetLocal = planet.worldToLocal(camera.getWorldPosition(new THREE.Vector3()));
-    // In exploration mode, anchor LOD to the astronaut's surface direction
-    // on the reference sphere. playerPosition includes terrain elevation, which
-    // can be hundreds of metres on mountains and otherwise blocks deep refinement.
-    const lodFocus = exploring
-      ? playerPosition.clone().setLength(RADIUS)
-      : cameraPlanetLocal;
+    const focusWorld=exploring?playerPosition.clone():camera.getWorldPosition(new THREE.Vector3());
+    const cameraPlanetLocal=planet.worldToLocal(focusWorld);
+    const lodFocus=cameraPlanetLocal.setLength(RADIUS);
     lod.update(lodFocus);
     lodElapsed = 0;
     let active = 0;
