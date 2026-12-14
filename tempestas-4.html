@@ -1044,6 +1044,7 @@ const exploreFog = exploreScene.fog;
 const exploreHemisphere = new THREE.HemisphereLight(0xd8edff,0x4b4636,1.55);
 exploreScene.add(exploreHemisphere);
 const exploreSun = new THREE.DirectionalLight(0xffedcf,2.15);
+exploreSun.position.set(-900,1500,700); // Retain lighting for separately generated non-Tempestas worlds.
 exploreScene.add(exploreSun);
 exploreScene.add(exploreSun.target);
 const EXPLORE_WORLD_SIZE = 12000;
