@@ -1722,7 +1722,6 @@ function animate() {
   requestAnimationFrame(animate);
   const delta = Math.min(timer.getDelta(), 0.05);
   const simulationDelta = delta * timeScale;
-  if(exploring) updateAstronaut(delta);
   else if(rocketFlying) updateRocketFlight(delta);
   else controls.update();
   // Keep the surface camera outside the highest terrain envelope. The terrain
@@ -1815,6 +1814,7 @@ function animate() {
   const environmentState = weather.update(simulationDelta, state);
   const currentTidalAmplitude=2.0+(environmentState.lunarStorm||0)*1.8+environmentState.stormIntensity*0.65;
   currentExploreEnvironment={moonDirection:currentExploreMoonDirection,seaLevel:environmentState.tideLevel,tidalAmplitude:currentTidalAmplitude};
+  if(exploring) updateAstronaut(delta);
   ecology.update(simulationDelta, exploring && activeExplorePlanetId==='tempestas' ? exploreCamera : camera, environmentState.stormIntensity, environmentState.tideLevel, state.daylight);
   clockUiElapsed += delta;
   if(clockUiElapsed>=0.5){
