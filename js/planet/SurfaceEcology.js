@@ -429,6 +429,13 @@ export function createSurfaceEcology(THREERef, planetGroup, radius, geographyTex
   const spores = new THREERef.Points(sporeGeometry, sporeMaterial);
   spores.name = 'Tempestas-4 Floating Bioluminescent Spores';
 
+  // Upload the deterministic instance transforms and per-instance colour palettes once.
+  for (const mesh of [grass, fruits, crystals, bubbles, fungusStems, fungusCaps, flowers,
+    plateTrunks, plateRoots, plateCrowns, lightningBulbs, veinMoss, nativeRocks, siliconShards]) {
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  }
+
   for (const mesh of [grass, fruits, crystals, bubbles, fungusStems, fungusCaps, flowers,
     plateTrunks, plateRoots, plateCrowns, lightningBulbs, veinMoss, nativeRocks, siliconShards, spores]) {
     mesh.frustumCulled = false;
