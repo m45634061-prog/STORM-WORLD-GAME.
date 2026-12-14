@@ -1180,7 +1180,7 @@ const rocketKeys=new Set();
 let rocketFlying=false,rocketYaw=0,rocketPitch=0,rocketSpeed=0,rocketTargetIndex=0;
 let savedRocketCamera=null;
 const rocketTargetReadout=document.getElementById('rocketTarget');
-const rocketCameraPosition=new THREE.Vector3(),rocketCameraTarget=new THREE.Vector3(),rocketWorldUp=new THREE.Vector3(0,1,0);
+const rocketCameraPosition=new THREE.Vector3(),rocketCameraTarget=new THREE.Vector3(),rocketWorldUp=new THREE.Vector3(0,1,0),rocketGlobalUp=new THREE.Vector3(0,1,0);
 const rocketToTarget=new THREE.Vector3(),rocketGravity=new THREE.Vector3(),rocketForwardWorld=new THREE.Vector3(),rocketRightWorld=new THREE.Vector3(),rocketWorldScale=new THREE.Vector3();
 const rocketYawQuaternion=new THREE.Quaternion(),rocketPitchQuaternion=new THREE.Quaternion();
 const rocketTargetNames=['Tempestas-4','Veyra-1','Nerys-2','Kharon-3','Elyndra-5','Pyralis-6'];
@@ -1251,7 +1251,7 @@ function updateRocketFlight(delta){
  if(rocketKeys.has('KeyD'))rocketYaw-=turnRate;
  if(rocketKeys.has('ArrowUp'))rocketPitch=Math.min(1.35,rocketPitch+turnRate);
  if(rocketKeys.has('ArrowDown'))rocketPitch=Math.max(-1.35,rocketPitch-turnRate);
- rocketYawQuaternion.setFromAxisAngle(rocketWorldUp,rocketYaw);
+ rocketYawQuaternion.setFromAxisAngle(rocketGlobalUp,rocketYaw);
  rocketRightWorld.set(1,0,0).applyQuaternion(rocketYawQuaternion).normalize();
  rocketPitchQuaternion.setFromAxisAngle(rocketRightWorld,rocketPitch);
  rocketGroup.quaternion.copy(rocketYawQuaternion).multiply(rocketPitchQuaternion);
