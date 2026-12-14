@@ -34,6 +34,8 @@
 <button id="constellationControl" type="button" aria-label="إظهار الكوكبات / Show constellations" title="إظهار الكوكبات / Show constellations" aria-pressed="false">✦</button>
 <button id="viewModeControl" type="button">☼ عرض النظام النجمي</button>
 <button id="exploreControl" type="button">🚀 استكشاف سطح الكوكب</button>
+<button id="rocketControl" type="button" style="position:fixed;top:110px;right:14px;z-index:18;display:none;padding:10px 14px;border:1px solid #fbbf24aa;border-radius:10px;background:#251704ee;color:#ffedbd;font-size:14px;font-weight:700;cursor:pointer;backdrop-filter:blur(8px)">🛰️ قيادة الصاروخ</button>
+<div id="rocketHud" style="position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:18;display:none;padding:12px 16px;border:1px solid #fbbf2488;border-radius:12px;background:#100d07ed;color:#fff0c7;text-align:center;font-size:12px;line-height:1.9;backdrop-filter:blur(10px);pointer-events:none;white-space:nowrap">W دفع · S عكس الدفع · A/D انحراف · الفأرة توجيه · Shift دفع إضافي · Esc خروج<br><span id="rocketSpeed">السرعة: 0</span></div>
 <div id="exploreHud">W A S D للحركة · Shift للركض · Space للقفز · الفأرة لتوجيه الرؤية · Esc لتحرير الفأرة</div><div id="exploreCrosshair"></div><div id="exploreHint">انقر داخل المشهد لتفعيل التحكم بالفأرة</div>
 <div id="timeControl" aria-label="لوحة اختبار سرعة الزمن"><span>سرعة الزمن</span><button type="button" data-speed="1" aria-pressed="true">1x</button><button type="button" data-speed="10" aria-pressed="false">10x</button><button type="button" data-speed="60" aria-pressed="false">60x</button><span id="clockReadout">12:00 · الربيع</span></div>
 <div id="systemInfo" aria-live="polite"><strong>أستريون · Asterion</strong><p>النجم المركزي أستريون — نجم أصفر-أبيض ضخم ومستقر، وليس نجماً فائق الكتلة مرشحاً للانهيار إلى ثقب أسود.</p><p>هو المصدر الوحيد للضوء والحرارة في النظام.</p><div class="systemHint">انقر على أي كوكب لعرض خصائصه.</div></div>
@@ -913,6 +915,7 @@ systemViewGroup.position.set(-bodySpecs[3].distance*SURFACE_SYSTEM_SCALE,0,0);
 const viewModeControl=document.getElementById('viewModeControl');
 const systemInfo=document.getElementById('systemInfo');
 let currentViewMode='surface';
+    rocketControl.style.display='none';
 let savedSurfaceCamera=null;
 
 // --- Astronaut surface exploration mode (1:1000 engine scale) ---
@@ -1147,6 +1150,7 @@ function setViewMode(mode){
     constellationNameLabel.style.opacity='0';
     showSystemInfo({name:'Asterion',ar:'أستريون',strength:'نجم أصفر-أبيض ضخم ومستقر يمد الكواكب بالضوء والحرارة.',weakness:'ليس نجماً فائق الكتلة، ولا يقترب من مرحلة الانهيار إلى ثقب أسود.'});
     currentViewMode='system';
+    rocketControl.style.display='block';
   }else if(mode==='surface' && currentViewMode!=='surface'){
     systemViewGroup.visible=true;systemViewGroup.scale.setScalar(SURFACE_SYSTEM_SCALE);systemViewGroup.position.set(-bodySpecs[3].distance*SURFACE_SYSTEM_SCALE,0,0);
     for(const entry of systemBodies){if(entry.spec.id!=='tempestas')entry.mesh.scale.setScalar(getSurfacePlanetScale(entry.spec));}
@@ -1166,7 +1170,113 @@ function setViewMode(mode){
   }
   controls.update();
 }
-viewModeControl.addEventListener('click',()=>setViewMode(currentViewMode==='surface'?'system':'surface'));
+viewModeControl.addEventListener('click',()=>{if(rocketFlying)stopRocketFlight();setViewMode(currentViewMode==='surface'?'system':'surface');});
+rocketControl.style.display='block';
+const syncRocketControl=()=>{rocketControl.style.display=currentViewMode==='system'?'block':'none';};
+const originalSetViewMode=setViewMode;
+
+
+const rocketControl=document.getElementById('rocketControl');
+const rocketHud=document.getElementById('rocketHud');
+const rocketSpeedReadout=document.getElementById('rocketSpeed');
+const rocketKeys=new Set();
+let rocketFlying=false,rocketYaw=0,rocketPitch=0,rocketSpeed=0;
+let rocketVelocity=new THREE.Vector3();
+const rocketForward=new THREE.Vector3(0,0,-1);
+const rocketGroup=new THREE.Group();
+rocketGroup.name='Player piloted spacecraft';
+const rocketMetal=new THREE.MeshStandardMaterial({color:0xc7d2df,metalness:.78,roughness:.28});
+const rocketDark=new THREE.MeshStandardMaterial({color:0x243247,metalness:.65,roughness:.35});
+const rocketGlow=new THREE.MeshBasicMaterial({color:0x55dfff});
+const rocketBody=new THREE.Mesh(new THREE.CylinderGeometry(34,48,260,12),rocketMetal);
+rocketBody.rotation.x=Math.PI/2;rocketGroup.add(rocketBody);
+const rocketNose=new THREE.Mesh(new THREE.ConeGeometry(34,100,12),rocketMetal);
+rocketNose.rotation.x=-Math.PI/2;rocketNose.position.z=-180;rocketGroup.add(rocketNose);
+const rocketCockpit=new THREE.Mesh(new THREE.SphereGeometry(37,16,12),new THREE.MeshStandardMaterial({color:0x4ac9e8,metalness:.45,roughness:.12,transparent:true,opacity:.82}));
+rocketCockpit.scale.set(.82,.72,1.15);rocketCockpit.position.set(0,30,-55);rocketGroup.add(rocketCockpit);
+for(let side of [-1,1]){
+ const fin=new THREE.Mesh(new THREE.BoxGeometry(12,95,95),rocketDark);
+ fin.position.set(side*43,-5,80);fin.rotation.z=side*.18;rocketGroup.add(fin);
+ const engine=new THREE.Mesh(new THREE.CylinderGeometry(19,27,65,12),rocketDark);
+ engine.rotation.x=Math.PI/2;engine.position.set(side*20,-5,160);rocketGroup.add(engine);
+ const flame=new THREE.Mesh(new THREE.ConeGeometry(18,95,12),rocketGlow);
+ flame.rotation.x=Math.PI/2;flame.position.set(side*20,-5,235);flame.visible=false;rocketGroup.add(flame);
+}
+function startRocketFlight(){
+ if(currentViewMode!=='system')setViewMode('system');
+ if(rocketFlying||exploring)return;
+ const launchPoint=systemTempestasBodyAnchor.getWorldPosition(new THREE.Vector3());
+ const up=new THREE.Vector3(0,1,0).applyQuaternion(systemTempestasBodyAnchor.getWorldQuaternion(new THREE.Quaternion())).normalize();
+ rocketGroup.position.copy(launchPoint).addScaledVector(up,RADIUS*.09+260);
+ rocketGroup.quaternion.setFromUnitVectors(rocketForward,up);
+ rocketYaw=0;rocketPitch=0;rocketVelocity.copy(up).multiplyScalar(30);
+ rocketSpeed=rocketVelocity.length();
+ rocketGroup.visible=true;
+ if(rocketGroup.parent!==scene)scene.add(rocketGroup);
+ rocketFlying=true;controls.enabled=false;
+ rocketControl.textContent='✕ إيقاف قيادة الصاروخ';
+ rocketHud.style.display='block';
+ rocketGroup.children.forEach((part,index)=>{if(part.material===rocketGlow)part.visible=true;});
+ updateRocketCamera();
+}
+function stopRocketFlight(){
+ if(!rocketFlying)return;
+ rocketFlying=false;controls.enabled=true;rocketKeys.clear();
+ if(document.pointerLockElement===renderer.domElement)document.exitPointerLock();
+ rocketHud.style.display='none';rocketGroup.visible=false;
+ rocketControl.textContent='🛰️ قيادة الصاروخ';
+ camera.position.set(61000,95000,230000);controls.target.set(61000,0,0);controls.update();
+}
+function updateRocketCamera(){
+ const forward=rocketForward.clone().applyQuaternion(rocketGroup.quaternion).normalize();
+ const up=new THREE.Vector3(0,1,0).applyQuaternion(rocketGroup.quaternion).normalize();
+ const target=rocketGroup.position.clone().addScaledVector(forward,180);
+ camera.up.copy(up);
+ camera.position.copy(rocketGroup.position).addScaledVector(forward,-620).addScaledVector(up,210);
+ camera.lookAt(target);controls.target.copy(target);
+}
+function updateRocketFlight(delta){
+ if(!rocketFlying)return;
+ const turnRate=0.72*delta;
+ if(rocketKeys.has('KeyA'))rocketYaw+=turnRate;
+ if(rocketKeys.has('KeyD'))rocketYaw-=turnRate;
+ if(rocketKeys.has('ArrowUp'))rocketPitch+=turnRate;
+ if(rocketKeys.has('ArrowDown'))rocketPitch-=turnRate;
+ const yawQ=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),rocketYaw);
+ const right=new THREE.Vector3(1,0,0).applyQuaternion(yawQ);
+ const pitchQ=new THREE.Quaternion().setFromAxisAngle(right,rocketPitch);
+ rocketGroup.quaternion.copy(yawQ).multiply(pitchQ);
+ const forward=rocketForward.clone().applyQuaternion(rocketGroup.quaternion).normalize();
+ const thrust=rocketKeys.has('ShiftLeft')||rocketKeys.has('ShiftRight')?5200:1900;
+ if(rocketKeys.has('KeyW'))rocketVelocity.addScaledVector(forward,thrust*delta);
+ if(rocketKeys.has('KeyS'))rocketVelocity.addScaledVector(forward,-thrust*.72*delta);
+ rocketVelocity.multiplyScalar(Math.pow(.999,delta*60));
+ const maxSpeed=rocketKeys.has('ShiftLeft')||rocketKeys.has('ShiftRight')?18000:9000;
+ if(rocketVelocity.length()>maxSpeed)rocketVelocity.setLength(maxSpeed);
+ rocketGroup.position.addScaledVector(rocketVelocity,delta);
+ rocketSpeed=rocketVelocity.length();
+ const flameOn=rocketKeys.has('KeyW');
+ rocketGroup.children.forEach(part=>{if(part.material===rocketGlow)part.visible=flameOn;});
+ rocketSpeedReadout.textContent='السرعة: '+Math.round(rocketSpeed)+' وحدة/ث';
+ updateRocketCamera();
+}
+rocketControl.addEventListener('click',()=>rocketFlying?stopRocketFlight():startRocketFlight());
+document.addEventListener('keydown',event=>{
+ if(!rocketFlying)return;
+ if(['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ShiftLeft','ShiftRight'].includes(event.code)){event.preventDefault();rocketKeys.add(event.code);}
+ if(event.code==='Escape'){stopRocketFlight();}
+});
+document.addEventListener('keyup',event=>rocketKeys.delete(event.code));
+window.addEventListener('blur',()=>rocketKeys.clear());
+renderer.domElement.addEventListener('click',()=>{
+ if(rocketFlying&&document.pointerLockElement!==renderer.domElement)renderer.domElement.requestPointerLock();
+});
+document.addEventListener('mousemove',event=>{
+ if(!rocketFlying||document.pointerLockElement!==renderer.domElement)return;
+ rocketYaw-=event.movementX*.0018;
+ rocketPitch=THREE.MathUtils.clamp(rocketPitch-event.movementY*.0018,-1.15,1.15);
+});
+
 const systemRaycaster=new THREE.Raycaster();
 const systemPointer=new THREE.Vector2();
 renderer.domElement.addEventListener('click',event=>{
@@ -1253,6 +1363,7 @@ function animate() {
   const delta = Math.min(timer.getDelta(), 0.05);
   const simulationDelta = delta * timeScale;
   if(exploring) updateAstronaut(delta);
+  else if(rocketFlying) updateRocketFlight(delta);
   else controls.update();
   // Keep the surface camera outside the highest terrain envelope. The terrain
   // shader's relief is capped around 500 m, so a 700 m radial clearance is safe.
