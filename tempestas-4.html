@@ -947,7 +947,9 @@ const viewModeControl=document.getElementById('viewModeControl');
 const rocketControl=document.getElementById('rocketControl');
 const systemInfo=document.getElementById('systemInfo');
 let currentViewMode='surface';
-    rocketControl.style.display='none';
+let spaceUnlocked=false;
+viewModeControl.style.display='none';
+rocketControl.style.display='none';
 let savedSurfaceCamera=null;
 
 // --- Astronaut surface exploration mode (1:1000 engine scale) ---
@@ -1363,7 +1365,9 @@ function startExploration(){
   exploreHud.style.display='block';
   exploreCrosshair.style.display='block';
   exploreHint.style.display='block';
-  rocketControl.style.display='none';
+  rocketControl.style.display='block';
+  rocketControl.textContent='🚀 إطلاق الصاروخ';
+  viewModeControl.style.display='none';
   exploreControl.textContent='↩ الخروج من الاستكشاف';
   setExploreCamera();
 }
@@ -1389,6 +1393,7 @@ function stopExploration(){
   exploreCrosshair.style.display='none';
   exploreHint.style.display='none';
   rocketControl.style.display='none';
+  viewModeControl.style.display=spaceUnlocked?'block':'none';
   exploreControl.textContent='🚀 استكشاف العالم';
   controls.update();
 }
@@ -1493,6 +1498,7 @@ function setViewMode(mode){
     constellationNameLabel.style.opacity='0';
     showSystemInfo({name:'Asterion',ar:'أستريون',strength:'نجم أصفر-أبيض ضخم ومستقر يمد الكواكب بالضوء والحرارة.',weakness:'ليس نجماً فائق الكتلة، ولا يقترب من مرحلة الانهيار إلى ثقب أسود.'});
     currentViewMode='system';
+    viewModeControl.style.display='block';
     rocketControl.style.display='block';
   }else if(mode==='surface' && currentViewMode!=='surface'){
     surfaceWorldRoot.visible=true;
@@ -1511,6 +1517,7 @@ function setViewMode(mode){
     viewModeControl.textContent='☼ عرض النظام النجمي';
     systemInfo.style.display='none';
     currentViewMode='surface';
+    viewModeControl.style.display=spaceUnlocked?'block':'none';
     rocketControl.style.display='none';
   }
   controls.update();
@@ -1553,7 +1560,7 @@ function startRocketFlight(){
  if(rocketFlying)return;
  const launchingFromSurface=exploring;
  const surfaceLaunchPosition=launchingFromSurface?playerPosition.clone():null;
- if(launchingFromSurface){stopExploration();setViewMode('system');}
+ if(launchingFromSurface){spaceUnlocked=true;stopExploration();setViewMode('system');}
  else if(currentViewMode!=='system')setViewMode('system');
  savedRocketCamera={position:camera.position.clone(),target:controls.target.clone()};
  const planetWorldQuaternion=planet.getWorldQuaternion(new THREE.Quaternion());
@@ -1992,6 +1999,8 @@ lodElapsed += delta;
 }
 animate();
 document.getElementById('loading').remove();
+// Begin the game on Tempestas-4 itself; orbital/system view unlocks only after the first surface rocket launch.
+startExploration();
 </script>
 </body>
 </html>
