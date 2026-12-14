@@ -65,7 +65,6 @@ import { PlanetaryClock, PlanetWeatherSystem } from './js/planet/PlanetEnvironme
 import { TEMPESTAS_4_CONFIG } from './js/planet/planet-config.js';
 import { createTempestasStarfield } from './js/planet/Starfield.js';
 import { createSurfaceEcology } from './js/planet/SurfaceEcology.js';
-import { createTerrainHeightSampler } from './js/planet/TerrainHeightSampler.js';
 import { TectonicEngine } from './js/planet/TectonicEngine.js';
 const RADIUS = TEMPESTAS_4_CONFIG.radiusKm * 1000;
 const GRAVITY = 9.81 * TEMPESTAS_4_CONFIG.surfaceGravityG;
@@ -380,7 +379,6 @@ const material = createHybridTerrainMaterial({
   highlandColor: 0x9ba8b5,
   lightDirection: new THREE.Vector3(-16000,5200,10500)
 });
-const terrainHeightSampler = createTerrainHeightSampler(mask, 1.25);
 const planet = new THREE.Group();
 planet.userData.internalStructure = TEMPESTAS_4_CONFIG.internalStructure;
 planet.userData.tectonics = tectonics.getSummary();
@@ -948,29 +946,6 @@ for(const side of [-1,1]){
   astronautPart(new THREE.BoxGeometry(0.19,0.12,0.34),darkMat,side*0.16,0.07,-0.04);
 }
 scene.add(astronaut);astronaut.visible=false;
-function getExplorerGroundPosition(worldPosition, clearance=0.08){
-  // Terrain displacement is shader-generated, so use its matching CPU sampler.
-  // Convert through the rotating planet transform to sample the same local geography.
-  planet.updateMatrixWorld(true);
-  const localDirection=planet.worldToLocal(worldPosition.clone()).normalize();
-  const biome=terrainHeightSampler.getBiome(localDirection);
-  const tectonic=tectonics.sampleDirection(localDirection);
-  const landMask=Math.max(biome[0],THREE.MathUtils.smoothstep(tectonic.convergence,0.70,0.98)*(1-biome[0])*0.58);
-  const baseHeight=terrainHeightSampler.getHeight(localDirection);
-  const convergenceBelt=THREE.MathUtils.smoothstep(tectonic.convergence,0.10,0.90);
-  const divergenceBelt=THREE.MathUtils.smoothstep(tectonic.divergence,0.12,0.90);
-  const tectonicUplift=convergenceBelt*THREE.MathUtils.smoothstep(landMask,0.28,0.72)*170;
-  const tectonicRift=divergenceBelt*95;
-  const moonAlignment=localDirection.dot(material.uniforms.uMoonDir.value.clone().normalize());
-  const tidalShape=0.5*(3*moonAlignment*moonAlignment-1);
-  const seaLevel=material.uniforms.uSeaLevel.value+tidalShape*material.uniforms.uTidalAmp.value;
-  const rawHeight=baseHeight+tectonicUplift-tectonicRift;
-  const shorelineDelta=rawHeight-seaLevel;
-  const smoothLandRise=0.5*(shorelineDelta+Math.sqrt(shorelineDelta*shorelineDelta+64))-4;
-  const terrainHeight=seaLevel+smoothLandRise;
-  const surfaceLocal=localDirection.multiplyScalar(RADIUS+terrainHeight+clearance);
-  return planet.localToWorld(surfaceLocal);
-}
 function setExploreCamera(){
   // Local vertical follows the planet's true radial surface normal.
   const up=playerPosition.clone().normalize();
@@ -1048,8 +1023,7 @@ function startExploration(){
   // than starting below the shader-displaced continental surface.
   // Start slightly above the reference sphere; terrain-following height is handled separately.
   planet.updateMatrixWorld(true);
-  const spawnBase=planet.localToWorld(spawnDirection.clone().multiplyScalar(RADIUS));
-  playerPosition.copy(getExplorerGroundPosition(spawnBase,1.56));
+  playerPosition.copy(spawnDirection).multiplyScalar(RADIUS+1.56);
   yaw=0;pitch=0.32;verticalSpeed=0;
   camera.near=0.05;camera.far=10000;camera.updateProjectionMatrix();
   controls.enabled=false;exploring=true;astronaut.visible=true;
@@ -1103,23 +1077,12 @@ function updateAstronaut(delta){
   const moving=playerMove.lengthSq()>0;
   if(moving)playerMove.normalize();
   const speed=(exploreKeys.has('ShiftLeft')||exploreKeys.has('ShiftRight'))?0.010:0.0055;
-
-  // Walk tangentially, then snap the feet to the displaced terrain at the new location.
   if(moving)playerPosition.addScaledVector(playerMove,speed*delta);
-  const groundPosition=getExplorerGroundPosition(playerPosition,0.08);
-  const groundRadius=groundPosition.length();
-  const currentRadius=playerPosition.length();
-  const jumpPressed=exploreKeys.has('Space');
-  if(jumpPressed&&currentRadius<=groundRadius+0.12&&verticalSpeed<=0)verticalSpeed=0.018;
   verticalSpeed-=0.01128*delta;
-  const nextRadius=currentRadius+verticalSpeed*delta;
-  if(nextRadius<=groundRadius){
-    playerPosition.copy(groundPosition);
-    verticalSpeed=0;
-  }else{
-    playerPosition.setLength(nextRadius);
-  }
-
+  if(exploreKeys.has('Space')&&playerPosition.length()<=RADIUS+1.501&&verticalSpeed<=0)verticalSpeed=0.018;
+  const nextRadius=playerPosition.length()+verticalSpeed*delta;
+  if(nextRadius<RADIUS+1.50){playerPosition.setLength(RADIUS+1.50);verticalSpeed=0;}
+  else playerPosition.setLength(nextRadius);
   if(moving){
     const stride=Math.sin(timer.elapsedTime*12)*0.045;
     astronaut.children.forEach((part,index)=>{if(index>=7)part.position.y=0.31+(index%2===0?stride:-stride);});
