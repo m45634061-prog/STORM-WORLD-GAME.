@@ -172,6 +172,7 @@ export const planetTerrainFragmentShader = `
   uniform vec3 uHighlandColor;
   uniform vec3 uLightDirection;
   uniform float uSeaLevel;
+  uniform float uStormDarkness;
   uniform float uTime;
   uniform sampler2D uGeographyMask;
   uniform bool uUseGeographyMask;
