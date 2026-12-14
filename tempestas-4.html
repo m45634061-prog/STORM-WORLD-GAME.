@@ -1051,6 +1051,44 @@ const exploreSun = new THREE.DirectionalLight(0xffedcf,2.15);
 exploreSun.position.set(-900,1500,700); // Retain lighting for separately generated non-Tempestas worlds.
 exploreScene.add(exploreSun);
 exploreScene.add(exploreSun.target);
+
+// Shared celestial view for every independent flat landing world.
+// Star/constellation data remains in its original catalogue coordinates.
+const EXPLORE_CELESTIAL_DISTANCE = 1400000;
+const exploreCelestialRoot = new THREE.Group();
+exploreCelestialRoot.name = 'Shared Asterion sky · Sun, moon and planets';
+exploreCelestialRoot.scale.setScalar(16);
+exploreScene.add(exploreCelestialRoot);
+const exploreSkySun = new THREE.Mesh(
+  new THREE.SphereGeometry(7200,32,20),
+  new THREE.MeshBasicMaterial({color:0xffd28a, fog:false, toneMapped:false})
+);
+exploreSkySun.name = 'Asterion · visible sky disc';
+exploreCelestialRoot.add(exploreSkySun);
+const exploreSkyMoon = new THREE.Mesh(
+  new THREE.SphereGeometry(5100,28,18),
+  new THREE.MeshBasicMaterial({map:moonTexture, color:0xffffff, fog:false, toneMapped:false})
+);
+exploreSkyMoon.name = 'Tempestas-4 moon · visible sky disc';
+exploreCelestialRoot.add(exploreSkyMoon);
+const exploreSkyPlanets = new Map();
+for (const spec of bodySpecs) {
+  const marker = new THREE.Mesh(
+    new THREE.SphereGeometry(spec.id === 'tempestas' ? 6200 : 4800,24,16),
+    new THREE.MeshBasicMaterial({color:spec.color, fog:false, toneMapped:false})
+  );
+  marker.name = spec.name + ' · sky disc';
+  exploreCelestialRoot.add(marker);
+  exploreSkyPlanets.set(spec.id, marker);
+}
+function placeExploreSkyObject(object, direction) {
+  if (!direction || direction.lengthSq() < 1e-12) {
+    object.visible = false;
+    return;
+  }
+  object.position.copy(direction).normalize().multiplyScalar(EXPLORE_CELESTIAL_DISTANCE);
+  object.visible = true;
+}
 const EXPLORE_WORLD_SIZE = 12000;
 const EXPLORE_HALF_SIZE = EXPLORE_WORLD_SIZE/2;
 // This world has its own persistent 128-bit identity; it never borrows Tempestas-4 data.
@@ -1127,17 +1165,16 @@ function exploreSurfacePoint(x,z,height=0){
     const worldQuaternion=planet.getWorldQuaternion(new THREE.Quaternion());
     return tempestasExploreDirection(x,z).multiplyScalar(RADIUS+height).applyQuaternion(worldQuaternion);
   }
-  const u=x/exploreSurfaceRadius,v=z/exploreSurfaceRadius;
-  const inv=1/Math.sqrt(1+u*u+v*v);
-  const radial=new THREE.Vector3(u*inv,inv,v*inv);
-  return radial.multiplyScalar(exploreSurfaceRadius+height).add(new THREE.Vector3(0,-exploreSurfaceRadius,0));
+  // Independent landing worlds are genuinely planar: X/Z are map coordinates
+  // and height is measured vertically from a flat local datum, never a sphere.
+  return new THREE.Vector3(x,height,z);
 }
 function exploreSurfaceNormal(x,z){
   if(activeExplorePlanetId==='tempestas'){
     const worldQuaternion=planet.getWorldQuaternion(new THREE.Quaternion());
     return tempestasExploreDirection(x,z).applyQuaternion(worldQuaternion).normalize();
   }
-  return new THREE.Vector3(x/exploreSurfaceRadius,1,z/exploreSurfaceRadius).normalize();
+  return new THREE.Vector3(0,1,0);
 }
 function exploreTangentEast(x,z,normal){
   if(activeExplorePlanetId==='tempestas'){
@@ -1145,8 +1182,7 @@ function exploreTangentEast(x,z,normal){
     const east=tempestasExploreEast.clone().applyQuaternion(worldQuaternion);
     return east.addScaledVector(normal,-east.dot(normal)).normalize();
   }
-  const east=exploreSurfacePoint(x+1,z).sub(exploreSurfacePoint(x-1,z)).normalize();
-  return east.addScaledVector(normal,-east.dot(normal)).normalize();
+  return new THREE.Vector3(1,0,0);
 }
 function regenerateExploreTerrain(seed128, physics, planetId){
   explorePlanetSeed128=seed128; explorePlanetPhysics=physics; activeExplorePlanetId=planetId;
@@ -1311,7 +1347,8 @@ function startExploration(){
   }else{
     exploreSurfaceRadius=Math.max(1000,explorePlanetPhysics.radiusKm*1000);
     exploreWorld.visible=true;
-    exploreSkyRoot.visible=false;
+    exploreSkyRoot.visible=true;
+    exploreCelestialRoot.visible=true;
     exploreSun.position.set(-900,1500,700);
     exploreSun.target.position.set(0,0,0);
     exploreSun.intensity=2.15;
@@ -1839,16 +1876,24 @@ function animate() {
   // Keep the custom terrain shader's directional light synchronized with the moving sun.
   material.uniforms.uLightDirection.value.copy(planet.worldToLocal(starLight.getWorldPosition(new THREE.Vector3())).normalize());
   atmosphere.material.uniforms.uSunDirection.value.copy(starLight.getWorldPosition(new THREE.Vector3()).sub(planet.getWorldPosition(new THREE.Vector3())).normalize());
-  if(exploring && activeExplorePlanetId==='tempestas'){
-    const planetWorldQuaternion=planet.getWorldQuaternion(new THREE.Quaternion());
-    const sunDirectionWorld=material.uniforms.uLightDirection.value.clone().applyQuaternion(planetWorldQuaternion).normalize();
-    const surfaceNormal=exploreSurfaceNormal(explorePlayerX,explorePlayerZ);
-    const localSunAltitude=surfaceNormal.dot(sunDirectionWorld);
-    const localDaylight=THREE.MathUtils.clamp(localSunAltitude*2.4+0.12,0,1);
+  if(exploring){
+    let sunDirectionWorld;
+    let localDaylight;
+    if(activeExplorePlanetId==='tempestas'){
+      const planetWorldQuaternion=planet.getWorldQuaternion(new THREE.Quaternion());
+      sunDirectionWorld=material.uniforms.uLightDirection.value.clone().applyQuaternion(planetWorldQuaternion).normalize();
+      const surfaceNormal=exploreSurfaceNormal(explorePlayerX,explorePlayerZ);
+      const localSunAltitude=surfaceNormal.dot(sunDirectionWorld);
+      localDaylight=THREE.MathUtils.clamp(localSunAltitude*2.4+0.12,0,1);
+    }else{
+      // Flat landing worlds share the exact same planetary clock and daylight cycle.
+      sunDirectionWorld=state.sunDirection;
+      localDaylight=state.daylight;
+    }
     exploreSun.position.copy(exploreCamera.position).addScaledVector(sunDirectionWorld,10000);
     exploreSun.target.position.copy(exploreCamera.position);
     exploreSun.target.updateMatrixWorld(true);
-    exploreSun.intensity=2.1; // Sunlight still illuminates the moon during the planet's night.
+    exploreSun.intensity=2.1;
     exploreHemisphere.intensity=0.025+1.15*localDaylight;
     const daylightBlend=THREE.MathUtils.smoothstep(localDaylight,0.02,0.88);
     exploreSkyColor.copy(exploreNightColor).lerp(exploreDayColor,daylightBlend);
@@ -1856,10 +1901,32 @@ function animate() {
       exploreSkyColor.lerp(exploreTwilightColor,1-THREE.MathUtils.smoothstep(localDaylight,0.02,0.42));
     }
     exploreScene.background.copy(exploreSkyColor);
-    exploreFog.color.copy(exploreSkyColor);
-    exploreScene.fog=exploreFog;
+    if(exploreFog)exploreFog.color.copy(exploreSkyColor);
     exploreSkyRoot.position.copy(exploreCamera.position);
     exploreSkyRoot.visible=localDaylight<0.20;
+    exploreCelestialRoot.position.copy(exploreCamera.position);
+    exploreCelestialRoot.visible=true;
+    placeExploreSkyObject(exploreSkySun,sunDirectionWorld);
+
+    // Draw every other system planet and the shared moon in the same sky.
+    const observerEntry=systemBodies.find(entry=>entry.spec.id===activeExplorePlanetId);
+    const observerWorldPosition=new THREE.Vector3();
+    if(activeExplorePlanetId==='tempestas')systemTempestasBodyAnchor.getWorldPosition(observerWorldPosition);
+    else if(observerEntry)observerEntry.mesh.getWorldPosition(observerWorldPosition);
+    else observerWorldPosition.set(0,0,0);
+    const celestialPosition=new THREE.Vector3();
+    for(const entry of systemBodies){
+      const marker=exploreSkyPlanets.get(entry.spec.id);
+      if(entry.spec.id===activeExplorePlanetId){
+        if(marker)marker.visible=false;
+        continue;
+      }
+      entry.mesh.getWorldPosition(celestialPosition);
+      placeExploreSkyObject(marker,celestialPosition.sub(observerWorldPosition));
+    }
+    moon.getWorldPosition(celestialPosition);
+    placeExploreSkyObject(exploreSkyMoon,celestialPosition.sub(observerWorldPosition));
+
     if(exploreSkyStats && constellationLookupElapsed>=0.12){
       constellationLookupElapsed=0;
       exploreSkyCameraProxy.position.set(0,0,0);
