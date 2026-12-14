@@ -84,7 +84,7 @@ export class PlanetLODManager {
     // Keep a dense base grid so small islands and coves do not become angular tiles.
     const patchSegments = depth === 0
       ? Math.max(this.segments, 128)
-      : Math.max(64, Math.floor(this.segments / 2));
+      : Math.max(32, Math.floor(this.segments / 2));
     const mesh = new THREE.Mesh(
       createQuadSpherePatch(face, u, v, size, this.radius, patchSegments),
       this.material
