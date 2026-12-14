@@ -118,7 +118,7 @@ host.appendChild(renderer.domElement);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.dampingFactor = 0.055;
-controls.minDistance = RADIUS * 1.12;
+controls.minDistance = RADIUS + 700;
 controls.maxDistance = RADIUS * 5.5;
 controls.target.set(0, 0, 0);
 
@@ -441,10 +441,10 @@ const lod = new PlanetLODManager(planet, {
   // A 96-segment base keeps distant coastlines and mountain silhouettes smooth.
   // Nearby patches refine locally, using 64 segments at the first child level.
   segments: 128,
-  maxDepth: 2,
+  maxDepth: 5,
   // Distances are metres: use a near-surface threshold compatible with
   // Tempestas-4's 5,642 km radius instead of the old 9 km value.
-  splitDistance: 2800,
+  splitDistance: 14000,
   mergeFactor: 1.3,
   material
 });
@@ -877,7 +877,7 @@ function setViewMode(mode){
     const restoredSurfacePosition=savedSurfaceCamera?.position.clone()||new THREE.Vector3(0,9200,15800);
     restoredSurfacePosition.sub(controls.target).multiplyScalar(SURFACE_RETURN_ZOOM_OUT).add(controls.target);
     camera.position.copy(restoredSurfacePosition);
-    controls.minDistance=RADIUS*1.12;controls.maxDistance=RADIUS*5.5;
+    controls.minDistance=RADIUS+700;controls.maxDistance=RADIUS*5.5;
     viewModeControl.textContent='☼ عرض النظام النجمي';
     systemInfo.style.display='none';
     currentViewMode='surface';
@@ -971,6 +971,21 @@ function animate() {
   const delta = Math.min(timer.getDelta(), 0.05);
   const simulationDelta = delta * timeScale;
   controls.update();
+  // Keep the surface camera outside the highest terrain envelope. The terrain
+  // shader's relief is capped around 500 m, so a 700 m radial clearance is safe.
+  if (currentViewMode === 'surface') {
+    const minCameraRadius = RADIUS + 700;
+    const cameraRadius = camera.position.length();
+    if (cameraRadius < minCameraRadius) {
+      camera.position.setLength(minCameraRadius);
+      controls.update();
+    }
+    // The atmospheric shell is useful from orbit but should not veil the view
+    // when the explorer enters its lower layers.
+    const altitude = Math.max(0, camera.position.length() - RADIUS);
+    const fade = THREE.MathUtils.clamp(altitude / 120000, 0, 1);
+    atmosphere.material.opacity = 0.004 + 0.061 * fade;
+  }
   coronaMaterial.uniforms.uTime.value += delta;
   starSurfaceMaterial.uniforms.uTime.value += delta;
   starVisual.rotation.y += delta * 0.018;
