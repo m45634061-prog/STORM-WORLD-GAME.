@@ -43,7 +43,7 @@ export class PlanetaryClock {
   }
 }
 
-/** Daily 2-minute sunset storms and a 2-minute full-moon superstorm each lunar month. */
+/** Daily 2-minute sunset storms and 5-minute full-moon superstorms, both with gradual buildup and fade-out. */
 export class PlanetWeatherSystem {
   constructor({scene,sunLight=null,ambientLight=null,hemisphereLight=null,dayColor=0xffa45c,nightColor=0x080a18,stormColor=0x100018,maxStormSurge=3.2,preserveBackground=false}={}) {
     this.scene=scene;this.sunLight=sunLight;this.ambientLight=ambientLight;this.hemisphereLight=hemisphereLight;
@@ -55,11 +55,19 @@ export class PlanetWeatherSystem {
     if(!clockState||!this.scene)return this.state;
     const dayTime=clockState.daySecondsElapsed??0;
     const monthTime=clockState.monthSecondsElapsed??0;
-    const sunsetStorm=dayTime>=900&&dayTime<1020?1:0;
-    const lunarStorm=monthTime>=1740&&monthTime<1860?1:0;
+    // Keep the full event windows exact: 120 seconds at sunset and 300 seconds around full moon.
+    // Smooth envelopes make clouds, darkness and cyclones gather before peak intensity instead of popping in.
+    const sunsetActive=dayTime>=900&&dayTime<1020;
+    const lunarActive=monthTime>=1650&&monthTime<1950;
+    const sunsetProgress=(dayTime-900)/120;
+    const lunarProgress=(monthTime-1650)/300;
+    const sunsetFade=sunsetActive?THREE.MathUtils.smoothstep(Math.min(sunsetProgress,1-sunsetProgress),0,0.24):0;
+    const lunarFade=lunarActive?THREE.MathUtils.smoothstep(Math.min(lunarProgress,1-lunarProgress),0,0.22):0;
+    const sunsetStorm=sunsetFade;
+    const lunarStorm=lunarFade;
     const requestedStorm=Math.max(sunsetStorm*.82,lunarStorm);
-    const stage=lunarStorm?'major-lunar-storm':sunsetStorm?'sunset-storm':'calm';
-    const blend=1-Math.exp(-deltaSeconds*(requestedStorm>this.currentStormIntensity?2.4:1.15));
+    const stage=lunarActive?'major-lunar-storm':sunsetActive?'sunset-storm':'calm';
+    const blend=1-Math.exp(-deltaSeconds*(requestedStorm>this.currentStormIntensity?0.75:0.55));
     this.currentStormIntensity+=(requestedStorm-this.currentStormIntensity)*blend;
     const stormIntensity=this.currentStormIntensity;
     const fullMoonAlignment=Math.max(0,Math.cos((clockState.lunarPhase-.5)*Math.PI*2));
