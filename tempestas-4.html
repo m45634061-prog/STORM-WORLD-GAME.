@@ -1278,7 +1278,7 @@ const rocketTargetReadout=document.getElementById('rocketTarget');
 const rocketCameraPosition=new THREE.Vector3(),rocketCameraTarget=new THREE.Vector3(),rocketWorldUp=new THREE.Vector3(0,1,0),rocketGlobalUp=new THREE.Vector3(0,1,0);
 const rocketToTarget=new THREE.Vector3(),rocketGravity=new THREE.Vector3(),rocketForwardWorld=new THREE.Vector3(),rocketRightWorld=new THREE.Vector3(),rocketWorldScale=new THREE.Vector3();
 const rocketYawQuaternion=new THREE.Quaternion(),rocketPitchQuaternion=new THREE.Quaternion();
-const rocketTargetNames=['Tempestas-4','Veyra-1','Nerys-2','Kharon-3','Elyndra-5','Pyralis-6'];
+const rocketTargetNames=bodySpecs.map(spec=>spec.name);
 let rocketVelocity=new THREE.Vector3();
 const rocketForward=new THREE.Vector3(0,0,-1);
 const rocketGroup=new THREE.Group();
