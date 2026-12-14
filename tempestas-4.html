@@ -1379,9 +1379,17 @@ function updateAstronaut(delta){
   if(moving)playerMove.normalize();
   // Exploration movement target: exactly 100 metres per second, with or without sprint.
   const speed=100.0;
+  const previousExploreX=explorePlayerX,previousExploreZ=explorePlayerZ;
   if(moving){
     explorePlayerX+=playerMove.dot(east)*speed*delta;
     explorePlayerZ+=playerMove.dot(north)*speed*delta;
+  }
+  if(activeExplorePlanetId==='tempestas' && moving){
+    const nextSurface=terrainSampler.getSurface(tempestasExploreDirection(explorePlayerX,explorePlayerZ),currentExploreEnvironment);
+    if(nextSurface.underwater && nextSurface.rawHeight<nextSurface.localSeaLevel-1.5){
+      explorePlayerX=previousExploreX;
+      explorePlayerZ=previousExploreZ;
+    }
   }
   if(activeExplorePlanetId==='tempestas'){
     if(Math.max(Math.abs(explorePlayerX),Math.abs(explorePlayerZ))>12000){
