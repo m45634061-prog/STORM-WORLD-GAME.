@@ -470,7 +470,7 @@ export function createSurfaceEcology(THREERef, planetGroup, radius, geographyTex
 
   // Cave mouths cluster on raised, fractured plate boundaries instead of appearing everywhere.
   attempts=0;
-  while(caveCount<22 && attempts<52000){
+  while(caveCount<22 && attempts<16000){
     attempts++;
     const lon=(random()-0.5)*Math.PI*2,lat=Math.asin(random()*2-1);
     const biome=sampleBiome(lon,lat);
@@ -496,7 +496,7 @@ export function createSurfaceEcology(THREERef, planetGroup, radius, geographyTex
 
   // Acid pools occupy humid low basins; their luminous rims make the hazard readable.
   attempts=0;
-  while(toxicPoolCount<96 && attempts<48000){
+  while(toxicPoolCount<96 && attempts<22000){
     attempts++;
     const lon=(random()-0.5)*Math.PI*2,lat=Math.asin(random()*2-1);
     const biome=sampleBiome(lon,lat);
@@ -520,7 +520,7 @@ export function createSurfaceEcology(THREERef, planetGroup, radius, geographyTex
 
   // Thermal chimneys follow divergent rifts and active plate boundaries.
   attempts=0;
-  while(ventCount<58 && attempts<52000){
+  while(ventCount<58 && attempts<24000){
     attempts++;
     const lon=(random()-0.5)*Math.PI*2,lat=Math.asin(random()*2-1);
     const biome=sampleBiome(lon,lat);
@@ -538,7 +538,7 @@ export function createSurfaceEcology(THREERef, planetGroup, radius, geographyTex
 
   // Carnivorous snap-jaw growths form dense colonies in the wettest lowland pockets.
   attempts=0;
-  while(carnivoreCount<180 && attempts<36000){
+  while(carnivoreCount<180 && attempts<18000){
     attempts++;
     const lon=(random()-0.5)*Math.PI*2,lat=Math.asin(random()*2-1);
     const biome=sampleBiome(lon,lat);
@@ -552,7 +552,7 @@ export function createSurfaceEcology(THREERef, planetGroup, radius, geographyTex
 
   // Metallic spire forests are restricted to high plateaus, not spread across the plains.
   attempts=0;
-  while(siliconForestCount<64 && attempts<42000){
+  while(siliconForestCount<64 && attempts<22000){
     attempts++;
     const lon=(random()-0.5)*Math.PI*2,lat=Math.asin(random()*2-1);
     const biome=sampleBiome(lon,lat);
@@ -566,7 +566,7 @@ export function createSurfaceEcology(THREERef, planetGroup, radius, geographyTex
 
   // Only a handful of remote shear-boundary sites carry discoverable monoliths.
   attempts=0;
-  while(monolithCount<10 && attempts<26000){
+  while(monolithCount<10 && attempts<18000){
     attempts++;
     const lon=(random()-0.5)*Math.PI*2,lat=Math.asin(random()*2-1);
     const biome=sampleBiome(lon,lat);
