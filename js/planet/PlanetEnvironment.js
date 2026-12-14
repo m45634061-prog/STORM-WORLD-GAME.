@@ -1,14 +1,16 @@
 import * as THREE from 'three';
 
-/** Tempestas-4: 20-minute day, 60-minute lunar month, 60-minute season, 4-hour year. */
+/** Tempestas-4 time: 18 physical hours per 20-minute gameplay day (54:1 compression). */
 export class PlanetaryClock {
-  constructor({secondsPerGameHour=50,startHour=12,axialTiltDegrees=23.8,lunarOrbitSeconds=3600,orbitalYearSeconds=14400}={}) {
+  constructor({secondsPerGameHour=50,startHour=12,axialTiltDegrees=23.8,lunarOrbitSeconds=21600,orbitalYearSeconds=259200,timeCompressionFactor=54,physicalDayHours=18}={}) {
     this.secondsPerGameHour=secondsPerGameHour;
     this.gameHour=((startHour%24)+24)%24;
     this.startHour=this.gameHour;
     this.axialTilt=THREE.MathUtils.degToRad(axialTiltDegrees);
     this.lunarOrbitSeconds=lunarOrbitSeconds;
     this.orbitalYearSeconds=orbitalYearSeconds;
+    this.timeCompressionFactor=timeCompressionFactor;
+    this.physicalDaySeconds=physicalDayHours*3600;
     this.daySeconds=this.secondsPerGameHour*24;
     this.elapsed=0;
   }
@@ -38,7 +40,11 @@ export class PlanetaryClock {
       lunarPhase,lunarMonthProgress:lunarPhase,monthSecondsElapsed,
       isFullMoon:Math.abs(lunarPhase-.5)<(1/60),
       yearProgress,seasonIndex,seasonName:seasonNames[seasonIndex],
-      seasonProgress:(yearProgress*4)%1,seasonalDeclination
+      seasonProgress:(yearProgress*4)%1,seasonalDeclination,
+      physicalElapsedSeconds:this.elapsed*this.timeCompressionFactor,
+      physicalDayIndex:Math.floor((this.elapsed*this.timeCompressionFactor)/this.physicalDaySeconds),
+      physicalYearDay:((this.elapsed*this.timeCompressionFactor)/this.physicalDaySeconds)%216,
+      timeCompressionFactor:this.timeCompressionFactor
     };
   }
 }
@@ -58,9 +64,9 @@ export class PlanetWeatherSystem {
     // Keep the full event windows exact: 120 seconds at sunset and 300 seconds around full moon.
     // Smooth envelopes make clouds, darkness and cyclones gather before peak intensity instead of popping in.
     const sunsetActive=dayTime>=900&&dayTime<1020;
-    const lunarActive=monthTime>=1650&&monthTime<1950;
+    const lunarActive=monthTime>=10650&&monthTime<10950;
     const sunsetProgress=(dayTime-900)/120;
-    const lunarProgress=(monthTime-1650)/300;
+    const lunarProgress=(monthTime-10650)/300;
     const sunsetFade=sunsetActive?THREE.MathUtils.smoothstep(Math.min(sunsetProgress,1-sunsetProgress),0,0.24):0;
     const lunarFade=lunarActive?THREE.MathUtils.smoothstep(Math.min(lunarProgress,1-lunarProgress),0,0.22):0;
     const sunsetStorm=sunsetFade;
