@@ -272,8 +272,18 @@ for(let iz=0;iz<=segZ;iz++){const z=-HALF_Z+SIZE_Z*iz/segZ;for(let ix=0;ix<=segX
 for(let z=0;z<segZ;z++)for(let x=0;x<segX;x++){const a=z*(segX+1)+x,b=a+1,c=a+segX+1,d=c+1;idx.push(a,c,b,b,c,d);}
 const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(col,3));geo.setIndex(idx);geo.computeVertexNormals();
 const ground=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.96,metalness:.05}));scene.add(ground);
+// Sample the exact triangle surface rendered by the terrain mesh, so player collision
+// cannot fall below the interpolated ground between widely spaced terrain vertices.
+function surfaceHeightAt(x,z){
+  const gx=THREE.MathUtils.clamp((x+HALF_X)/SIZE_X*segX,0,segX-1e-6);
+  const gz=THREE.MathUtils.clamp((z+HALF_Z)/SIZE_Z*segZ,0,segZ-1e-6);
+  const ix=Math.floor(gx),iz=Math.floor(gz),tx=gx-ix,tz=gz-iz,row=segX+1;
+  const a=(iz*row+ix)*3+1,b=a+3,c=a+row*3,d=c+3;
+  const ya=pos[a],yb=pos[b],yc=pos[c],yd=pos[d];
+  return tx+tz<=1 ? ya*(1-tx-tz)+yb*tx+yc*tz : yb*(1-tz)+yc*(1-tx)+yd*(tx+tz-1);
+}
 // First protected settlement: a transparent yellow hemispherical storm shield.
-const shieldRadius=1250,baseLevel=heightAt(0,0),shieldRoot=new THREE.Group();shieldRoot.position.set(0,baseLevel,0);scene.add(shieldRoot);
+const shieldRadius=1250,baseLevel=surfaceHeightAt(0,0),shieldRoot=new THREE.Group();shieldRoot.position.set(0,baseLevel,0);scene.add(shieldRoot);
 const shieldMaterial=new THREE.MeshBasicMaterial({color:0xffd34e,transparent:true,opacity:.075,side:THREE.DoubleSide,depthWrite:false,toneMapped:false});
 const shield=new THREE.Mesh(new THREE.SphereGeometry(shieldRadius,64,32,0,Math.PI*2,0,Math.PI/2),shieldMaterial);shield.renderOrder=2;shieldRoot.add(shield);
 const shieldWire=new THREE.Mesh(new THREE.SphereGeometry(shieldRadius*1.002,32,16,0,Math.PI*2,0,Math.PI/2),new THREE.MeshBasicMaterial({color:0xffdf73,wireframe:true,transparent:true,opacity:.12,depthWrite:false,toneMapped:false}));shieldWire.renderOrder=3;shieldRoot.add(shieldWire);
@@ -305,7 +315,7 @@ const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.42,.72,5,10),suit);torso.p
 const helmet=new THREE.Mesh(new THREE.SphereGeometry(.36,20,16),dark);helmet.position.y=1.98;astronaut.add(helmet);
 const visor=new THREE.Mesh(new THREE.SphereGeometry(.27,16,12),new THREE.MeshStandardMaterial({color:0x397b91,metalness:.6,roughness:.16,emissive:0x08212b}));visor.scale.set(1,.78,.55);visor.position.set(0,2,-.22);astronaut.add(visor);
 for(const side of [-1,1]){const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.14,.55,4,8),suit);leg.position.set(side*.19,.43,0);astronaut.add(leg);const boot=new THREE.Mesh(new THREE.BoxGeometry(.3,.16,.42),dark);boot.position.set(side*.19,.12,-.06);astronaut.add(boot);const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.12,.54,4,8),suit);arm.position.set(side*.49,1.25,0);arm.rotation.z=side*.12;astronaut.add(arm);const shoulder=new THREE.Mesh(new THREE.SphereGeometry(.15,10,8),gold);shoulder.position.set(side*.48,1.58,0);astronaut.add(shoulder);}
-astronaut.position.set(0,heightAt(0,0),0);
+astronaut.position.set(0,surfaceHeightAt(0,0)+.08,0);
 const keys=new Set();let yaw=0,pitch=.18,vy=0,onGround=true;const windVelocity=new THREE.Vector3(),windDirection=new THREE.Vector3(.72,0,.69).normalize();let playerHealth=100,lifeBank=3,damageAccumulator=0,gameOver=false;
 // Local dust field follows the explorer and intensifies with the planetary storm.
 const dustCount=1500,dustPositions=new Float32Array(dustCount*3),dustMaterial=new THREE.PointsMaterial({color:0xc9a58b,size:5,transparent:true,opacity:0,depthWrite:false,sizeAttenuation:true});
@@ -324,7 +334,7 @@ if(buildMode){buildRaycaster.setFromCamera(buildCenter,camera);const hit=buildRa
 const speed=keys.has('ShiftLeft')||keys.has('ShiftRight')?145:72;forward.set(-Math.sin(yaw),0,-Math.cos(yaw));right.set(Math.cos(yaw),0,-Math.sin(yaw));move.set(0,0,0);if(keys.has('KeyW')||keys.has('ArrowUp'))move.add(forward);if(keys.has('KeyS')||keys.has('ArrowDown'))move.sub(forward);if(keys.has('KeyD')||keys.has('ArrowRight'))move.add(right);if(keys.has('KeyA')||keys.has('ArrowLeft'))move.sub(right);
 if(!gameOver&&move.lengthSq()){move.normalize().multiplyScalar(speed*dt);astronaut.position.x+=move.x;astronaut.position.z+=move.z;astronaut.rotation.y=yaw;}
 astronaut.position.x=THREE.MathUtils.clamp(astronaut.position.x,-HALF_X+30,HALF_X-30);astronaut.position.z=THREE.MathUtils.clamp(astronaut.position.z,-HALF_Z+30,HALF_Z-30);
-if(!gameOver&&keys.has('Space')&&onGround){vy=13;onGround=false;}vy-=24*dt;astronaut.position.y+=vy*dt;const floor=heightAt(astronaut.position.x,astronaut.position.z);if(astronaut.position.y<=floor){astronaut.position.y=floor;vy=0;onGround=true;}
+if(!gameOver&&keys.has('Space')&&onGround){vy=13;onGround=false;}vy-=24*dt;astronaut.position.y+=vy*dt;const floor=surfaceHeightAt(astronaut.position.x,astronaut.position.z)+.08;if(astronaut.position.y<=floor){astronaut.position.y=floor;vy=0;onGround=true;}
 target.set(astronaut.position.x,astronaut.position.y+1.55,astronaut.position.z);desired.copy(target).add(new THREE.Vector3(-Math.sin(yaw)*8,3.4+pitch*3,-Math.cos(yaw)*8));camera.position.lerp(desired,1-Math.exp(-dt*6));camera.lookAt(target);
 if(launchState){launchState.elapsed+=dt;const t=launchState.elapsed;launchVehicle.position.y=launchState.startY+34*t+42*t*t;launchVehicle.rotation.y+=dt*.22;launchFlame.scale.setScalar(.9+Math.random()*.35);scene.fog.density=Math.min(.0011,launchState.baseFog+t*.00022);const chase=new THREE.Vector3(launchVehicle.position.x,launchVehicle.position.y-55,launchVehicle.position.z+125);camera.position.lerp(chase,1-Math.exp(-dt*2.8));camera.lookAt(launchVehicle.position.x,launchVehicle.position.y+8,launchVehicle.position.z);if(t>=5){try{localStorage.setItem(KEY,JSON.stringify({elapsed:clock.elapsed,savedAt:Date.now()}));localStorage.setItem('storm-world-launch-v1',JSON.stringify({elapsed:clock.elapsed,energy:energyCrystals,player:{x:astronaut.position.x,z:astronaut.position.z,yaw}}));}catch(e){}location.href='./tempestas-4.html?launch=1';launchState=null;}}
 // Match the actual orbital scene: the planet spins once per gameplay day and its moon follows the same tilted lunarOrbit.
