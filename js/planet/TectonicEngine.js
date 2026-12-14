@@ -41,10 +41,18 @@ export class TectonicEngine {
       center: new THREE.Vector3(...plate.center),
       omega: new THREE.Vector3(...plate.angularVelocity)
     }));
+    // Reusable scratch vectors avoid hundreds of thousands of allocations while baking the map.
+    this._point = new THREE.Vector3();
+    this._towardB = new THREE.Vector3();
+    this._velocityA = new THREE.Vector3();
+    this._velocityB = new THREE.Vector3();
+    this._relative = new THREE.Vector3();
   }
 
   sampleDirection(direction) {
-    const point = direction.isVector3 ? direction.clone().normalize() : new THREE.Vector3(...direction).normalize();
+    const point = this._point;
+    if (direction.isVector3) point.copy(direction).normalize();
+    else point.set(direction[0], direction[1], direction[2]).normalize();
     let first = -1, second = -1;
     let firstDot = -Infinity, secondDot = -Infinity;
     for (let i = 0; i < this._plateVectors.length; i++) {
@@ -60,14 +68,14 @@ export class TectonicEngine {
 
     const plateA = this._plateVectors[first];
     const plateB = this._plateVectors[second];
-    const towardB = plateB.center.clone().addScaledVector(point, -plateB.center.dot(point));
+    const towardB = this._towardB.copy(plateB.center).addScaledVector(point, -plateB.center.dot(point));
     if (towardB.lengthSq() < 1e-10) towardB.set(1, 0, 0).cross(point);
     towardB.normalize();
 
     // v = omega x r; radius converts angular velocity to km/Myr.
-    const velocityA = plateA.omega.clone().cross(point).multiplyScalar(this.radiusKm);
-    const velocityB = plateB.omega.clone().cross(point).multiplyScalar(this.radiusKm);
-    const relative = velocityA.sub(velocityB);
+    const velocityA = this._velocityA.copy(plateA.omega).cross(point).multiplyScalar(this.radiusKm);
+    const velocityB = this._velocityB.copy(plateB.omega).cross(point).multiplyScalar(this.radiusKm);
+    const relative = this._relative.subVectors(velocityA, velocityB);
     const normalSpeed = relative.dot(towardB);
     const shearSpeed = Math.sqrt(Math.max(0, relative.lengthSq() - normalSpeed * normalSpeed));
     const angularGap = Math.acos(THREE.MathUtils.clamp(secondDot, -1, 1))
