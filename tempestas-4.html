@@ -726,7 +726,8 @@ for(const spec of bodySpecs.filter(item=>item.id!=='tempestas')){
 // Two lightweight asteroid belts, rendered with InstancedMesh for stable performance.
 function createAsteroidBelt(name, orbitRadius, count, seed, tint, thickness){
   const geometry=new THREE.DodecahedronGeometry(1,0);
-  const material=new THREE.MeshStandardMaterial({color:tint,roughness:0.92,metalness:0.18});
+  // Brighter self-lit rocks remain readable in the distant system overview.
+  const material=new THREE.MeshStandardMaterial({color:tint,emissive:tint,emissiveIntensity:0.32,roughness:0.88,metalness:0.12});
   const belt=new THREE.InstancedMesh(geometry,material,count);
   belt.name=name;
   belt.userData.isSurfaceAsteroidBelt=true;
@@ -738,7 +739,8 @@ function createAsteroidBelt(name, orbitRadius, count, seed, tint, thickness){
     const radius=orbitRadius+(random()-0.5)*thickness;
     const y=(random()-0.5)*thickness*0.16;
     dummy.position.set(Math.cos(angle)*radius,y,Math.sin(angle)*radius);
-    const size=24+random()*82;
+    // Exaggerated presentation scale so the belts are visible from the system-view camera.
+    const size=95+random()*190;
     dummy.scale.set(size*(0.65+random()*0.7),size*(0.55+random()*0.8),size*(0.65+random()*0.7));
     dummy.rotation.set(random()*Math.PI,random()*Math.PI,random()*Math.PI);
     dummy.updateMatrix();
