@@ -950,35 +950,39 @@ for(const side of [-1,1]){
 }
 scene.add(astronaut);astronaut.visible=false;
 function setExploreCamera(){
-  // Rebase the rendered world around the explorer. Planet-scale coordinates
-  // (millions of metres) lose GPU depth/position precision when the camera is
-  // only a few metres above the surface; keeping the camera near (0,0,0)
-  // prevents the terrain from disappearing in exploration mode.
-  const planetRotation=planet.quaternion;
+  // playerPosition is the single source of truth in planet-local metres.
+  // The astronaut is parented to the planet, so the planet's spin is inherited
+  // automatically and must not be added to the astronaut transform a second time.
+  const localUp=playerPosition.clone().normalize();
+  const planetRotation=planet.quaternion.clone();
   const playerWorldPosition=playerPosition.clone().applyQuaternion(planetRotation).add(planet.position);
-  const up=playerPosition.clone().normalize().applyQuaternion(planetRotation).normalize();
-  const alignToSurface=new THREE.Quaternion().setFromUnitVectors(playerUp,up);
-  const yawAroundSurface=new THREE.Quaternion().setFromAxisAngle(up,yaw);
-  const forward=playerForward.clone().applyQuaternion(alignToSurface)
-    .applyQuaternion(yawAroundSurface).projectOnPlane(up).normalize();
 
-  // Shift every scene object by the explorer's world position, while keeping
-  // the camera and astronaut close to the floating origin.
+  const alignToSurface=new THREE.Quaternion().setFromUnitVectors(playerUp,localUp);
+  const yawAroundSurface=new THREE.Quaternion().setFromAxisAngle(localUp,yaw);
+  const localForward=playerForward.clone().applyQuaternion(alignToSurface)
+    .applyQuaternion(yawAroundSurface).projectOnPlane(localUp).normalize();
+  const worldUp=localUp.clone().applyQuaternion(planetRotation).normalize();
+  const worldForward=localForward.clone().applyQuaternion(planetRotation).normalize();
+
+  // Attach once in planet-local space. Planet rotation now carries the astronaut.
+  if(astronaut.parent!==planet)planet.add(astronaut);
+  astronaut.position.copy(playerPosition);
+  astronaut.quaternion.copy(yawAroundSurface).multiply(alignToSurface);
+
+  // Rebase only the scene root. Never apply this world offset to the astronaut's
+  // local position; it is already expressed relative to the planet.
   scene.position.copy(playerWorldPosition).negate();
   scene.updateMatrixWorld(true);
 
-  const target=up.clone().multiplyScalar(1.05);
+  const target=worldUp.clone().multiplyScalar(1.05);
   const orbitDistance=8.0;
   const cameraHeight=orbitDistance*Math.sin(pitch);
   const cameraBack=orbitDistance*Math.cos(pitch);
-  camera.up.copy(up);
+  camera.up.copy(worldUp);
   camera.position.copy(target)
-    .addScaledVector(forward,-cameraBack)
-    .addScaledVector(up,cameraHeight);
+    .addScaledVector(worldForward,-cameraBack)
+    .addScaledVector(worldUp,cameraHeight);
   camera.lookAt(target);
-
-  astronaut.position.copy(playerWorldPosition);
-  astronaut.quaternion.copy(yawAroundSurface).multiply(alignToSurface);
   controls.target.copy(target);
 }
 function startExploration(){
@@ -1047,7 +1051,9 @@ function startExploration(){
 function stopExploration(){
   if(!exploring)return;
   exploring=false;astronaut.visible=false;controls.enabled=true;
-  // Restore the normal planet-centred world before restoring the orbital camera.
+  // Detach while the floating-origin transform is still active, then restore
+  // the scene root. The astronaut is hidden and will be reattached on next entry.
+  if(astronaut.parent!==scene)scene.attach(astronaut);
   scene.position.set(0,0,0);
   scene.updateMatrixWorld(true);
   if(document.pointerLockElement===renderer.domElement)document.exitPointerLock();
