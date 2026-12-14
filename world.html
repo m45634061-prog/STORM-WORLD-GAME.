@@ -12,7 +12,7 @@
 </style></head><body>
 <div id="loading">جاري إنشاء سطح Tempestas-4...</div>
 <div id="bar"><div class="panel"><div id="brand">STORM WORLD · TEMPESTAS-4</div><div id="readout">الوقت: --:--</div></div><div class="panel" id="help">W A S D للحركة · Shift للركض · Space للقفز<br>حرّك الفأرة للنظر · انقر لتفعيلها · Esc للتحرير</div></div>
-<div id="cross"></div><div id="hint">عالم السطح المحلي · 20 × 20 كم · مقياس مستقل عن الكرة المدارية</div><div id="survival" class="panel"><strong>البقاء على Tempestas-4</strong><br><span id="shieldState" class="safe">الدرع: محمي</span><br>بلورات الطاقة: <b id="resourceCount">0</b><br>قوة الرياح: <b id="windReadout">0%</b><br><span>اضغط E لجمع البلورات · B للبناء</span><br>المباني: <b id="buildingCount">0</b><br>الصحة: <b id="healthReadout">100%</b> · مخزون الحياة: <b id="lifeReadout">3</b><br><span id="buildHelp">1 منصة · 2 جدار · 3 برج · انقر للتثبيت</span></div>
+<div id="cross"></div><div id="hint">الخريطة العالمية · 200 × 100 كم · إسقاط مسطّح لقارات Tempestas-4</div><div id="survival" class="panel"><strong>البقاء على Tempestas-4</strong><br><span id="shieldState" class="safe">الدرع: محمي</span><br>بلورات الطاقة: <b id="resourceCount">0</b><br>قوة الرياح: <b id="windReadout">0%</b><br><span>اضغط E لجمع البلورات · B للبناء</span><br>المباني: <b id="buildingCount">0</b><br>الصحة: <b id="healthReadout">100%</b> · مخزون الحياة: <b id="lifeReadout">3</b><br><span id="buildHelp">1 منصة · 2 جدار · 3 برج · انقر للتثبيت</span></div>
 <button id="rocket" title="اجمع 12 بلورة طاقة لتجميع الصاروخ وتجهيزه بالوقود" disabled>🚀 اجمع 12 بلورة لتجهيز الصاروخ</button><div id="gameOver"><div class="panel"><h2>انتهت الحياة</h2><p>نفد مخزون الحياة. أعد تشغيل الرحلة للبدء من القاعدة.</p><button onclick="location.reload()">إعادة المحاولة</button></div></div><div id="error"></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
 <script type="module">
@@ -20,23 +20,256 @@ import * as THREE from 'three';
 import {PlanetaryClock,PlanetWeatherSystem} from './js/planet/PlanetEnvironment.js';
 import {TEMPESTAS_4_CONFIG} from './js/planet/planet-config.js';
 import {createTempestasStarfield} from './js/planet/Starfield.js';
-const $=id=>document.getElementById(id),KEY='storm-world-tempestas-clock-v1',SIZE=20000,HALF=SIZE/2;
+const $=id=>document.getElementById(id),KEY='storm-world-tempestas-clock-v1',SIZE_X=200000,SIZE_Z=100000,HALF_X=SIZE_X/2,HALF_Z=SIZE_Z/2;
 addEventListener('error',e=>{$('error').style.display='block';$('error').textContent='خطأ في عالم السطح: '+e.message;});
 addEventListener('unhandledrejection',e=>{$('error').style.display='block';$('error').textContent='تعذّر تحميل مكوّن: '+(e.reason?.message||e.reason);});
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.8));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;document.body.appendChild(renderer.domElement);
-const scene=new THREE.Scene();scene.background=new THREE.Color(0x302538);scene.fog=new THREE.FogExp2(0x49303e,.000045);
-const camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,.1,220000);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x302538);scene.fog=new THREE.FogExp2(0x49303e,.000009);
+const camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,.1,260000);
 const ambient=new THREE.HemisphereLight(0xc4d5e5,0x3a302e,1.15);scene.add(ambient);
 const sunLight=new THREE.DirectionalLight(0xffd3a0,2.1);scene.add(sunLight);scene.add(sunLight.target);
 const clock=new PlanetaryClock({secondsPerGameHour:TEMPESTAS_4_CONFIG.timeModel.gameplayDayMinutes*60/24,startHour:12,lunarOrbitSeconds:TEMPESTAS_4_CONFIG.timeModel.lunarMonthDays*TEMPESTAS_4_CONFIG.timeModel.gameplayDayMinutes*60,orbitalYearSeconds:TEMPESTAS_4_CONFIG.timeModel.orbitalYearDays*TEMPESTAS_4_CONFIG.timeModel.gameplayDayMinutes*60,timeCompressionFactor:TEMPESTAS_4_CONFIG.timeModel.compressionFactor,physicalDayHours:TEMPESTAS_4_CONFIG.timeModel.physicalDayHours});
 try{const saved=JSON.parse(localStorage.getItem(KEY)||'null');if(saved&&Number.isFinite(saved.elapsed)&&saved.elapsed>=0){clock.elapsed=saved.elapsed;clock.gameHour=(clock.startHour+clock.elapsed/clock.secondsPerGameHour)%24;}}catch(e){console.warn('Shared clock restore unavailable',e);}
 const weather=new PlanetWeatherSystem({scene,sunLight,ambientLight:ambient,dayColor:0x9bb5c9,nightColor:0x080d1c,stormColor:0x211323,maxStormSurge:3.2});
+function createGeographyMask() {
+  // A 2:1 mask keeps the same geography while cutting pixel work by 75%.
+  const width = 1024, height = 512;
+  const canvas = document.createElement('canvas');
+  canvas.width = width; canvas.height = height;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  const image = ctx.createImageData(width, height);
+
+  // Hand-planned story geography in projected longitude/latitude space.
+  // The northern and southern landmasses remain separated by one global ocean.
+  const northContinent = [
+    [-1.10,0.10],[-1.02,0.34],[-0.83,0.57],[-0.58,0.72],[-0.30,0.76],
+    [-0.06,0.66],[0.08,0.48],[0.02,0.29],[-0.16,0.18],[-0.39,0.12],
+    [-0.62,0.02],[-0.88,-0.02]
+  ];
+  const southContinent = [
+    [-0.20,-0.25],[-0.04,-0.15],[0.18,-0.13],[0.39,-0.20],
+    [0.60,-0.18],[0.83,-0.30],[0.96,-0.49],[0.82,-0.67],
+    [0.58,-0.77],[0.30,-0.72],[0.10,-0.62],[-0.12,-0.52],
+    [-0.28,-0.39]
+  ];
+  // Three deliberately different continental silhouettes:
+  // northern shield, southern broken supercontinent, and a rugged far-side continent.
+  const ridgeIslands = [
+    [-0.30,-0.015],[-0.13,0.025],[0.02,-0.005],[0.18,0.035],
+    [0.34,-0.015],[0.48,0.025]
+  ];
+  // A sparse volcanic belt wraps around the whole planet rather than stopping
+  // at one visible hemisphere. The deterministic offsets avoid a repetitive ring.
+  const globalVolcanicArc = Array.from({length:12}, (_,n) => {
+    const lon = -Math.PI + (n / 12) * Math.PI * 2;
+    const lat = 0.20 * Math.sin(n * 1.73) + 0.08 * Math.cos(n * 0.91);
+    return [lon, lat, 0.040 + 0.012 * (0.5 + 0.5 * Math.sin(n * 2.17)),
+            0.052 + 0.010 * (0.5 + 0.5 * Math.cos(n * 1.31))];
+  });
+  const polygonBounds = poly => {
+    let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
+    for (const p of poly) {
+      if (p[0]<minX) minX=p[0];
+      if (p[0]>maxX) maxX=p[0];
+      if (p[1]<minY) minY=p[1];
+      if (p[1]>maxY) maxY=p[1];
+    }
+    return {minX,minY,maxX,maxY};
+  };
+  const pointInPolygon = (x,y,poly,bounds) => {
+    // Most mask pixels are ocean: reject them before scanning coastline edges.
+    if (x<bounds.minX || x>bounds.maxX || y<bounds.minY || y>bounds.maxY) return false;
+    let inside = false;
+    for (let i=0,j=poly.length-1;i<poly.length;j=i++) {
+      const a=poly[i], b=poly[j];
+      if (((a[1]>y)!==(b[1]>y)) &&
+          (x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])) inside=!inside;
+    }
+    return inside;
+  };
+  const scalePolygon = (poly, factor) => {
+    const center = poly.reduce((sum,p) => [sum[0]+p[0]/poly.length, sum[1]+p[1]/poly.length], [0,0]);
+    return poly.map(([x,y]) => [center[0]+(x-center[0])*factor, center[1]+(y-center[1])*factor]);
+  };
+  // Smooth each hand-planned coastline with a closed Catmull-Rom curve.
+  // This preserves the continental centers and broad silhouettes while removing
+  // the straight, polygonal edges that made the land look like stacked blocks.
+  const smoothClosedPolygon = (poly, steps = 10) => {
+    const result = [];
+    for (let i = 0; i < poly.length; i++) {
+      const p0 = poly[(i - 1 + poly.length) % poly.length];
+      const p1 = poly[i];
+      const p2 = poly[(i + 1) % poly.length];
+      const p3 = poly[(i + 2) % poly.length];
+      for (let j = 0; j < steps; j++) {
+        const t = j / steps, t2 = t * t, t3 = t2 * t;
+        const x = 0.5 * ((2*p1[0]) + (-p0[0]+p2[0])*t +
+          (2*p0[0]-5*p1[0]+4*p2[0]-p3[0])*t2 +
+          (-p0[0]+3*p1[0]-3*p2[0]+p3[0])*t3);
+        const y = 0.5 * ((2*p1[1]) + (-p0[1]+p2[1])*t +
+          (2*p0[1]-5*p1[1]+4*p2[1]-p3[1])*t2 +
+          (-p0[1]+3*p1[1]-3*p2[1]+p3[1])*t3);
+        result.push([x,y]);
+      }
+    }
+    return result;
+  };
+  // Enlarge both story continents without moving their centers or changing the ocean between them.
+  const expandedNorthContinent = smoothClosedPolygon(scalePolygon(northContinent, 1.18));
+  const expandedSouthContinent = smoothClosedPolygon(scalePolygon(southContinent, 1.18));
+  const smooth = (a,b,v) => {
+    const t=THREE.MathUtils.clamp((v-a)/(b-a),0,1);
+    return t*t*(3-2*t);
+  };
+  // Broad domain warping bends the coastlines into coves, peninsulas and broken shelves.
+  const coastNoise = (x,y) =>
+    0.046*Math.sin(x*13+y*9)+
+    0.031*Math.sin(x*29-y*23)+
+    0.019*Math.cos(y*57+x*47)+
+    0.011*Math.sin(x*103+y*89)+
+    0.006*Math.cos(x*167-y*139)+
+    0.003*Math.sin(x*251+y*223);
+  const rearContinent = [
+    [-2.82,0.54],[-2.55,0.66],[-2.25,0.61],[-2.02,0.48],
+    [-1.88,0.25],[-1.98,0.05],[-1.82,-0.16],[-1.98,-0.42],
+    [-2.24,-0.55],[-2.53,-0.47],[-2.78,-0.27],[-2.96,-0.02],
+    [-3.02,0.25]
+  ];
+  const expandedRearContinent = smoothClosedPolygon(scalePolygon(rearContinent, 1.10));
+  const northBounds = polygonBounds(expandedNorthContinent);
+  const southBounds = polygonBounds(expandedSouthContinent);
+  const rearBounds = polygonBounds(expandedRearContinent);
+  const rearArchipelago = [
+    [-1.62,0.72,0.085,0.075],[-1.48,0.47,0.10,0.08],
+    [-1.58,0.12,0.075,0.10],[-1.48,-0.25,0.09,0.11],
+    [-1.68,-0.58,0.11,0.09],[-2.98,0.68,0.08,0.075],
+    [-3.05,-0.58,0.095,0.10],[-2.12,-0.72,0.075,0.08],
+    [-2.70,0.78,0.07,0.07]
+  ];
+
+  for (let y=0;y<height;y++) {
+    const lat=(0.5-y/height)*Math.PI;
+    for (let x=0;x<width;x++) {
+      const lon=(x/width-0.5)*Math.PI*2;
+      // Keep mask coordinates in the same longitude/latitude space used by the terrain shader.
+      const px=lon, py=lat;
+      const warpX=0.050*Math.sin(px*2.4+Math.sin(py*3.1))*Math.cos(py*1.8);
+      const warpY=0.038*Math.cos(py*2.7-Math.sin(px*2.2))*Math.sin(px*1.5);
+      const wx=px+warpX, wy=py+warpY;
+      // Independent multi-scale coastal warping creates natural bays, capes and
+      // small irregularities instead of rounded geometric tiles.
+      const coastWarpX=coastNoise(wx+1.7,wy-0.8);
+      const coastWarpY=coastNoise(wy+2.3,wx-1.1);
+      const north=pointInPolygon(wx+coastWarpX,wy+coastWarpY,expandedNorthContinent,northBounds);
+      const south=pointInPolygon(wx-coastWarpY*0.9,wy+coastWarpX*0.85,expandedSouthContinent,southBounds);
+      // A third, broad landmass gives the far hemisphere a real coastline and interior.
+      const rear=pointInPolygon(wx+coastWarpX*0.8,wy-coastWarpY*0.8,expandedRearContinent,rearBounds);
+      // A broken volcanic chain follows the central ocean ridge.
+      let islands=0;
+      for (let n=0;n<ridgeIslands.length;n++) {
+        const p=ridgeIslands[n];
+        const rx=n%2===0?0.045:0.035;
+        const ox=wx-p[0], oy=wy-p[1];
+        // Skip the square outside the island's influence; its smooth contribution is zero.
+        if (Math.abs(ox)<rx*1.18 && Math.abs(oy)<0.060*1.18) {
+          const dx=ox/rx, dy=oy/0.060;
+          const angle=Math.atan2(dy,dx);
+          const organicDistance=Math.sqrt(dx*dx+dy*dy)
+            +0.10*Math.sin(angle*3.0+n*1.7)
+            +0.045*Math.sin(angle*5.0-n*0.8)
+            +0.025*Math.sin(angle*9.0+n*2.3);
+          islands=Math.max(islands,1-smooth(0.72,1.20,organicDistance));
+        }
+      }
+      // A broad volcanic island arc occupies the far hemisphere.
+      for (let n=0;n<rearArchipelago.length;n++) {
+        const p=rearArchipelago[n];
+        const ox=wx-p[0], oy=wy-p[1];
+        if (Math.abs(ox)<p[2]*1.20 && Math.abs(oy)<p[3]*1.20) {
+          const dx=ox/p[2], dy=oy/p[3];
+          const angle=Math.atan2(dy,dx);
+          const warpedDistance=Math.sqrt(dx*dx+dy*dy)
+            +0.11*Math.sin(angle*3.0+n*1.4)
+            +0.050*Math.sin(angle*5.0+n*0.7)
+            +0.025*Math.sin(angle*9.0-n*1.1);
+          islands=Math.max(islands,1-smooth(0.68,1.20,warpedDistance));
+        }
+      }
+      // The global volcanic belt is intentionally sparse and irregular.
+      for (let n=0;n<globalVolcanicArc.length;n++) {
+        const p=globalVolcanicArc[n];
+        let ox=wx-p[0];
+        if (ox > Math.PI) ox -= Math.PI*2;
+        if (ox < -Math.PI) ox += Math.PI*2;
+        const oy=wy-p[1];
+        if (Math.abs(ox)<p[2]*1.25 && Math.abs(oy)<p[3]*1.25) {
+          const dx=ox/p[2], dy=oy/p[3];
+          const angle=Math.atan2(dy,dx);
+          const d=Math.sqrt(dx*dx+dy*dy)
+            +0.12*Math.sin(angle*3.0+n*1.2)
+            +0.055*Math.sin(angle*5.0-n*0.6);
+          islands=Math.max(islands,1-smooth(0.70,1.22,d));
+        }
+      }
+      // Both polar continents use longitude-dependent, multi-scale coastlines.
+      // Strong low-frequency lobes create broad peninsulas and embayments; finer
+      // harmonics break the edge without producing a circular cap or jagged noise.
+      const northPolarEdge=1.285
+        +0.145*Math.sin(lon*2.0+0.45)
+        +0.092*Math.cos(lon*3.0-1.1)
+        +0.052*Math.sin(lon*5.0+2.0)
+        +0.026*Math.cos(lon*8.0-0.3)
+        +0.012*Math.sin(lon*13.0+1.7);
+      const polarNorth=smooth(northPolarEdge,northPolarEdge+0.095,lat);
+      // Southern land is broader but deeply indented, with several long irregular
+      // capes and open bays rather than a near-perfect circular Antarctic disk.
+      const southPolarEdge=1.255
+        +0.175*Math.sin(lon*2.0-0.7)
+        +0.105*Math.cos(lon*3.0+1.4)
+        +0.058*Math.sin(lon*5.0-1.8)
+        +0.032*Math.cos(lon*8.0+0.6)
+        +0.014*Math.sin(lon*14.0-0.9);
+      const polarSouth=smooth(southPolarEdge,southPolarEdge+0.10,-lat);
+      const land=THREE.MathUtils.clamp(Math.max(north?1:0,south?1:0,rear?1:0,islands*0.96,polarNorth,polarSouth),0,1);
+
+      // Biomes are encoded into the mask's green/blue channels:
+      // G = humid green plains, B = plateau province. Red remains the coast/land mask.
+      const biomeNoise = 0.5 + 0.25*Math.sin(wx*2.7+wy*1.9)
+                           + 0.15*Math.sin(wx*6.1-wy*4.3)
+                           + 0.10*Math.cos(wy*8.2+wx*3.4);
+      const greenBiome = land * smooth(0.43,0.72,biomeNoise);
+      const plateauNoise = 0.5 + 0.25*Math.sin(wx*3.8-wy*2.6)
+                             + 0.25*Math.cos(wy*4.7+wx*1.3);
+      const plateauBiome = land * smooth(0.54,0.78,plateauNoise);
+      const i=(y*width+x)*4;
+      image.data[i]=Math.round(land*255);
+      image.data[i+1]=Math.round(greenBiome*255);
+      image.data[i+2]=Math.round(plateauBiome*255);
+      image.data[i+3]=255;
+    }
+  }
+  ctx.putImageData(image,0,0);
+  const texture=new THREE.CanvasTexture(canvas);
+  texture.colorSpace=THREE.NoColorSpace;
+  texture.wrapS=THREE.RepeatWrapping;
+  texture.wrapT=THREE.ClampToEdgeWrapping;
+  texture.minFilter=THREE.LinearMipmapLinearFilter;
+  texture.magFilter=THREE.LinearFilter;
+  texture.generateMipmaps=true;
+  return texture;
+}
+
+const geographyMask=createGeographyMask();
+const geographyCanvas=geographyMask.image;
+const geographyPixels=geographyCanvas.getContext('2d',{willReadFrequently:true}).getImageData(0,0,geographyCanvas.width,geographyCanvas.height);
+function sampleGeography(x,z){const u=THREE.MathUtils.clamp((x+HALF_X)/SIZE_X,0,1),v=THREE.MathUtils.clamp((z+HALF_Z)/SIZE_Z,0,1),px=u*(geographyPixels.width-1),py=v*(geographyPixels.height-1),x0=Math.floor(px),y0=Math.floor(py),x1=Math.min(geographyPixels.width-1,x0+1),y1=Math.min(geographyPixels.height-1,y0+1),tx=px-x0,ty=py-y0,out=[];for(let c=0;c<3;c++){const d=geographyPixels.data,a0=d[(y0*geographyPixels.width+x0)*4+c]*(1-tx)+d[(y0*geographyPixels.width+x1)*4+c]*tx,b0=d[(y1*geographyPixels.width+x0)*4+c]*(1-tx)+d[(y1*geographyPixels.width+x1)*4+c]*tx;out.push((a0*(1-ty)+b0*ty)/255);}return out;}
+function smoothRange(a,b,v){const t=THREE.MathUtils.clamp((v-a)/(b-a),0,1);return t*t*(3-2*t);}
 function hash(x,z){const n=Math.sin(x*127.1+z*311.7+19.19)*43758.5453;return n-Math.floor(n);}
 function noise(x,z){const ix=Math.floor(x),iz=Math.floor(z),fx=x-ix,fz=z-iz,sx=fx*fx*(3-2*fx),sz=fz*fz*(3-2*fz),a=hash(ix,iz),b=hash(ix+1,iz),c=hash(ix,iz+1),d=hash(ix+1,iz+1);return THREE.MathUtils.lerp(THREE.MathUtils.lerp(a,b,sx),THREE.MathUtils.lerp(c,d,sx),sz);}
-function heightAt(x,z){return (noise(x*.00019,z*.00019)-.5)*170+(noise(x*.00072+31,z*.00072-17)-.5)*52+(noise(x*.0021-9,z*.0021+14)-.5)*13+Math.pow(1-Math.abs(noise(x*.00038+72,z*.00038+4)*2-1),3)*95-18;}
-const seg=260,pos=[],col=[],idx=[];
-for(let iz=0;iz<=seg;iz++){const z=-HALF+SIZE*iz/seg;for(let ix=0;ix<=seg;ix++){const x=-HALF+SIZE*ix/seg,y=heightAt(x,z),n=noise(x*.0012,z*.0012),s=noise(x*.003,z*.003),c=new THREE.Color().setHSL(.075+n*.045,.19+n*.16,.16+s*.12);if(y>125)c.lerp(new THREE.Color(0x77706c),Math.min(.7,(y-125)/260));pos.push(x,y,z);col.push(c.r,c.g,c.b);}}
-for(let z=0;z<seg;z++)for(let x=0;x<seg;x++){const a=z*(seg+1)+x,b=a+1,c=a+seg+1,d=c+1;idx.push(a,c,b,b,c,d);}
+function heightAt(x,z){const [land,green,plateau]=sampleGeography(x,z),macro=(noise(x*.000045+31,z*.000045-17)-.5)*520,regional=(noise(x*.00022-9,z*.00022+14)-.5)*145,detail=(noise(x*.00095+72,z*.00095+4)-.5)*28,ridges=Math.pow(1-Math.abs(noise(x*.00011-21,z*.00011+39)*2-1),3)*95,continentalHeight=THREE.MathUtils.clamp(45+macro+regional+detail+ridges+plateau*145,12,1150),coast=smoothRange(.08,.92,land),oceanHeight=-58+(noise(x*.00008,z*.00008)-.5)*8;return THREE.MathUtils.lerp(oceanHeight,continentalHeight,coast);}
+const segX=1024,segZ=512,pos=[],col=[],idx=[];
+for(let iz=0;iz<=segZ;iz++){const z=-HALF_Z+SIZE_Z*iz/segZ;for(let ix=0;ix<=segX;ix++){const x=-HALF_X+SIZE_X*ix/segX,y=heightAt(x,z),[land,green,plateau]=sampleGeography(x,z),variation=noise(x*.0007+12,z*.0007-8),ocean=new THREE.Color(0x183b4b).lerp(new THREE.Color(0x285566),variation*.65),continent=new THREE.Color(0x77664c).lerp(new THREE.Color(0x4e7655),green*.88).lerp(new THREE.Color(0x9a9a91),plateau*.82),elevation=THREE.MathUtils.clamp((y-120)/950,0,.72);continent.lerp(new THREE.Color(0xaaa9a2),elevation);const c=ocean.lerp(continent,smoothRange(.08,.92,land));pos.push(x,y,z);col.push(c.r,c.g,c.b);}}
+for(let z=0;z<segZ;z++)for(let x=0;x<segX;x++){const a=z*(segX+1)+x,b=a+1,c=a+segX+1,d=c+1;idx.push(a,c,b,b,c,d);}
 const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(col,3));geo.setIndex(idx);geo.computeVertexNormals();
 const ground=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.96,metalness:.05}));scene.add(ground);
 // First protected settlement: a transparent yellow hemispherical storm shield.
@@ -54,7 +287,7 @@ const rocketWindow=new THREE.Mesh(new THREE.SphereGeometry(1.45,16,12),new THREE
 for(const side of [-1,1]){const fin=new THREE.Mesh(new THREE.BoxGeometry(.65,6,3.5),new THREE.MeshStandardMaterial({color:0x34495e,metalness:.6,roughness:.4}));fin.position.set(side*2.55,-7.5,0);launchVehicle.add(fin);}
 const launchFlameMaterial=new THREE.MeshBasicMaterial({color:0x69eaff,transparent:true,opacity:.9});const launchFlame=new THREE.Mesh(new THREE.ConeGeometry(2.1,10,12),launchFlameMaterial);launchFlame.rotation.x=Math.PI;launchFlame.position.y=-16;launchVehicle.add(launchFlame);
 const rockGeo=new THREE.DodecahedronGeometry(1,0),rockMat=new THREE.MeshStandardMaterial({color:0x62514d,roughness:1,flatShading:true}),rocks=new THREE.InstancedMesh(rockGeo,rockMat,1250),dummy=new THREE.Object3D();let seed=481516;const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
-for(let i=0;i<1250;i++){const x=(rand()-.5)*(SIZE-400),z=(rand()-.5)*(SIZE-400),s=2+rand()*15;dummy.position.set(x,heightAt(x,z)+s*.25,z);dummy.scale.set(s*(.7+rand()),s*(.45+rand()),s*(.7+rand()));dummy.rotation.set(rand()*1.4,rand()*Math.PI,rand()*1.4);dummy.updateMatrix();rocks.setMatrixAt(i,dummy.matrix);}scene.add(rocks);
+for(let i=0;i<1250;i++){const x=(rand()-.5)*(SIZE_X-400),z=(rand()-.5)*(SIZE_Z-400),s=2+rand()*15;dummy.position.set(x,heightAt(x,z)+s*.25,z);dummy.scale.set(s*(.7+rand()),s*(.45+rand()),s*(.7+rand()));dummy.rotation.set(rand()*1.4,rand()*Math.PI,rand()*1.4);dummy.updateMatrix();rocks.setMatrixAt(i,dummy.matrix);}scene.add(rocks);
 // Exact same HYG catalogue vectors and constellation geometry as the orbital scene; no coordinate edits.
 const sky=new THREE.Group();scene.add(sky);const skyStats=await createTempestasStarfield(THREE,sky,TEMPESTAS_4_CONFIG);sky.traverse(o=>{if(o.material)(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.fog=false);});
 const sunDisc=new THREE.Mesh(new THREE.SphereGeometry(2100,32,24),new THREE.MeshBasicMaterial({color:0xffd18a,toneMapped:false})),moonDisc=new THREE.Mesh(new THREE.SphereGeometry(920,32,24),new THREE.MeshBasicMaterial({color:0xc8cbd5,toneMapped:false}));scene.add(sunDisc,moonDisc);
@@ -66,7 +299,7 @@ let buildMode=false,buildType=1,buildingCount=0;const buildings=[];const buildGh
 const buildRaycaster=new THREE.Raycaster(),buildCenter=new THREE.Vector2(0,0);
 let resourceSeed=918273;const resourceRandom=()=>{resourceSeed=(resourceSeed*1664525+1013904223)>>>0;return resourceSeed/4294967296;};
 for(let i=0;i<24;i++){const a=resourceRandom()*Math.PI*2,r=90+resourceRandom()*1030,x=Math.cos(a)*r,z=Math.sin(a)*r;const node=new THREE.Mesh(resourceGeometry,resourceMaterial);node.position.set(x,heightAt(x,z)+5,z);node.rotation.set(resourceRandom()*Math.PI,resourceRandom()*Math.PI,resourceRandom()*Math.PI);node.userData.spin=.5+resourceRandom();scene.add(node);resourceNodes.push(node);}
-let energyCrystals=0,launchState=null;function collectNearbyResource(){let nearest=-1,best=18;for(let i=0;i<resourceNodes.length;i++){const d=resourceNodes[i].position.distanceTo(astronaut.position.clone().add(new THREE.Vector3(0,1,0)));if(d<best){best=d;nearest=i;}}if(nearest>=0){scene.remove(resourceNodes[nearest]);resourceNodes.splice(nearest,1);energyCrystals++;$('resourceCount').textContent=String(energyCrystals);if(energyCrystals>=12){$('rocket').disabled=false;$('rocket').textContent='🚀 تجميع الصاروخ وإطلاقه';}$('hint').textContent='جمعت بلورة طاقة · '+energyCrystals;setTimeout(()=>{$('hint').textContent='عالم السطح المحلي · 20 × 20 كم · مقياس مستقل عن الكرة المدارية';},1500);}}
+let energyCrystals=0,launchState=null;function collectNearbyResource(){let nearest=-1,best=18;for(let i=0;i<resourceNodes.length;i++){const d=resourceNodes[i].position.distanceTo(astronaut.position.clone().add(new THREE.Vector3(0,1,0)));if(d<best){best=d;nearest=i;}}if(nearest>=0){scene.remove(resourceNodes[nearest]);resourceNodes.splice(nearest,1);energyCrystals++;$('resourceCount').textContent=String(energyCrystals);if(energyCrystals>=12){$('rocket').disabled=false;$('rocket').textContent='🚀 تجميع الصاروخ وإطلاقه';}$('hint').textContent='جمعت بلورة طاقة · '+energyCrystals;setTimeout(()=>{$('hint').textContent='الخريطة العالمية · 200 × 100 كم · إسقاط مسطّح لقارات Tempestas-4';},1500);}}
 const suit=new THREE.MeshStandardMaterial({color:0xd8ddd9,roughness:.48,metalness:.18}),dark=new THREE.MeshStandardMaterial({color:0x18242d,roughness:.65,metalness:.35}),gold=new THREE.MeshStandardMaterial({color:0xd9a84e,metalness:.65,roughness:.28});
 const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.42,.72,5,10),suit);torso.position.y=1.22;astronaut.add(torso);
 const helmet=new THREE.Mesh(new THREE.SphereGeometry(.36,20,16),dark);helmet.position.y=1.98;astronaut.add(helmet);
@@ -90,7 +323,7 @@ if(Math.floor(clock.elapsed)!==Math.floor(clock.elapsed-dt)){try{localStorage.se
 if(buildMode){buildRaycaster.setFromCamera(buildCenter,camera);const hit=buildRaycaster.intersectObject(ground,false)[0];if(hit){const gx=Math.round(hit.point.x/12)*12,gz=Math.round(hit.point.z/12)*12;const offsets=[.5,3,6];buildGhost.position.set(gx,heightAt(gx,gz)+offsets[buildType-1],gz);buildGhost.visible=true;}else buildGhost.visible=false;}
 const speed=keys.has('ShiftLeft')||keys.has('ShiftRight')?145:72;forward.set(-Math.sin(yaw),0,-Math.cos(yaw));right.set(Math.cos(yaw),0,-Math.sin(yaw));move.set(0,0,0);if(keys.has('KeyW')||keys.has('ArrowUp'))move.add(forward);if(keys.has('KeyS')||keys.has('ArrowDown'))move.sub(forward);if(keys.has('KeyD')||keys.has('ArrowRight'))move.add(right);if(keys.has('KeyA')||keys.has('ArrowLeft'))move.sub(right);
 if(!gameOver&&move.lengthSq()){move.normalize().multiplyScalar(speed*dt);astronaut.position.x+=move.x;astronaut.position.z+=move.z;astronaut.rotation.y=yaw;}
-astronaut.position.x=THREE.MathUtils.clamp(astronaut.position.x,-HALF+30,HALF-30);astronaut.position.z=THREE.MathUtils.clamp(astronaut.position.z,-HALF+30,HALF-30);
+astronaut.position.x=THREE.MathUtils.clamp(astronaut.position.x,-HALF_X+30,HALF_X-30);astronaut.position.z=THREE.MathUtils.clamp(astronaut.position.z,-HALF_Z+30,HALF_Z-30);
 if(!gameOver&&keys.has('Space')&&onGround){vy=13;onGround=false;}vy-=24*dt;astronaut.position.y+=vy*dt;const floor=heightAt(astronaut.position.x,astronaut.position.z);if(astronaut.position.y<=floor){astronaut.position.y=floor;vy=0;onGround=true;}
 target.set(astronaut.position.x,astronaut.position.y+1.55,astronaut.position.z);desired.copy(target).add(new THREE.Vector3(-Math.sin(yaw)*8,3.4+pitch*3,-Math.cos(yaw)*8));camera.position.lerp(desired,1-Math.exp(-dt*6));camera.lookAt(target);
 if(launchState){launchState.elapsed+=dt;const t=launchState.elapsed;launchVehicle.position.y=launchState.startY+34*t+42*t*t;launchVehicle.rotation.y+=dt*.22;launchFlame.scale.setScalar(.9+Math.random()*.35);scene.fog.density=Math.min(.0011,launchState.baseFog+t*.00022);const chase=new THREE.Vector3(launchVehicle.position.x,launchVehicle.position.y-55,launchVehicle.position.z+125);camera.position.lerp(chase,1-Math.exp(-dt*2.8));camera.lookAt(launchVehicle.position.x,launchVehicle.position.y+8,launchVehicle.position.z);if(t>=5){try{localStorage.setItem(KEY,JSON.stringify({elapsed:clock.elapsed,savedAt:Date.now()}));localStorage.setItem('storm-world-launch-v1',JSON.stringify({elapsed:clock.elapsed,energy:energyCrystals,player:{x:astronaut.position.x,z:astronaut.position.z,yaw}}));}catch(e){}location.href='./tempestas-4.html?launch=1';launchState=null;}}
@@ -106,11 +339,11 @@ shieldMaterial.opacity=.055+stormPower*.035;shieldWire.material.opacity=.10+stor
 if(outsideShield&&stormPower>.02){windVelocity.addScaledVector(windDirection,stormPower*24*dt);windVelocity.clampLength(0,38);damageAccumulator+=dt*stormPower;if(damageAccumulator>=1){playerHealth=Math.max(0,playerHealth-4);damageAccumulator=0;}}else{windVelocity.multiplyScalar(Math.exp(-dt*(protectedByShield?5:1.2)));damageAccumulator=0;}
 if(playerHealth<=0&&!gameOver){lifeBank=Math.max(0,lifeBank-1);windVelocity.set(0,0,0);if(lifeBank===0){gameOver=true;keys.clear();$('gameOver').style.display='grid';}else{playerHealth=100;astronaut.position.set(0,heightAt(0,0),0);$('hint').textContent='أُعيد إحياؤك في القاعدة · بقي '+lifeBank+' من مخزون الحياة';}}
 $('healthReadout').textContent=Math.round(playerHealth)+'%';$('lifeReadout').textContent=String(lifeBank);
-astronaut.position.addScaledVector(windVelocity,dt);astronaut.position.x=THREE.MathUtils.clamp(astronaut.position.x,-HALF+30,HALF-30);astronaut.position.z=THREE.MathUtils.clamp(astronaut.position.z,-HALF+30,HALF-30);
+astronaut.position.addScaledVector(windVelocity,dt);astronaut.position.x=THREE.MathUtils.clamp(astronaut.position.x,-HALF_X+30,HALF_X-30);astronaut.position.z=THREE.MathUtils.clamp(astronaut.position.z,-HALF_Z+30,HALF_Z-30);
 dust.position.copy(camera.position);dustMaterial.opacity=stormPower*(protectedByShield?.10:.42);const dustAttr=dustGeometry.attributes.position;for(let i=0;i<dustCount;i++){let x=dustPositions[i*3],y=dustPositions[i*3+1],z=dustPositions[i*3+2];x-=windDirection.x*(18+stormPower*150)*dt;y+=Math.sin(clock.elapsed+i*.17)*stormPower*2*dt;z-=windDirection.z*(18+stormPower*150)*dt;if(x< -2100)x=2100;if(z< -2100)z=2100;if(x>2100)x=-2100;if(z>2100)z=-2100;dustPositions[i*3]=x;dustPositions[i*3+1]=y;dustPositions[i*3+2]=z;}dustAttr.needsUpdate=true;
 lightningCooldown-=dt;if(stormPower>.28&&lightningCooldown<=0){lightningFlash=.12+Math.random()*.12;lightningCooldown=3+Math.random()*8;}if(lightningFlash>0){lightningFlash-=dt;lightning.position.copy(camera.position).add(new THREE.Vector3(120,380,-240));lightning.intensity=lightningFlash>0?Math.max(0,stormPower*18*(lightningFlash/.18)):0;}else lightning.intensity=0;
 $('shieldState').textContent=protectedByShield?'الدرع: محمي':'الدرع: خارج النطاق';$('shieldState').className=protectedByShield?'safe':'danger';$('windReadout').textContent=Math.round(stormPower*100)+'%';
-scene.fog.density=.000035+stormPower*.000085;ambient.intensity=1.25-(storm.stormDarkness||0)*.65;sunLight.intensity=2.2*state.daylight+.18;
+scene.fog.density=.000008+stormPower*.000018;ambient.intensity=1.25-(storm.stormDarkness||0)*.65;sunLight.intensity=2.2*state.daylight+.18;
 const hh=String(Math.floor(state.hour)).padStart(2,'0'),mm=String(Math.floor((state.hour%1)*60)).padStart(2,'0');$('readout').textContent='الوقت '+hh+':'+mm+' · '+state.seasonName+' · العاصفة '+Math.round((storm.stormIntensity||0)*100)+'%';renderer.render(scene,camera);}
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
 $('loading').style.display='none';animate();
