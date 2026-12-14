@@ -509,8 +509,8 @@ export function createSurfaceEcology(THREERef, planetGroup, radius, geographyTex
     place(toxicRims,toxicPoolCount,lon,lat,groundHeight+0.8,[radius*1.08,1,radius*1.08],random()*Math.PI);
     toxicPoolCount++;
     for(let bubble=0;bubble<2;bubble++){
-      const gasLon=lon+(random()-0.5)*0.0009;
-      const gasLat=THREERef.MathUtils.clamp(lat+(random()-0.5)*0.0009,-1.48,1.48);
+      const gasLon=lon+(random()-0.5)*0.000008;
+      const gasLat=THREERef.MathUtils.clamp(lat+(random()-0.5)*0.000008,-1.48,1.48);
       const gasScale=1.8+random()*2.8;
       const gasHome={lon:gasLon,lat:gasLat,groundHeight,phase:random()*Math.PI*2,scale:gasScale};
       toxicGasHomes.push(gasHome);
