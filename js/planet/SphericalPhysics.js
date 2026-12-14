@@ -10,7 +10,7 @@ export function getPlanetGravity(
   planetCenter,
   surfaceGravity = 9.81,
   target = new THREE.Vector3(),
-  planetRadius = 5642
+  planetRadius = 7645
 ) {
   target.subVectors(planetCenter, position);
   const distanceSq = Math.max(target.lengthSq(), 1);
@@ -26,9 +26,10 @@ export function getAtmosphericWindAcceleration(
   windDirection,
   intensity = 1,
   atmosphereHeight = 900,
-  target = new THREE.Vector3()
+  target = new THREE.Vector3(),
+  planetRadius = 7645
 ) {
-  const altitude = Math.max(0, position.distanceTo(planetCenter) - 5642);
+  const altitude = Math.max(0, position.distanceTo(planetCenter) - planetRadius);
   const density = 1 - THREE.MathUtils.smoothstep(altitude, atmosphereHeight * 0.45, atmosphereHeight);
   if (density <= 0 || intensity <= 0) return target.set(0, 0, 0);
   return target.copy(windDirection).normalize().multiplyScalar(18 * density * intensity);
