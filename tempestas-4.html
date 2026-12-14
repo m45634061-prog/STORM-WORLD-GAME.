@@ -28,7 +28,7 @@
 <button id="constellationControl" type="button" aria-label="إظهار الكوكبات / Show constellations" title="إظهار الكوكبات / Show constellations" aria-pressed="false">✦</button>
 <button id="viewModeControl" type="button">☼ عرض النظام النجمي</button>
 <div id="timeControl" aria-label="لوحة اختبار سرعة الزمن"><span>سرعة الزمن</span><button type="button" data-speed="1" aria-pressed="true">1x</button><button type="button" data-speed="10" aria-pressed="false">10x</button><button type="button" data-speed="60" aria-pressed="false">60x</button><span id="clockReadout">12:00 · الربيع</span></div>
-<div id="systemInfo" aria-live="polite"><strong>أستريون · Asterion</strong><p>النجم المركزي للنظام — قزم أصفر أبيض مستقر.</p><p>الميزة: ضوء وطاقة مستقران. العيب: نشاط إشعاعي دوري محدود.</p><div class="systemHint">انقر على أي كوكب لعرض خصائصه.</div></div>
+<div id="systemInfo" aria-live="polite"><strong>أستريون · Asterion</strong><p>النجم المركزي أستريون — نجم أصفر-أبيض ضخم ومستقر، وليس نجماً فائق الكتلة مرشحاً للانهيار إلى ثقب أسود.</p><p>هو المصدر الوحيد للضوء والحرارة في النظام.</p><div class="systemHint">انقر على أي كوكب لعرض خصائصه.</div></div>
 <div id="loading">جاري إنشاء Tempestas-4 الكروي...</div>
 <script>
   // Surface startup failures instead of leaving the loading screen spinning forever.
@@ -537,8 +537,8 @@ const systemViewGroup = new THREE.Group();
 systemViewGroup.name = 'Asterion System View';
 systemViewGroup.visible = true;
 // In surface mode the system is translated so Tempestas-4 remains at the origin.
-systemViewGroup.scale.setScalar(0.12);
-systemViewGroup.position.set(-bodySpecs[3].distance*0.12,0,0);
+systemViewGroup.scale.setScalar(0.095);
+systemViewGroup.position.set(-bodySpecs[3].distance*0.095,0,0);
 scene.add(systemViewGroup);
 
 const starVisual = new THREE.Group();
@@ -552,7 +552,7 @@ const starSurfaceMaterial=new THREE.ShaderMaterial({
     float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(hash(i),hash(i+vec2(1.0,0.0)),f.x),mix(hash(i+vec2(0.0,1.0)),hash(i+vec2(1.0,1.0)),f.x),f.y);}
     float fbm(vec2 p){float v=0.0,a=.52;for(int i=0;i<5;i++){v+=noise(p)*a;p=p*2.03+vec2(7.1,13.7);a*=.5;}return v;}
     void main(){vec2 p=vUv*vec2(82.0,42.0);float flow=fbm(p+vec2(uTime*.32,-uTime*.18));float gran=fbm(p*1.9+vec2(flow*3.0,-uTime*.24));float cells=fbm(p*.38+vec2(uTime*.08,uTime*.11));
-      float heat=smoothstep(.24,.82,gran*.64+cells*.36);float flare=pow(max(0.0,sin(vUv.y*190.0+flow*8.0+uTime*1.6)),12.0)*.22;
+      float heat=smoothstep(.24,.82,gran*.64+cells*.36);float flare=0.0;
       vec3 deep=vec3(1.0,.16,.018),gold=vec3(1.0,.48,.055);
       vec3 c=mix(deep,gold,heat);c=mix(c,vec3(1.0,.84,.48),smoothstep(.48,.88,heat));c+=flare*vec3(1.0,.48,.12);
       float limb=.72+.28*pow(max(dot(normalize(vNormal),vec3(0.0,0.0,1.0)),0.0),.55);gl_FragColor=vec4(c*limb*1.45,1.0);}`,
@@ -625,7 +625,7 @@ const bodySpecs=[
    weakness:'ثورانات متكررة وغازات سامة وإشعاع حراري مرتفع.'}
 ];
 const systemTempestasPivot=new THREE.Group();
-systemTempestasPivot.name='Tempestas-4 orbital path';
+systemTempestasPivot.name='Tempestas-4 system anchor';
 systemTempestasPivot.userData={spec:bodySpecs[3]};
 systemViewGroup.add(systemTempestasPivot);
 systemTempestasPivot.position.set(bodySpecs[3].distance,0,0);
@@ -701,7 +701,7 @@ scene.add(planet,lunarOrbit);
 planet.scale.setScalar(1);planet.position.set(0,0,0);
 lunarOrbit.scale.setScalar(1);lunarOrbit.position.set(0,0,0);
 systemViewGroup.visible=true;
-systemViewGroup.position.set(-bodySpecs[3].distance,0,0);
+systemViewGroup.position.set(-bodySpecs[3].distance*0.095,0,0);
 const viewModeControl=document.getElementById('viewModeControl');
 const systemInfo=document.getElementById('systemInfo');
 let currentViewMode='surface';
@@ -722,10 +722,10 @@ function setViewMode(mode){
     viewModeControl.textContent='◉ العودة إلى سطح Tempestas-4';
     systemInfo.style.display='block';
     constellationNameLabel.style.opacity='0';
-    showSystemInfo({name:'Asterion',ar:'أستريون',strength:'نجم أصفر أبيض مستقر يمنح الكواكب الضوء والطاقة اللازمة.',weakness:'يصدر نشاطاً إشعاعياً دورياً يتطلب حماية الأقمار الصناعية.'});
+    showSystemInfo({name:'Asterion',ar:'أستريون',strength:'نجم أصفر-أبيض ضخم ومستقر يمد الكواكب بالضوء والحرارة.',weakness:'ليس نجماً فائق الكتلة، ولا يقترب من مرحلة الانهيار إلى ثقب أسود.'});
     currentViewMode='system';
   }else if(mode==='surface' && currentViewMode!=='surface'){
-    systemViewGroup.visible=true;systemViewGroup.scale.setScalar(0.12);systemViewGroup.position.set(-bodySpecs[3].distance*0.12,0,0);
+    systemViewGroup.visible=true;systemViewGroup.scale.setScalar(0.095);systemViewGroup.position.set(-bodySpecs[3].distance*0.095,0,0);
     tempestasLabel.visible=false;
     scene.add(planet,lunarOrbit);planet.scale.setScalar(1);planet.position.set(0,0,0);lunarOrbit.scale.setScalar(1);lunarOrbit.position.set(0,0,0);
     camera.position.copy(savedSurfaceCamera?.position||new THREE.Vector3(0,9200,15800));
