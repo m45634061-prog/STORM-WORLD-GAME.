@@ -610,22 +610,22 @@ function makeLabel(textValue){
   return sprite;
 }
 const bodySpecs=[
-  {id:'veyra',name:'Veyra-1',ar:'فيرا-1',radius:430,distance:18000*SYSTEM_ORBIT_SPACING,period:2400,base:'#7c3029',bands:[{y:.3,h:.16,color:'rgba(230,110,65,.45)'}],craters:35,seed:11,color:0xc45b43,
+  {id:'veyra',name:'Veyra-1',ar:'فيرا-1',radius:430,spinPeriod:420,distance:18000*SYSTEM_ORBIT_SPACING,period:2400,base:'#7c3029',bands:[{y:.3,h:.16,color:'rgba(230,110,65,.45)'}],craters:35,seed:11,color:0xc45b43,
    strength:'قشرة حديدية غنية بالمعادن، وجاذبية قوية تساعد على الاحتفاظ بالغلاف الجوي.',
    weakness:'حرارة سطحية مرتفعة وعواصف غبار معدني تعيق الاستكشاف.'},
-  {id:'nerys',name:'Nerys-2',ar:'نيريس-2',radius:590,distance:34000*SYSTEM_ORBIT_SPACING,period:3900,base:'#176a88',bands:[{y:.24,h:.12,color:'rgba(97,220,220,.55)'},{y:.63,h:.16,color:'rgba(8,38,92,.55)'}],craters:8,seed:22,color:0x4cc5df,
+  {id:'nerys',name:'Nerys-2',ar:'نيريس-2',radius:590,spinPeriod:680,distance:34000*SYSTEM_ORBIT_SPACING,period:3900,base:'#176a88',bands:[{y:.24,h:.12,color:'rgba(97,220,220,.55)'},{y:.63,h:.16,color:'rgba(8,38,92,.55)'}],craters:8,seed:22,color:0x4cc5df,
    strength:'عالم محيطي واسع ومياه سائلة كثيرة، مع غلاف جوي كثيف وسحب مائية.',
    weakness:'أعاصير محيطية وأمواج هائلة، ومساحات يابسة قليلة جداً.'},
-  {id:'kharon',name:'Kharon-3',ar:'خارون-3',radius:510,distance:52000*SYSTEM_ORBIT_SPACING,period:5600,base:'#b4773d',bands:[{y:.22,h:.10,color:'rgba(236,179,102,.5)'},{y:.72,h:.14,color:'rgba(92,48,31,.55)'}],craters:65,seed:33,color:0xd99a53,
+  {id:'kharon',name:'Kharon-3',ar:'خارون-3',radius:510,spinPeriod:540,distance:52000*SYSTEM_ORBIT_SPACING,period:5600,base:'#b4773d',bands:[{y:.22,h:.10,color:'rgba(236,179,102,.5)'},{y:.72,h:.14,color:'rgba(92,48,31,.55)'}],craters:65,seed:33,color:0xd99a53,
    strength:'صحارى واسعة ووديان عميقة ورواسب معدنية ثمينة.',
    weakness:'ندرة المياه وتغيرات حرارية قاسية بين النهار والليل.'},
   {id:'tempestas',name:'Tempestas-4',ar:'تمبستاس-4',radius:508,distance:72000*SYSTEM_ORBIT_SPACING,period:14400,base:'#243c42',bands:[],craters:0,seed:44,color:0x6c9e9b,
    strength:'جاذبية 1.15g، محيطات وقارات وبيئات طبيعية وبلورات تتفاعل مع العواصف.',
    weakness:'عواصف كهرومغناطيسية شديدة، ومدّ بحري خطير أثناء ذروة العاصفة.'},
-  {id:'elyndra',name:'Elyndra-5',ar:'إليندرا-5',radius:670,distance:96000*SYSTEM_ORBIT_SPACING,period:24000,base:'#a8d4df',bands:[{y:.4,h:.13,color:'rgba(238,255,255,.65)'},{y:.76,h:.10,color:'rgba(63,129,161,.35)'}],craters:22,seed:55,color:0xb9e6f0,
+  {id:'elyndra',name:'Elyndra-5',ar:'إليندرا-5',radius:670,spinPeriod:900,distance:96000*SYSTEM_ORBIT_SPACING,period:24000,base:'#a8d4df',bands:[{y:.4,h:.13,color:'rgba(238,255,255,.65)'},{y:.76,h:.10,color:'rgba(63,129,161,.35)'}],craters:22,seed:55,color:0xb9e6f0,
    strength:'قشرة جليدية تحفظ محيطاً مائياً محتملاً تحت السطح، مع حلقات جليدية رقيقة.',
    weakness:'برودة شديدة وإضاءة ضعيفة، والسطح الجليدي هش ومتصدع.'},
-  {id:'pyralis',name:'Pyralis-6',ar:'بيراليس-6',radius:560,distance:122000*SYSTEM_ORBIT_SPACING,period:36000,base:'#54252a',bands:[{y:.2,h:.12,color:'rgba(255,93,30,.55)'},{y:.58,h:.08,color:'rgba(255,176,49,.45)'}],craters:95,seed:66,color:0xef7440,
+  {id:'pyralis',name:'Pyralis-6',ar:'بيراليس-6',radius:560,spinPeriod:760,distance:122000*SYSTEM_ORBIT_SPACING,period:36000,base:'#54252a',bands:[{y:.2,h:.12,color:'rgba(255,93,30,.55)'},{y:.58,h:.08,color:'rgba(255,176,49,.45)'}],craters:95,seed:66,color:0xef7440,
    strength:'نشاط بركاني غني ومعادن نادرة وحرارة جوفية هائلة.',
    weakness:'ثورانات متكررة وغازات سامة وإشعاع حراري مرتفع.'}
 ];
@@ -903,8 +903,19 @@ function animate() {
   coronaMaterial.uniforms.uTime.value += delta;
   starSurfaceMaterial.uniforms.uTime.value += delta;
   starVisual.rotation.y += delta * 0.018;
-  if(currentViewMode==='system'){
-    for(const item of orbitPivots)item.pivot.rotation.y+=simulationDelta*(Math.PI*2/item.period);
+  // All worlds orbit Asterion continuously, in both surface and system views.
+  for(const item of orbitPivots)item.pivot.rotation.y+=simulationDelta*(Math.PI*2/item.period);
+  // In surface view, keep Tempestas-4 fixed beneath the observer while the whole system
+  // follows its orbit: this makes Asterion and the other planets move across the sky naturally.
+  if(currentViewMode==='surface'){
+    const tempestasOffset=systemTempestasBodyAnchor.position.clone().applyQuaternion(systemTempestasPivot.quaternion);
+    systemViewGroup.position.copy(tempestasOffset.multiplyScalar(-SURFACE_SYSTEM_SCALE));
+  }
+  // Give every displayed planet its own axial rotation; Tempestas-4 already spins below.
+  for(const entry of systemBodies){
+    if(entry.spec.id==='tempestas')continue;
+    const spinPeriod=entry.spec.spinPeriod||900;
+    entry.mesh.rotation.y+=simulationDelta*(Math.PI*2/spinPeriod);
   }
   constellationLookupElapsed += delta;
   if (identifyTempestasConstellation && constellationLookupElapsed >= 0.12) {
