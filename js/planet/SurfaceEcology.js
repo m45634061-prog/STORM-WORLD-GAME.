@@ -470,7 +470,7 @@ export function createSurfaceEcology(THREERef, planetGroup, radius, geographyTex
 
   // Cave mouths cluster on raised, fractured plate boundaries instead of appearing everywhere.
   attempts=0;
-  while(caveCount<22 && attempts<16000){
+  while(caveCount<22 && attempts<22000){
     attempts++;
     const lon=(random()-0.5)*Math.PI*2,lat=Math.asin(random()*2-1);
     const biome=sampleBiome(lon,lat);
@@ -581,7 +581,7 @@ export function createSurfaceEcology(THREERef, planetGroup, radius, geographyTex
 
   // Cool fog banks hover only in low, humid valleys.
   attempts=0;
-  while(fogBankCount<28 && attempts<22000){
+  while(fogBankCount<28 && attempts<16000){
     attempts++;
     const lon=(random()-0.5)*Math.PI*2,lat=Math.asin(random()*2-1);
     const biome=sampleBiome(lon,lat);
