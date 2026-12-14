@@ -547,7 +547,7 @@ export function createSurfaceEcology(THREERef, planetGroup, radius, geographyTex
     const groundHeight=terrainSampler.getHeight(direction);
     if(groundHeight<8 || groundHeight>175)continue;
     const size=10+random()*16;
-    place(carnivorousPlants,carnivoreCount++,lon,lat,groundHeight+size,[size,size*1.55,size],random()*Math.PI*2);
+    place(carnivorousPlants,carnivoreCount++,lon,lat,groundHeight+size*0.775,[size,size*1.55,size],random()*Math.PI*2);
   }
 
   // Metallic spire forests are restricted to high plateaus, not spread across the plains.
