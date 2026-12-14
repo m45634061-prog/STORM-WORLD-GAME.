@@ -16,6 +16,10 @@
 #systemInfo strong{display:block;color:#f4d58b;font-size:16px;margin-bottom:6px}
 #systemInfo p{margin:5px 0;font-size:12px;line-height:1.65;color:#cbd5e1}
 #systemInfo .systemHint{color:#8ea4bb;font-size:11px;margin-top:8px}
+#timeControl{position:fixed;left:14px;top:14px;z-index:16;display:flex;align-items:center;gap:6px;padding:8px 10px;border:1px solid #7dd3fc66;border-radius:10px;background:#050914eF;color:#dbeafe;font-size:12px;backdrop-filter:blur(8px)}
+#timeControl button{border:1px solid #64748b88;border-radius:7px;padding:5px 9px;background:#111c2b;color:#dbeafe;cursor:pointer;font-weight:700}
+#timeControl button[aria-pressed="true"]{background:#075985;border-color:#38bdf8;color:white}
+#clockReadout{margin-inline-start:5px;color:#a5b4c8;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -23,6 +27,7 @@
 <div id="constellationName" dir="auto" aria-live="polite"></div>
 <button id="constellationControl" type="button" aria-label="إظهار الكوكبات / Show constellations" title="إظهار الكوكبات / Show constellations" aria-pressed="false">✦</button>
 <button id="viewModeControl" type="button">☼ عرض النظام النجمي</button>
+<div id="timeControl" aria-label="لوحة اختبار سرعة الزمن"><span>سرعة الزمن</span><button type="button" data-speed="1" aria-pressed="true">1x</button><button type="button" data-speed="10" aria-pressed="false">10x</button><button type="button" data-speed="60" aria-pressed="false">60x</button><span id="clockReadout">12:00 · الربيع</span></div>
 <div id="systemInfo" aria-live="polite"><strong>أستريون · Asterion</strong><p>النجم المركزي للنظام — قزم أصفر أبيض مستقر.</p><p>الميزة: ضوء وطاقة مستقران. العيب: نشاط إشعاعي دوري محدود.</p><div class="systemHint">انقر على أي كوكب لعرض خصائصه.</div></div>
 <div id="loading">جاري إنشاء Tempestas-4 الكروي...</div>
 <script>
@@ -93,7 +98,7 @@ skyStatsPromise.then(skyStats => {
   if (updateConstellationVisibility && constellationLookupElapsed === 0) updateConstellationVisibility(camera, constellationsVisible, lastConstellationCode);
   if (skyStats.error) console.error('Tempestas sky data error:', skyStats.error);
 }).catch(error => console.error('Tempestas-4 sky initialization failed:', error));
-const camera = new THREE.PerspectiveCamera(48, innerWidth / innerHeight, 10, 80000);
+const camera = new THREE.PerspectiveCamera(48, innerWidth / innerHeight, 10, 300000);
 camera.position.set(0, 9200, 15800);
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 0.85));
@@ -532,7 +537,8 @@ const systemViewGroup = new THREE.Group();
 systemViewGroup.name = 'Asterion System View';
 systemViewGroup.visible = true;
 // In surface mode the system is translated so Tempestas-4 remains at the origin.
-systemViewGroup.position.set(-8500,0,0);
+systemViewGroup.scale.setScalar(0.12);
+systemViewGroup.position.set(-bodySpecs[3].distance*0.12,0,0);
 scene.add(systemViewGroup);
 
 const starVisual = new THREE.Group();
@@ -553,7 +559,7 @@ const starSurfaceMaterial=new THREE.ShaderMaterial({
   toneMapped:false
 });
 const systemStar = new THREE.Mesh(
-  new THREE.SphereGeometry(1320,72,56),
+  new THREE.SphereGeometry(5200,96,72),
   starSurfaceMaterial
 );
 systemStar.name='Asterion';
@@ -571,39 +577,19 @@ const coronaMaterial = new THREE.ShaderMaterial({
       gl_FragColor=vec4(c,rim*(0.20+turbulence*0.20));}`,
   transparent:true,side:THREE.BackSide,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false
 });
-const corona=new THREE.Mesh(new THREE.SphereGeometry(1510,48,32),coronaMaterial);
+const corona=new THREE.Mesh(new THREE.SphereGeometry(6100,64,48),coronaMaterial);
 starVisual.add(corona);
-for(const [radius,color,opacity] of [[1660,0xffa43b,.12],[1910,0xff6a22,.075],[2260,0xffd27a,.035]]){
+for(const [radius,color,opacity] of [[6800,0xffa43b,.12],[7900,0xff6a22,.075],[9300,0xffd27a,.035]]){
   const halo=new THREE.Mesh(new THREE.SphereGeometry(radius,40,28),new THREE.MeshBasicMaterial({color,transparent:true,opacity,side:THREE.BackSide,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false}));
   starVisual.add(halo);
 }
-// Prominent asymmetric magnetic prominences around the stellar limb.
-const prominenceMaterial=new THREE.MeshBasicMaterial({color:0xff8a32,transparent:true,opacity:.72,blending:THREE.AdditiveBlending,depthWrite:false});
-for(let i=0;i<10;i++){
-  const a=i/10*Math.PI*2;
-  const arc=new THREE.Mesh(new THREE.TorusGeometry(1510+(i%3)*65,18+(i%4)*9,6,36,Math.PI*(.24+(i%3)*.10)),prominenceMaterial.clone());
-  arc.position.set(Math.cos(a)*1390,Math.sin(a)*1390,Math.sin(i*2.1)*180);
-  arc.rotation.z=a+Math.PI*.5;arc.rotation.x=(i%2?1:-1)*.45;
-  starVisual.add(arc);
-}
-const starLight = new THREE.PointLight(0xffe6b8,850000000,90000,2);
+// Clean spherical corona only; no detached spikes or random streaks.
+const starLight = new THREE.PointLight(0xffe6b8,3.2e10,280000,2);
 systemViewGroup.add(starLight);
 sun=starLight;
 
 const systemBodies=[];
 const orbitPivots=[];
-function addOrbit(radius,color=0x718096){
-  const points=[];
-  for(let i=0;i<=160;i++){
-    const a=i/160*Math.PI*2;
-    points.push(new THREE.Vector3(Math.cos(a)*radius,0,Math.sin(a)*radius));
-  }
-  const line=new THREE.Line(
-    new THREE.BufferGeometry().setFromPoints(points),
-    new THREE.LineBasicMaterial({color,transparent:true,opacity:0.25})
-  );
-  systemViewGroup.add(line);
-}
 function makeLabel(textValue){
   const canvas=document.createElement('canvas');
   canvas.width=512;canvas.height=128;
@@ -619,29 +605,28 @@ function makeLabel(textValue){
   return sprite;
 }
 const bodySpecs=[
-  {id:'veyra',name:'Veyra-1',ar:'فيرا-1',radius:430,distance:3100,period:520,base:'#7c3029',bands:[{y:.3,h:.16,color:'rgba(230,110,65,.45)'}],craters:35,seed:11,color:0xc45b43,
+  {id:'veyra',name:'Veyra-1',ar:'فيرا-1',radius:430,distance:18000,period:2400,base:'#7c3029',bands:[{y:.3,h:.16,color:'rgba(230,110,65,.45)'}],craters:35,seed:11,color:0xc45b43,
    strength:'قشرة حديدية غنية بالمعادن، وجاذبية قوية تساعد على الاحتفاظ بالغلاف الجوي.',
    weakness:'حرارة سطحية مرتفعة وعواصف غبار معدني تعيق الاستكشاف.'},
-  {id:'nerys',name:'Nerys-2',ar:'نيريس-2',radius:590,distance:4700,period:780,base:'#176a88',bands:[{y:.24,h:.12,color:'rgba(97,220,220,.55)'},{y:.63,h:.16,color:'rgba(8,38,92,.55)'}],craters:8,seed:22,color:0x4cc5df,
+  {id:'nerys',name:'Nerys-2',ar:'نيريس-2',radius:590,distance:34000,period:3900,base:'#176a88',bands:[{y:.24,h:.12,color:'rgba(97,220,220,.55)'},{y:.63,h:.16,color:'rgba(8,38,92,.55)'}],craters:8,seed:22,color:0x4cc5df,
    strength:'عالم محيطي واسع ومياه سائلة كثيرة، مع غلاف جوي كثيف وسحب مائية.',
    weakness:'أعاصير محيطية وأمواج هائلة، ومساحات يابسة قليلة جداً.'},
-  {id:'kharon',name:'Kharon-3',ar:'خارون-3',radius:510,distance:6500,period:1120,base:'#b4773d',bands:[{y:.22,h:.10,color:'rgba(236,179,102,.5)'},{y:.72,h:.14,color:'rgba(92,48,31,.55)'}],craters:65,seed:33,color:0xd99a53,
+  {id:'kharon',name:'Kharon-3',ar:'خارون-3',radius:510,distance:52000,period:5600,base:'#b4773d',bands:[{y:.22,h:.10,color:'rgba(236,179,102,.5)'},{y:.72,h:.14,color:'rgba(92,48,31,.55)'}],craters:65,seed:33,color:0xd99a53,
    strength:'صحارى واسعة ووديان عميقة ورواسب معدنية ثمينة.',
    weakness:'ندرة المياه وتغيرات حرارية قاسية بين النهار والليل.'},
-  {id:'tempestas',name:'Tempestas-4',ar:'تمبستاس-4',radius:508,distance:8500,period:1620,base:'#243c42',bands:[],craters:0,seed:44,color:0x6c9e9b,
+  {id:'tempestas',name:'Tempestas-4',ar:'تمبستاس-4',radius:508,distance:72000,period:14400,base:'#243c42',bands:[],craters:0,seed:44,color:0x6c9e9b,
    strength:'جاذبية 1.15g، محيطات وقارات وبيئات طبيعية وبلورات تتفاعل مع العواصف.',
    weakness:'عواصف كهرومغناطيسية شديدة، ومدّ بحري خطير أثناء ذروة العاصفة.'},
-  {id:'elyndra',name:'Elyndra-5',ar:'إليندرا-5',radius:670,distance:10800,period:2240,base:'#a8d4df',bands:[{y:.4,h:.13,color:'rgba(238,255,255,.65)'},{y:.76,h:.10,color:'rgba(63,129,161,.35)'}],craters:22,seed:55,color:0xb9e6f0,
+  {id:'elyndra',name:'Elyndra-5',ar:'إليندرا-5',radius:670,distance:96000,period:24000,base:'#a8d4df',bands:[{y:.4,h:.13,color:'rgba(238,255,255,.65)'},{y:.76,h:.10,color:'rgba(63,129,161,.35)'}],craters:22,seed:55,color:0xb9e6f0,
    strength:'قشرة جليدية تحفظ محيطاً مائياً محتملاً تحت السطح، مع حلقات جليدية رقيقة.',
    weakness:'برودة شديدة وإضاءة ضعيفة، والسطح الجليدي هش ومتصدع.'},
-  {id:'pyralis',name:'Pyralis-6',ar:'بيراليس-6',radius:560,distance:13500,period:3100,base:'#54252a',bands:[{y:.2,h:.12,color:'rgba(255,93,30,.55)'},{y:.58,h:.08,color:'rgba(255,176,49,.45)'}],craters:95,seed:66,color:0xef7440,
+  {id:'pyralis',name:'Pyralis-6',ar:'بيراليس-6',radius:560,distance:122000,period:36000,base:'#54252a',bands:[{y:.2,h:.12,color:'rgba(255,93,30,.55)'},{y:.58,h:.08,color:'rgba(255,176,49,.45)'}],craters:95,seed:66,color:0xef7440,
    strength:'نشاط بركاني غني ومعادن نادرة وحرارة جوفية هائلة.',
    weakness:'ثورانات متكررة وغازات سامة وإشعاع حراري مرتفع.'}
 ];
 const systemTempestasPivot=new THREE.Group();
 systemTempestasPivot.name='Tempestas-4 orbital path';
 systemTempestasPivot.userData={spec:bodySpecs[3]};
-addOrbit(bodySpecs[3].distance,0x5ca9a0);
 systemViewGroup.add(systemTempestasPivot);
 systemTempestasPivot.position.set(bodySpecs[3].distance,0,0);
 planet.scale.setScalar(0.09);
@@ -661,7 +646,6 @@ systemBodies.push({mesh:tempestasHit,pivot:systemTempestasPivot,spec:bodySpecs[3
 orbitPivots.push({pivot:systemTempestasPivot,period:bodySpecs[3].period});
 
 for(const spec of bodySpecs.filter(item=>item.id!=='tempestas')){
-  addOrbit(spec.distance,spec.color);
   const pivot=new THREE.Group();
   pivot.name=spec.name+' orbit';
   systemViewGroup.add(pivot);
@@ -732,15 +716,16 @@ function setViewMode(mode){
     planet.scale.setScalar(0.09);planet.position.set(0,0,0);systemTempestasPivot.add(planet);
     lunarOrbit.scale.setScalar(0.09);lunarOrbit.position.set(0,0,0);systemTempestasPivot.add(lunarOrbit);
     tempestasLabel.visible=true;
-    camera.position.set(0,19000,36000);controls.target.set(0,0,0);
-    controls.minDistance=6500;controls.maxDistance=62000;
+    systemViewGroup.scale.setScalar(1);
+    camera.position.set(61000,95000,230000);controls.target.set(61000,0,0);
+    controls.minDistance=12000;controls.maxDistance=320000;
     viewModeControl.textContent='◉ العودة إلى سطح Tempestas-4';
     systemInfo.style.display='block';
     constellationNameLabel.style.opacity='0';
     showSystemInfo({name:'Asterion',ar:'أستريون',strength:'نجم أصفر أبيض مستقر يمنح الكواكب الضوء والطاقة اللازمة.',weakness:'يصدر نشاطاً إشعاعياً دورياً يتطلب حماية الأقمار الصناعية.'});
     currentViewMode='system';
   }else if(mode==='surface' && currentViewMode!=='surface'){
-    systemViewGroup.visible=true;systemViewGroup.position.set(-bodySpecs[3].distance,0,0);
+    systemViewGroup.visible=true;systemViewGroup.scale.setScalar(0.12);systemViewGroup.position.set(-bodySpecs[3].distance*0.12,0,0);
     tempestasLabel.visible=false;
     scene.add(planet,lunarOrbit);planet.scale.setScalar(1);planet.position.set(0,0,0);lunarOrbit.scale.setScalar(1);lunarOrbit.position.set(0,0,0);
     camera.position.copy(savedSurfaceCamera?.position||new THREE.Vector3(0,9200,15800));
@@ -765,10 +750,10 @@ renderer.domElement.addEventListener('click',event=>{
 });
 
 const clock = new PlanetaryClock({
-  secondsPerGameHour: 20,
+  secondsPerGameHour: 50,
   startHour: 12,
-  lunarOrbitSeconds: 840,
-  orbitalYearSeconds: 1620
+  lunarOrbitSeconds: 3600,
+  orbitalYearSeconds: 14400
 });
 const weather = new PlanetWeatherSystem({
   scene,
@@ -776,7 +761,6 @@ const weather = new PlanetWeatherSystem({
   sunLight: null,
   ambientLight: null,
   hemisphereLight: null,
-  stormCycleSeconds: 240,
   maxStormSurge: 3.2,
   preserveBackground: true
 });
@@ -813,6 +797,16 @@ document.getElementById('constellationControl').addEventListener('click', event 
 
 // Storms are fully automatic; no manual initialization is required.
 const timer = new THREE.Clock();
+let timeScale = 1;
+let clockUiElapsed = 0;
+const timeControl = document.getElementById('timeControl');
+const clockReadout = document.getElementById('clockReadout');
+timeControl.querySelectorAll('button[data-speed]').forEach(button=>{
+  button.addEventListener('click',()=>{
+    timeScale=Number(button.dataset.speed);
+    timeControl.querySelectorAll('button[data-speed]').forEach(item=>item.setAttribute('aria-pressed',String(item===button)));
+  });
+});
 let lodElapsed = 0;
 let constellationLookupElapsed = 0;
 function resize() {
@@ -825,12 +819,13 @@ addEventListener('resize', resize);
 function animate() {
   requestAnimationFrame(animate);
   const delta = Math.min(timer.getDelta(), 0.05);
+  const simulationDelta = delta * timeScale;
   controls.update();
   coronaMaterial.uniforms.uTime.value += delta;
   starSurfaceMaterial.uniforms.uTime.value += delta;
   starVisual.rotation.y += delta * 0.018;
   if(currentViewMode==='system'){
-    for(const item of orbitPivots)item.pivot.rotation.y+=delta*(Math.PI*2/item.period);
+    for(const item of orbitPivots)item.pivot.rotation.y+=simulationDelta*(Math.PI*2/item.period);
   }
   constellationLookupElapsed += delta;
   if (identifyTempestasConstellation && constellationLookupElapsed >= 0.12) {
@@ -850,22 +845,30 @@ function animate() {
     constellationNameLabel.style.opacity = label && constellationsVisible ? '1' : '0';
   }
   if (updateConstellationVisibility) updateConstellationVisibility(camera, constellationsVisible, lastConstellationCode);
-  planet.rotation.y += delta * (Math.PI * 2 / 480); // One complete solar day every 8 real minutes.
-  lunarOrbit.rotation.y += delta * (Math.PI * 2 / 840); // One lunar orbit every 14 real minutes.
-  cloudMaterial.uniforms.uTime.value += delta;
-  stormClouds.rotation.y += delta * 0.00085;
+  planet.rotation.y += simulationDelta * (Math.PI * 2 / 1200);
+  lunarOrbit.rotation.y += simulationDelta * (Math.PI * 2 / 3600);
+  const state = clock.update(simulationDelta);
+  moon.position.x = RADIUS * (1.65 + 0.18 * Math.cos(state.lunarPhase * Math.PI * 2));
+  cloudMaterial.uniforms.uTime.value += simulationDelta;
+  stormClouds.rotation.y += simulationDelta * 0.00085;
   stormClouds.rotation.x = Math.sin(timer.elapsedTime * 0.018) * 0.012;
-  const state = clock.update(delta);
-  const environmentState = weather.update(delta, state);
-  ecology.update(delta, camera, environmentState.stormIntensity, environmentState.tideLevel, state.daylight);
+  const environmentState = weather.update(simulationDelta, state);
+  ecology.update(simulationDelta, camera, environmentState.stormIntensity, environmentState.tideLevel, state.daylight);
+  clockUiElapsed += delta;
+  if(clockUiElapsed>=0.5){
+    const hh=String(Math.floor(state.hour)).padStart(2,'0');
+    const mm=String(Math.floor((state.hour-Math.floor(state.hour))*60)).padStart(2,'0');
+    clockReadout.textContent=hh+':'+mm+' · '+state.seasonName;
+    clockUiElapsed=0;
+  }
   // Keep the custom terrain shader's directional light synchronized with the moving sun.
-  material.uniforms.uLightDirection.value.copy(planet.worldToLocal(sun.getWorldPosition(new THREE.Vector3())).normalize());
+  material.uniforms.uLightDirection.value.copy(planet.worldToLocal(starLight.getWorldPosition(new THREE.Vector3())).normalize());
   material.uniforms.uTime.value += delta;
   material.uniforms.uSeaLevel.value = environmentState.tideLevel;
   material.uniforms.uStormDarkness.value = environmentState.stormDarkness;
   cloudMaterial.uniforms.uStormIntensity.value = environmentState.stormIntensity;
   for (const cyclone of cycloneActors) {
-    cyclone.lon += cyclone.speed * delta * (1 + environmentState.cycloneActivity * 2.5);
+    cyclone.lon += cyclone.speed * simulationDelta * (1 + environmentState.cycloneActivity * 2.5);
     const direction = new THREE.Vector3(
       Math.cos(cyclone.lat) * Math.cos(cyclone.lon),
       Math.sin(cyclone.lat),
@@ -875,7 +878,7 @@ function animate() {
     cyclone.group.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), direction);
     cyclone.group.visible = environmentState.cycloneActivity > 0.08;
     cyclone.group.children.forEach((ring, index) => {
-      ring.rotation.z += delta * (index % 2 === 0 ? 0.28 : -0.19);
+      ring.rotation.z += simulationDelta * (index % 2 === 0 ? 0.28 : -0.19);
       ring.material.opacity = environmentState.cycloneActivity * (0.10 + index * 0.035);
     });
   }
