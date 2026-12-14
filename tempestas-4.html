@@ -1521,7 +1521,7 @@ viewModeControl.addEventListener('click',()=>{if(rocketFlying)stopRocketFlight()
 const rocketHud=document.getElementById('rocketHud');
 const rocketSpeedReadout=document.getElementById('rocketSpeed');
 const rocketKeys=new Set();
-let rocketFlying=false,rocketYaw=0,rocketPitch=0,rocketSpeed=0,rocketTargetIndex=0;
+let rocketFlying=false,rocketYaw=0,rocketPitch=0,rocketSpeed=0,rocketTargetIndex=0,autoLaunchSeconds=0;
 let savedRocketCamera=null;
 const rocketTargetReadout=document.getElementById('rocketTarget');
 const rocketCameraPosition=new THREE.Vector3(),rocketCameraTarget=new THREE.Vector3(),rocketWorldUp=new THREE.Vector3(0,1,0),rocketGlobalUp=new THREE.Vector3(0,1,0);
@@ -1577,9 +1577,27 @@ function startRocketFlight(){
  camera.position.copy(rocketGroup.position).addScaledVector(up,210).addScaledVector(up,-620);
  updateRocketCamera(1);
 }
+function startWorldLaunchFlight(payload){
+  if(currentViewMode!=='system')setViewMode('system');
+  savedRocketCamera={position:camera.position.clone(),target:controls.target.clone()};
+  const anchor=systemTempestasBodyAnchor.getWorldPosition(new THREE.Vector3());
+  const up=new THREE.Vector3(0,1,0).applyQuaternion(systemTempestasBodyAnchor.getWorldQuaternion(new THREE.Quaternion())).normalize();
+  rocketGroup.position.copy(anchor).addScaledVector(up,RADIUS*.09+55);
+  rocketYaw=0;rocketPitch=1.35;rocketTargetIndex=0;
+  rocketGroup.quaternion.setFromUnitVectors(rocketForward,up);
+  rocketGroup.scale.setScalar(.14);
+  rocketVelocity.copy(up).multiplyScalar(65);rocketSpeed=rocketVelocity.length();
+  rocketGroup.visible=true;if(rocketGroup.parent!==scene)scene.add(rocketGroup);
+  rocketFlying=true;autoLaunchSeconds=5.5;controls.enabled=false;rocketKeys.clear();
+  rocketControl.style.display='block';rocketControl.textContent='✕ إيقاف قيادة الصاروخ';rocketHud.style.display='block';
+  rocketGroup.children.forEach(part=>{if(part.material===rocketGlow)part.visible=true;});
+  rocketTargetReadout.textContent='🚀 انطلاق من سطح Tempestas-4 · يجري اختراق الغلاف الجوي';
+  updateRocketCamera(1);
+  try{localStorage.removeItem('storm-world-launch-v1');}catch(error){}
+}
 function stopRocketFlight(){
  if(!rocketFlying)return;
- rocketFlying=false;controls.enabled=true;rocketKeys.clear();
+ rocketFlying=false;autoLaunchSeconds=0;controls.enabled=true;rocketKeys.clear();
  if(document.pointerLockElement===renderer.domElement)document.exitPointerLock();
  rocketHud.style.display='none';rocketGroup.visible=false;
  rocketControl.textContent='🛰️ قيادة الصاروخ';
@@ -1627,6 +1645,7 @@ function updateRocketFlight(delta){
  const thrust=boost?5200:1900;
  if(rocketKeys.has('KeyW'))rocketVelocity.addScaledVector(rocketForwardWorld,thrust*delta);
  if(rocketKeys.has('KeyS'))rocketVelocity.addScaledVector(rocketForwardWorld,-thrust*.72*delta);
+ if(autoLaunchSeconds>0){rocketVelocity.addScaledVector(rocketForwardWorld,1550*delta);autoLaunchSeconds=Math.max(0,autoLaunchSeconds-delta);}
  // A small, deterministic gravity field from nearby worlds gives navigation a physical feel.
  rocketGravity.set(0,0,0);
  const targetEntry=systemBodies[rocketTargetIndex];
@@ -1644,7 +1663,7 @@ function updateRocketFlight(delta){
  if(rocketVelocity.length()>maxSpeed)rocketVelocity.setLength(maxSpeed);
  rocketGroup.position.addScaledVector(rocketVelocity,delta);
  rocketSpeed=rocketVelocity.length();
- const flameOn=rocketKeys.has('KeyW');
+ const flameOn=rocketKeys.has('KeyW')||autoLaunchSeconds>0;
  for(const part of rocketGroup.children){if(part.material===rocketGlow)part.visible=flameOn;}
  const targetDistance=targetEntry?rocketGroup.position.distanceTo(targetEntry.mesh.getWorldPosition(rocketToTarget)):0;
  rocketSpeedReadout.textContent='السرعة: '+Math.round(rocketSpeed)+' وحدة/ث';
@@ -2007,6 +2026,8 @@ lodElapsed += delta;
 }
 animate();
 document.getElementById('loading').remove();
+// Accept the cinematic launch handoff from world.html after the orbital scene is ready.
+try{const launchFlag=new URLSearchParams(window.location.search).get('launch');const payload=JSON.parse(localStorage.getItem('storm-world-launch-v1')||'null');if(launchFlag==='1'&&payload&&Number.isFinite(payload.elapsed)){clock.elapsed=payload.elapsed;clock.gameHour=(clock.startHour+clock.elapsed/clock.secondsPerGameHour)%24;localStorage.setItem(SHARED_WORLD_CLOCK_KEY,JSON.stringify({elapsed:clock.elapsed,savedAt:Date.now()}));requestAnimationFrame(()=>startWorldLaunchFlight(payload));}}catch(error){console.warn('World launch handoff could not be restored:',error);}
 </script>
 </body>
 </html>
