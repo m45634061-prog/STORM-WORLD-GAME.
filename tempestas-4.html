@@ -458,7 +458,7 @@ const lod = new PlanetLODManager(planet, {
   // Keep the globe detailed while refining the small area around the surface camera.
   // Child patches use a denser 96-vertex grid and one additional local refinement level.
   segments: 128,
-  maxDepth: 6,
+  maxDepth: 5,
   // Distances are metres: use a near-surface threshold compatible with
   // Tempestas-4's 5,642 km radius instead of the old 9 km value.
   splitDistance: 14000,
