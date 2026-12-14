@@ -98,7 +98,7 @@ skyStatsPromise.then(skyStats => {
   if (updateConstellationVisibility && constellationLookupElapsed === 0) updateConstellationVisibility(camera, constellationsVisible, lastConstellationCode);
   if (skyStats.error) console.error('Tempestas sky data error:', skyStats.error);
 }).catch(error => console.error('Tempestas-4 sky initialization failed:', error));
-const camera = new THREE.PerspectiveCamera(48, innerWidth / innerHeight, 10, 300000);
+const camera = new THREE.PerspectiveCamera(48, innerWidth / innerHeight, 10, 2000000);
 camera.position.set(0, 9200, 15800);
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 0.85));
@@ -624,24 +624,29 @@ const bodySpecs=[
    strength:'نشاط بركاني غني ومعادن نادرة وحرارة جوفية هائلة.',
    weakness:'ثورانات متكررة وغازات سامة وإشعاع حراري مرتفع.'}
 ];
+// Tempestas-4 uses a true orbital pivot at Asterion's center.
+// The body anchor is offset by the orbital radius; the planet and its moon orbit together.
 const systemTempestasPivot=new THREE.Group();
-systemTempestasPivot.name='Tempestas-4 system anchor';
+systemTempestasPivot.name='Tempestas-4 orbit around Asterion';
 systemTempestasPivot.userData={spec:bodySpecs[3]};
 systemViewGroup.add(systemTempestasPivot);
-systemTempestasPivot.position.set(bodySpecs[3].distance,0,0);
+const systemTempestasBodyAnchor=new THREE.Group();
+systemTempestasBodyAnchor.name='Tempestas-4 orbital position';
+systemTempestasBodyAnchor.position.set(bodySpecs[3].distance,0,0);
+systemTempestasPivot.add(systemTempestasBodyAnchor);
 planet.scale.setScalar(0.09);
 planet.position.set(0,0,0);
-systemTempestasPivot.add(planet);
+systemTempestasBodyAnchor.add(planet);
 lunarOrbit.scale.setScalar(0.09);
 lunarOrbit.position.set(0,0,0);
-systemTempestasPivot.add(lunarOrbit);
+systemTempestasBodyAnchor.add(lunarOrbit);
 const tempestasHit=new THREE.Mesh(new THREE.SphereGeometry(650,24,18),new THREE.MeshBasicMaterial({transparent:true,opacity:0.001,depthWrite:false}));
 tempestasHit.userData.spec=bodySpecs[3];
-systemTempestasPivot.add(tempestasHit);
+systemTempestasBodyAnchor.add(tempestasHit);
 const tempestasLabel=makeLabel('Tempestas-4');
 tempestasLabel.position.set(0,1050,0);
 tempestasLabel.visible=false;
-systemTempestasPivot.add(tempestasLabel);
+systemTempestasBodyAnchor.add(tempestasLabel);
 systemBodies.push({mesh:tempestasHit,pivot:systemTempestasPivot,spec:bodySpecs[3]});
 orbitPivots.push({pivot:systemTempestasPivot,period:bodySpecs[3].period});
 
@@ -695,6 +700,25 @@ for(const spec of bodySpecs.filter(item=>item.id!=='tempestas')){
   systemBodies.push({mesh:body,pivot,spec});
   orbitPivots.push({pivot,period:spec.period});
 }
+// Subtle orbital tracks: complete paths around Asterion.
+const orbitLineGroup=new THREE.Group();
+orbitLineGroup.name='Asterion orbital paths';
+orbitLineGroup.visible=false;
+systemViewGroup.add(orbitLineGroup);
+for(const spec of bodySpecs){
+  const points=[];
+  for(let step=0;step<256;step++){
+    const angle=(step/256)*Math.PI*2;
+    points.push(new THREE.Vector3(Math.cos(angle)*spec.distance,0,Math.sin(angle)*spec.distance));
+  }
+  const geometry=new THREE.BufferGeometry().setFromPoints(points);
+  const line=new THREE.LineLoop(geometry,new THREE.LineBasicMaterial({
+    color:0x9aabc0,transparent:true,opacity:0.20,depthWrite:false,toneMapped:false
+  }));
+  line.name=spec.name+' orbital path';
+  line.renderOrder=1;
+  orbitLineGroup.add(line);
+}
 // The orbital system remains visible in surface mode. Its fifth orbital body
 // (Tempestas-4) is aligned with the real planet at the world origin.
 scene.add(planet,lunarOrbit);
@@ -713,8 +737,9 @@ function setViewMode(mode){
   if(mode==='system' && currentViewMode!=='system'){
     savedSurfaceCamera={position:camera.position.clone(),target:controls.target.clone()};
     systemViewGroup.visible=true;systemViewGroup.position.set(0,0,0);
-    planet.scale.setScalar(0.09);planet.position.set(0,0,0);systemTempestasPivot.add(planet);
-    lunarOrbit.scale.setScalar(0.09);lunarOrbit.position.set(0,0,0);systemTempestasPivot.add(lunarOrbit);
+    planet.scale.setScalar(0.09);planet.position.set(0,0,0);systemTempestasBodyAnchor.add(planet);
+    lunarOrbit.scale.setScalar(0.09);lunarOrbit.position.set(0,0,0);systemTempestasBodyAnchor.add(lunarOrbit);
+    orbitLineGroup.visible=true;
     tempestasLabel.visible=true;
     systemViewGroup.scale.setScalar(1);
     camera.position.set(61000,95000,230000);controls.target.set(61000,0,0);
@@ -726,6 +751,7 @@ function setViewMode(mode){
     currentViewMode='system';
   }else if(mode==='surface' && currentViewMode!=='surface'){
     systemViewGroup.visible=true;systemViewGroup.scale.setScalar(0.095);systemViewGroup.position.set(-bodySpecs[3].distance*0.095,0,0);
+    orbitLineGroup.visible=false;
     tempestasLabel.visible=false;
     scene.add(planet,lunarOrbit);planet.scale.setScalar(1);planet.position.set(0,0,0);lunarOrbit.scale.setScalar(1);lunarOrbit.position.set(0,0,0);
     camera.position.copy(savedSurfaceCamera?.position||new THREE.Vector3(0,9200,15800));
