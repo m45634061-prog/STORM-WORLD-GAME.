@@ -18,7 +18,7 @@ export class SphericalPlayerController {
     tectonicMask = null,
     environmentProvider = null,
     noiseScale = 1.25,
-    surfaceOffset = 1.8,
+    surfaceOffset = 0.12,
     eyeHeight = 1.65,
     moveAcceleration = 95,
     maxSpeed = 58,
