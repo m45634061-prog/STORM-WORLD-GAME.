@@ -98,6 +98,9 @@ skyStatsPromise.then(skyStats => {
   if (updateConstellationVisibility && constellationLookupElapsed === 0) updateConstellationVisibility(camera, constellationsVisible, lastConstellationCode);
   if (skyStats.error) console.error('Tempestas sky data error:', skyStats.error);
 }).catch(error => console.error('Tempestas-4 sky initialization failed:', error));
+// Surface-view presentation constants must be initialized before the camera uses them.
+const SURFACE_SYSTEM_SCALE = 0.35;
+const SURFACE_RETURN_ZOOM_OUT = 1.30;
 const camera = new THREE.PerspectiveCamera(48, innerWidth / innerHeight, 10, 2000000);
 camera.position.set(0, 9200*SURFACE_RETURN_ZOOM_OUT, 15800*SURFACE_RETURN_ZOOM_OUT);
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
@@ -537,8 +540,6 @@ const systemViewGroup = new THREE.Group();
 systemViewGroup.name = 'Asterion System View';
 systemViewGroup.visible = true;
 // Keep the miniature star system beyond Tempestas-4's physical horizon.
-const SURFACE_SYSTEM_SCALE = 0.35;
-const SURFACE_RETURN_ZOOM_OUT = 1.30;
 systemViewGroup.scale.setScalar(SURFACE_SYSTEM_SCALE);
 systemViewGroup.position.set(-bodySpecs[3].distance*SURFACE_SYSTEM_SCALE,0,0);
 scene.add(systemViewGroup);
