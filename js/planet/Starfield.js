@@ -255,7 +255,7 @@ export async function createTempestasStarfield(THREE, scene, planetConfig) {
   const constellationCount = constellationStats.count;
   let catalogCount = 0;
   let solIncluded = false;
-  const proceduralCount = addProceduralBackgroundStars(THREE, scene, 5000);
+  const proceduralCount = addProceduralBackgroundStars(THREE, scene, 2200);
   try {
     const response = await fetch('./js/planet/data/tempestas-hyg-stars.json', { cache: 'no-store' });
     if (!response.ok) throw new Error(`HYG catalogue request failed: ${response.status}`);
@@ -272,7 +272,7 @@ export async function createTempestasStarfield(THREE, scene, planetConfig) {
       id: row[0], x: row[1], y: row[2], z: row[3],
       magnitude: row[4], colorIndex: row[5], name: row[6] || '',
       hip: row[7] || ''
-    })).filter(row => [row.x, row.y, row.z, row.magnitude].every(Number.isFinite));
+    })).filter(row => [row.x, row.y, row.z, row.magnitude].every(Number.isFinite) && row.magnitude <= 6.2);
 
     const bins = [
       { max: 1.5, size: 3.0, opacity: 0.96, name: 'HYG real stars · brightest' },
