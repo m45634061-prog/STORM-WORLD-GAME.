@@ -11,7 +11,9 @@
  */
 
 const GALACTIC_NORTH_POLE_EQUATORIAL = [-0.8676661490, -0.1980763734, 0.4559837762];
-const SKY_RADIUS = 55800;
+// Keep the celestial sphere beyond the system-view camera range so its edge
+// can never appear as a small black circular boundary around the star system.
+const SKY_RADIUS = 1500000;
 const MAX_CONSTELLATION_SEGMENT_ANGLE = 15 * Math.PI / 180;
 
 
