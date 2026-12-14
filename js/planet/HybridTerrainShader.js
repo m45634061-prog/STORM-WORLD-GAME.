@@ -354,6 +354,21 @@ export const planetTerrainFragmentShader = `
       return;
     }
 
+    // Camera-local micro-relief: derivative-based bump adds fine rock grain
+    // without changing vertex positions, LOD seams, or the CPU collision surface.
+    // The pattern is anchored in planet-local metres and fades before orbital view.
+    float closeBumpDistance=distance(cameraPosition,vWorldPosition);
+    float closeBumpFade=1.0-smoothstep(90.0,620.0,closeBumpDistance);
+    float closeBump=rockFbm(vPlanetPosition*0.035+vec3(13.0,5.0,19.0))*0.62
+                   +rockFbm(vPlanetPosition*0.11+vec3(3.0,17.0,7.0))*0.28
+                   +rockFbm(vPlanetPosition*0.22+vec3(23.0,11.0,5.0))*0.10;
+    surfaceNormal=normalize(surfaceNormal
+      -screenTangentX*dFdx(closeBump)*1.35*closeBumpFade
+      -screenTangentY*dFdy(closeBump)*1.35*closeBumpFade);
+    slope=1.0-abs(dot(surfaceNormal,radial));
+    diffuse=max(dot(surfaceNormal,normalize(uLightDirection)),0.0);
+    terrainLight=(0.68+diffuse*0.92)*stormVisibility;
+
     // A narrow wet-rock shoreline band follows the moving sea level.
     // Heights are in metres; the transition stays smooth across LOD patches.
     float shoreHeight=max(vHeight-uSeaLevel,0.0);
