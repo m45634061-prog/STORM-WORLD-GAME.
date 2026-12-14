@@ -489,7 +489,7 @@ export function createSurfaceEcology(THREERef, planetGroup, radius, geographyTex
       const crystalLon=lon+Math.cos(angle)*0.000012/Math.max(0.22,Math.cos(lat));
       const crystalLat=THREERef.MathUtils.clamp(lat+Math.sin(angle)*0.000012,-1.48,1.48);
       const crystalHeight=12+random()*14,crystalScale=4+random()*7;
-      place(caveCrystals,caveCrystalCount++,crystalLon,crystalLat,groundHeight+crystalHeight,
+      place(caveCrystals,caveCrystalCount++,crystalLon,crystalLat,groundHeight+crystalHeight*0.5,
         [crystalScale,crystalHeight,crystalScale],angle);
     }
   }
