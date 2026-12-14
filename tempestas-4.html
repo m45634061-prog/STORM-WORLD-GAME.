@@ -7,35 +7,10 @@
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#02040a;color:#f3f0e7;font-family:Arial,sans-serif}
 #view{position:fixed;inset:0}canvas{display:block;width:100%;height:100%}
-#panel{position:fixed;top:16px;right:16px;width:min(330px,calc(100vw - 32px));padding:16px;border:1px solid #a8b69b55;border-radius:14px;background:#10151ddd;backdrop-filter:blur(10px)}
-h1{font-size:20px;letter-spacing:2px;color:#d6c78d;margin:0 0 8px}
-p{font-size:13px;line-height:1.7;color:#d5d9d0;margin:5px 0}
-.stat{display:flex;justify-content:space-between;gap:12px;font-size:12px;padding:7px 0;border-bottom:1px solid #ffffff16}
-.stat b{color:#d6c78d;font-variant-numeric:tabular-nums}
-button{margin-top:12px;border:0;border-radius:7px;padding:10px 14px;background:#d6c78d;color:#171a18;font-weight:bold;cursor:pointer}
-#hint{position:fixed;bottom:14px;left:14px;max-width:340px;padding:10px 12px;border-radius:9px;background:#10151ddd;border:1px solid #ffffff22;font-size:11px;line-height:1.6;color:#d5d9d0}
-#interfaceToggle{position:fixed;top:14px;left:14px;z-index:12;margin:0;background:#10151ddd;color:#d6c78d;border:1px solid #d6c78d88;backdrop-filter:blur(8px)}
-.ui-hidden{display:none!important}
 #loading{position:fixed;inset:0;display:grid;place-items:center;background:#02040a;z-index:5;color:#d6c78d}
-@media(max-width:600px){#panel{top:8px;right:8px;padding:12px}#hint{bottom:8px;left:8px;right:8px}}
 #constellationName{position:fixed;left:50%;top:14px;transform:translateX(-50%);padding:7px 13px;border:1px solid #7dd3fc66;border-radius:9px;background:#07111de8;color:#bae6fd;font-size:14px;font-weight:bold;letter-spacing:.2px;text-shadow:0 0 10px #38bdf8;pointer-events:none;opacity:0;transition:opacity .18s ease;z-index:14;white-space:nowrap;max-width:calc(100vw - 120px);overflow:hidden;text-overflow:ellipsis;unicode-bidi:plaintext;text-align:center}
 #constellationControl{position:fixed;top:58px;left:14px;z-index:14;width:38px;height:38px;margin:0;padding:0;display:grid;place-items:center;border:1px solid #7dd3fc99;border-radius:8px;background:#07111de8;color:#bae6fd;font-size:19px;line-height:1;cursor:pointer;backdrop-filter:blur(8px);box-shadow:0 0 12px #38bdf822}
 #constellationControl[aria-pressed="true"]{background:#0c3550ee;border-color:#38bdf8;box-shadow:0 0 14px #38bdf855}
-#enterSurface{position:fixed;right:18px;bottom:18px;z-index:16;margin:0;background:#0c6b50;color:#f0fff8;border:1px solid #5de0ae;padding:12px 18px;box-shadow:0 8px 28px #0008}
-#playHud{display:none;position:fixed;left:18px;bottom:18px;z-index:16;align-items:flex-end;gap:14px;direction:ltr;touch-action:none}
-body.player-active #playHud{display:flex}
-body.player-active #enterSurface{display:none}
-#movePad{width:150px;height:132px;display:grid;grid-template-columns:repeat(3,44px);grid-template-rows:repeat(3,40px);gap:4px}
-#movePad button,#jumpButton,#exitSurface{margin:0;padding:0;border:1px solid #8be7c2aa;background:#071b18dd;color:#e6fff4;border-radius:10px;font-size:17px;backdrop-filter:blur(8px);touch-action:none;user-select:none}
-#movePad button:active,#jumpButton:active{background:#147a5a}
-#movePad .up{grid-column:2;grid-row:1}#movePad .left{grid-column:1;grid-row:2}#movePad .down{grid-column:2;grid-row:2}#movePad .right{grid-column:3;grid-row:2}
-#jumpButton{height:44px;min-width:64px;padding:0 12px}
-#exitSurface{height:38px;padding:0 10px;font-size:12px}
-#playerTag{display:none;position:fixed;left:18px;top:16px;z-index:16;padding:8px 12px;border:1px solid #5de0ae77;border-radius:9px;background:#071b18dd;color:#c9ffe7;font-size:12px;pointer-events:none}
-body.player-active #playerTag{display:block}
-body.player-active #hint{display:none}
-@media(max-width:600px){#panel{max-height:48vh;overflow:auto}#playHud{left:8px;bottom:8px;gap:8px}#enterSurface{right:8px;bottom:8px}#movePad{transform:scale(.88);transform-origin:bottom left}}
-
 </style>
 </head>
 <body>
@@ -59,40 +34,6 @@ body.player-active #hint{display:none}
     loading.style.color = '#ff9b9b';
   });
 </script>
-<div id="playerTag">المستكشف · جاهز للتحرك</div>
-<button id="enterSurface" type="button">ابدأ الاستكشاف</button>
-<div id="playHud">
-  <div id="movePad">
-    <button class="up" data-move="forward" aria-label="أمام">▲</button>
-    <button class="left" data-move="left" aria-label="يسار">◀</button>
-    <button class="down" data-move="back" aria-label="خلف">▼</button>
-    <button class="right" data-move="right" aria-label="يمين">▶</button>
-  </div>
-  <button id="jumpButton">قفز</button>
-  <button id="exitSurface" type="button">إنهاء الاستكشاف</button>
-</div>
-<section id="panel">
-  <h1>TEMPESTAS-4</h1>
-  <p>ثلاث قارات متنوعة وبحار زرقاء — نصف القطر 5.642 كم</p>
-  <div class="stat"><span>الجغرافيا</span><b>3 قارات + حزام بركاني</b></div>
-  <div class="stat"><span>الموقع المجري</span><b id="galacticLocation">Orion Spur · 120 ly</b></div>
-  <div class="stat"><span>شكل العالم</span><b>Cube-Sphere / LOD adaptive</b></div>
-  <div class="stat"><span>وحدات LOD النشطة</span><b id="lod">6</b></div>
-  <div class="stat"><span>النجوم الحقيقية</span><b id="realStars">تحميل...</b></div>
-  <div class="stat"><span>نجوم اصطناعية</span><b id="backgroundStars">0</b></div>
-  <div class="stat"><span>كوكبات Tempestas الخيالية</span><b id="constellationCount">...</b></div>
-  <p style="font-size:10px;opacity:.65">HYG v4.1 · Astronexus · CC BY-SA 4.0</p>
-  <div class="stat"><span>الوقت المحلي</span><b id="time">08:00</b></div>
-  <div class="stat"><span>الطقس</span><b id="weather">يتغير</b></div>
-  <div class="stat"><span>المد العاصفي</span><b id="tide">2 م</b></div>
-  <div class="stat"><span>نشاط الأعاصير</span><b id="cyclones">منخفض</b></div>
-  <div class="stat"><span>الجاذبية السطحية</span><b>1.15 g</b></div>
-  <div class="stat"><span>النظام البيئي</span><b>عشب · ثمار مضيئة · بلورات</b></div>
-  <div class="stat"><span>ظواهر البيئة</span><b>فقاعات بحرية · برق عاصفي</b></div>
-  <button id="storm">تفعيل عاصفة مغناطيسية</button>
-</section>
-<div id="hint">اضغط «ابدأ الاستكشاف» للهبوط على Tempestas-4. تحرّك عبر WASD أو الأسهم، واسحب بالفأرة لتوجيه النظر، واستعمل أزرار الاتجاه والقفز على الشاشة. اجمع ثمار بيضة النور لاستعادة الطاقة وتجنّب البحر الحمضي. اضغط ✦ ووجّه الكاميرا نحو السماء لاكتشاف الكوكبات الخيالية. صُممت 57 كوكبة خيالية برسومات نجمية مختلفة تناسب أسماءها. النجوم الاصطناعية موزعة بشكل غير منتظم مع حزام مجري وتجمعات طبيعية، وليست شبكة نقاط. تظهر نجوم HYG الحقيقية كطبقة مستقلة. / Press ✦ and aim at the sky to discover 57 original fictional Tempestas-4 constellations. Each constellation has its own distinct name-matching star drawing. Synthetic stars form an irregular galactic band with natural-looking clusters, not a grid. Real HYG stars remain a separate layer.</div>
-<button id="interfaceToggle" type="button" aria-pressed="false">إخفاء الواجهة</button>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
 <script type="module">
 import * as THREE from 'three';
@@ -104,8 +45,6 @@ import { PlanetaryClock, PlanetWeatherSystem } from './js/planet/PlanetEnvironme
 import { TEMPESTAS_4_CONFIG } from './js/planet/planet-config.js';
 import { createTempestasStarfield } from './js/planet/Starfield.js';
 import { createSurfaceEcology } from './js/planet/SurfaceEcology.js';
-import { SphericalPlayerController } from './js/planet/SphericalPlayerController.js';
-
 const RADIUS = TEMPESTAS_4_CONFIG.radiusKm * 1000;
 const GRAVITY = 9.81 * TEMPESTAS_4_CONFIG.surfaceGravityG;
 const host = document.getElementById('view');
@@ -150,7 +89,6 @@ skyStatsPromise.then(skyStats => {
     document.getElementById('realStars').textContent = 'تعذّر تحميل HYG';
     document.getElementById('constellationCount').textContent = skyStats.constellationCount ?? 0;
     document.getElementById('backgroundStars').textContent = skyStats.proceduralCount ?? 0;
-    document.getElementById('hint').textContent = 'تعذّر تحميل فهرس HYG فقط؛ الكوكبات الخيالية الـ57 متاحة ويمكن إظهارها بزر ✦. التفاصيل: ' + skyStats.error;
   } else {
     document.getElementById('realStars').textContent = skyStats.solIncluded
       ? `${skyStats.catalogCount.toLocaleString('en-US')} + Sol`
@@ -528,20 +466,6 @@ for (const cyclone of cycloneActors) {
   planet.add(cyclone.group);
 }
 
-const playerController = new SphericalPlayerController({
-  camera,
-  planet,
-  radius: RADIUS,
-  gravity: GRAVITY,
-  geographyMask: mask,
-  orbitControls: controls,
-  surfaceOffset: 12,
-  eyeHeight: 18,
-  viewElement: renderer.domElement
-});
-document.getElementById('enterSurface').addEventListener('click', () => playerController.start());
-document.getElementById('exitSurface').addEventListener('click', () => playerController.stop());
-
 const clock = new PlanetaryClock({ secondsPerGameHour: 60, startHour: 8 });
 const weather = new PlanetWeatherSystem({ scene, sunLight: sun, preserveBackground: true });
 const colliders = new DynamicColliderManager({ activationRadius: 200 });
@@ -562,14 +486,6 @@ const gravityAtSurface = getPlanetGravity(
 );
 gravityArrow.setDirection(gravityAtSurface.clone().normalize());
 
-let stormOn = false;
-document.getElementById('interfaceToggle').addEventListener('click', event => {
-  const hidden = document.getElementById('panel').classList.toggle('ui-hidden');
-  document.getElementById('hint').classList.toggle('ui-hidden', hidden);
-  event.currentTarget.textContent = hidden ? 'إظهار الواجهة' : 'إخفاء الواجهة';
-  event.currentTarget.setAttribute('aria-pressed', String(hidden));
-});
-
 document.getElementById('constellationControl').addEventListener('click', event => {
   constellationsVisible = !constellationsVisible;
   event.currentTarget.setAttribute('aria-pressed', String(constellationsVisible));
@@ -583,17 +499,7 @@ document.getElementById('constellationControl').addEventListener('click', event 
   constellationNameLabel.style.opacity = constellationsVisible && lastConstellationLabel ? '1' : '0';
 });
 
-// Keep the naturally generated weather cycle disabled until the magnetic-storm control is used.
 weather.setStorm(0);
-document.getElementById('storm').addEventListener('click', () => {
-  stormOn = !stormOn;
-  weather.setStorm(stormOn ? 0.8 : 0);
-  document.getElementById('storm').textContent = stormOn ? 'إيقاف العاصفة' : 'تفعيل عاصفة مغناطيسية';
-  document.getElementById('weather').textContent = stormOn ? 'عاصفة مغناطيسية' : 'دورة طبيعية';
-});
-
-const clockLabel = document.getElementById('time');
-const lodLabel = document.getElementById('lod');
 const timer = new THREE.Clock();
 let lodElapsed = 0;
 let constellationLookupElapsed = 0;
@@ -607,7 +513,7 @@ addEventListener('resize', resize);
 function animate() {
   requestAnimationFrame(animate);
   const delta = Math.min(timer.getDelta(), 0.05);
-  if (!playerController.active) controls.update();
+  controls.update();
   constellationLookupElapsed += delta;
   if (identifyTempestasConstellation && constellationLookupElapsed >= 0.12) {
     constellationLookupElapsed = 0;
@@ -632,25 +538,12 @@ function animate() {
   stormClouds.rotation.x = Math.sin(timer.elapsedTime * 0.018) * 0.012;
   const state = clock.update(delta);
   const environmentState = weather.update(delta, state);
-  if (playerController.active) {
-    playerController.update(delta, environmentState.tideLevel);
-    const fruitCount = ecology.collectFruit(playerController.position, 55);
-    if (fruitCount > 0) playerController.energy = Math.min(100, playerController.energy + fruitCount * 30);
-    const playerTag = document.getElementById('playerTag');
-    playerTag.textContent = 'المستكشف · الطاقة ' + Math.round(playerController.energy) + '% · '
-      + (playerController.acidExposure ? 'منطقة بحرية حمضية' : 'منطقة آمنة');
-  }
   ecology.update(delta, camera, environmentState.stormIntensity, environmentState.tideLevel);
   // Keep the custom terrain shader's directional light synchronized with the moving sun.
   material.uniforms.uLightDirection.value.copy(sun.position).normalize();
   material.uniforms.uTime.value += delta;
   material.uniforms.uSeaLevel.value = environmentState.tideLevel;
   cloudMaterial.uniforms.uStormIntensity.value = environmentState.stormIntensity;
-  document.getElementById('tide').textContent = environmentState.tideLevel.toFixed(1) + ' م';
-  document.getElementById('cyclones').textContent =
-    environmentState.cycloneActivity > 0.65 ? 'نشط' :
-    environmentState.cycloneActivity > 0.2 ? 'يتكوّن' : 'منخفض';
-
   for (const cyclone of cycloneActors) {
     cyclone.lon += cyclone.speed * delta * (1 + environmentState.cycloneActivity * 2.5);
     const direction = new THREE.Vector3(
@@ -668,8 +561,7 @@ function animate() {
   }
   const hour = Math.floor(state.hour);
   const minute = Math.floor((state.hour-hour)*60);
-  clockLabel.textContent = String(hour).padStart(2,'0')+':'+String(minute).padStart(2,'0');
-  lodElapsed += delta;
+lodElapsed += delta;
   if (lodElapsed >= 0.25) {
     camera.updateMatrixWorld();
     planet.updateMatrixWorld(true);
@@ -679,8 +571,7 @@ function animate() {
     let active = 0;
     const count = patch => { if (patch.children) patch.children.forEach(count); else active++; };
     lod.roots.forEach(count);
-    lodLabel.textContent = String(active);
-  }
+}
   renderer.render(scene,camera);
 }
 animate();
