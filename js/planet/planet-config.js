@@ -43,10 +43,14 @@ export const TEMPESTAS_4_CONFIG = Object.freeze({
 
   internalStructure: Object.freeze({
     innerCoreRadiusKm: 1450,
+    innerCoreComposition: "solid iron-nickel alloy",
     outerCoreRadiusKm: 3650,
+    outerCoreComposition: "liquid iron-nickel alloy",
     mantleBaseRadiusKm: 5600,
+    mantleComposition: "iron-magnesium silicates",
     oceanicCrustThicknessKm: 8,
-    continentalCrustThicknessKm: 42
+    continentalCrustThicknessKm: 42,
+    magneticDynamo: "thermal and compositional convection in the liquid outer core coupled to planetary rotation"
   }),
 
   timeModel: Object.freeze({
