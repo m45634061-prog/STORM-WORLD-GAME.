@@ -965,8 +965,46 @@ function startExploration(){
   if(currentViewMode!=='surface'){setViewMode('surface');}
   if(exploring)return;
   savedExploreCamera={position:camera.position.clone(),target:controls.target.clone(),near:camera.near};
-  const spawnDirection=new THREE.Vector3(-0.42,0.38,0.82).normalize();
-  playerPosition.copy(spawnDirection).multiplyScalar(RADIUS+0.035);
+  // Choose a safe spawn deep inside the northern continent from the exact
+  // geography mask used by the terrain shader (red channel = land).
+  const geographyCanvas=mask.image;
+  const geographyContext=geographyCanvas.getContext('2d',{willReadFrequently:true});
+  const geographyPixels=geographyContext.getImageData(0,0,geographyCanvas.width,geographyCanvas.height).data;
+  const mapWidth=geographyCanvas.width,mapHeight=geographyCanvas.height;
+  let bestSpawn=null,bestSpawnScore=-Infinity;
+  // Search the interior of the main northern continent, away from coasts and ocean.
+  for(let py=112;py<=238;py+=2){
+    for(let px=286;px<=510;px+=2){
+      const centerIndex=(py*mapWidth+px)*4;
+      if(geographyPixels[centerIndex]<248)continue;
+      let coastClearance=24;
+      for(let radius=4;radius<=24;radius+=4){
+        let ringIsLand=true;
+        for(let sample=0;sample<16;sample++){
+          const angle=sample*Math.PI/8;
+          const sx=Math.max(0,Math.min(mapWidth-1,Math.round(px+Math.cos(angle)*radius)));
+          const sy=Math.max(0,Math.min(mapHeight-1,Math.round(py+Math.sin(angle)*radius)));
+          if(geographyPixels[(sy*mapWidth+sx)*4]<220){ringIsLand=false;break;}
+        }
+        if(!ringIsLand){coastClearance=radius-4;break;}
+      }
+      const biomeBonus=geographyPixels[centerIndex+1]*0.0008+geographyPixels[centerIndex+2]*0.0012;
+      const score=coastClearance+biomeBonus;
+      if(score>bestSpawnScore){bestSpawnScore=score;bestSpawn={x:px,y:py};}
+    }
+  }
+  // Deterministic fallback is still on the northern continent if mask sampling fails.
+  const spawnPixel=bestSpawn||{x:405,y:190};
+  const spawnLongitude=(spawnPixel.x/mapWidth-0.5)*Math.PI*2;
+  const spawnLatitude=(0.5-spawnPixel.y/mapHeight)*Math.PI;
+  const spawnDirection=new THREE.Vector3(
+    Math.cos(spawnLatitude)*Math.cos(spawnLongitude),
+    Math.sin(spawnLatitude),
+    Math.cos(spawnLatitude)*Math.sin(spawnLongitude)
+  ).normalize();
+  // Keep the astronaut and camera clearly above the terrain envelope rather
+  // than starting below the shader-displaced continental surface.
+  playerPosition.copy(spawnDirection).multiplyScalar(RADIUS+0.48);
   yaw=0;pitch=-0.10;verticalSpeed=0;
   camera.near=0.00004;camera.far=100;camera.updateProjectionMatrix();
   controls.enabled=false;exploring=true;astronaut.visible=true;
