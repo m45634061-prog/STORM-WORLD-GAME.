@@ -124,8 +124,63 @@ export function createSurfaceEcology(THREERef, planetGroup, radius, geographyTex
   const flowers = new THREERef.InstancedMesh(flowerGeometry, flowerMaterial, 260);
   flowers.name = 'Tempestas-4 Luminous Ground Flowers';
 
+  // Native silicon-armoured flora: plate trees, lightning bulbs and creeping vein moss.
+  const plateTrunkGeometry = new THREERef.CylinderGeometry(0.6, 1.8, 7, 7);
+  const plateTrunkMaterial = new THREERef.MeshStandardMaterial({
+    color: 0x3e362e, roughness: 0.9, metalness: 0.3, flatShading: true
+  });
+  const plateTrunks = new THREERef.InstancedMesh(plateTrunkGeometry, plateTrunkMaterial, 140);
+  plateTrunks.name = 'Weeping Plate-Trees — Armoured Silicon Trunks';
+  const plateRootGeometry = new THREERef.CylinderGeometry(0.15, 0.4, 3.5, 5);
+  const plateRootMaterial = new THREERef.MeshStandardMaterial({
+    color: 0x22252a, metalness: 0.7, roughness: 0.4, flatShading: true
+  });
+  const plateRoots = new THREERef.InstancedMesh(plateRootGeometry, plateRootMaterial, 560);
+  plateRoots.name = 'Weeping Plate-Trees — Metallic Lightning Roots';
+  const plateCrownGeometry = new THREERef.DodecahedronGeometry(1, 0);
+  const plateCrownMaterial = new THREERef.MeshStandardMaterial({
+    color: 0x1e241b, roughness: 0.5, flatShading: true
+  });
+  const plateCrowns = new THREERef.InstancedMesh(plateCrownGeometry, plateCrownMaterial, 140);
+  plateCrowns.name = 'Weeping Plate-Trees — Wind-Swept Armour Canopies';
+
+  const bulbGeometry = new THREERef.SphereGeometry(1, 10, 8);
+  const bulbMaterial = new THREERef.MeshStandardMaterial({
+    color: 0x3a1c38, emissive: 0x1a0826, emissiveIntensity: 0.8,
+    roughness: 0.3, metalness: 0.1
+  });
+  const lightningBulbs = new THREERef.InstancedMesh(bulbGeometry, bulbMaterial, 260);
+  lightningBulbs.name = 'Fleshy Lightning-Bulbs';
+  const bulbHomes = [];
+
+  const veinMossGeometry = new THREERef.TorusKnotGeometry(1.5, 0.08, 32, 6, 2, 3);
+  veinMossGeometry.rotateX(Math.PI / 2);
+  veinMossGeometry.scale(1, 0.2, 1);
+  const veinMossMaterial = new THREERef.MeshStandardMaterial({
+    color: 0x1b3b4b, emissive: 0x004466, emissiveIntensity: 0.7, roughness: 0.4
+  });
+  const veinMoss = new THREERef.InstancedMesh(veinMossGeometry, veinMossMaterial, 420);
+  veinMoss.name = 'Vein-Moss — Creeping Electric Blue Networks';
+
+  // Local rock families unique to Tempestas-4: oxidised basalt and silicon shards.
+  const nativeRockGeometry = new THREERef.DodecahedronGeometry(1, 0);
+  const nativeRockMaterial = new THREERef.MeshStandardMaterial({
+    color: 0x514b45, roughness: 0.96, metalness: 0.18, flatShading: true
+  });
+  const nativeRocks = new THREERef.InstancedMesh(nativeRockGeometry, nativeRockMaterial, 1500);
+  nativeRocks.name = 'Tempestas-4 Native Oxidised Basalt Boulders';
+  const siliconShardGeometry = new THREERef.OctahedronGeometry(1, 0);
+  const siliconShardMaterial = new THREERef.MeshStandardMaterial({
+    color: 0x718b91, roughness: 0.32, metalness: 0.62,
+    emissive: 0x102d36, emissiveIntensity: 0.35, flatShading: true
+  });
+  const siliconShards = new THREERef.InstancedMesh(siliconShardGeometry, siliconShardMaterial, 420);
+  siliconShards.name = 'Tempestas-4 Silicon Outcrop Shards';
+
   let grassCount = 0, fruitCount = 0, crystalCount = 0, bubbleCount = 0;
   let fungusCount = 0, flowerCount = 0;
+  let plateTreeCount = 0, plateRootCount = 0, bulbCount = 0, veinMossCount = 0;
+  let nativeRockCount = 0, siliconShardCount = 0;
   const collectedFruits = new Uint8Array(88);
   const fruitMatrix = new THREERef.Matrix4();
   const fruitPosition = new THREERef.Vector3();
@@ -232,6 +287,101 @@ export function createSurfaceEcology(THREERef, planetGroup, radius, geographyTex
     flowers.setColorAt(flowerCount - 1, new THREERef.Color().setHSL(0.42 + random() * 0.28, 0.72, 0.48 + random() * 0.18));
   }
 
+  // Southern shield forests: broad, low, wind-bent trees with four metallic roots.
+  attempts = 0;
+  while (plateTreeCount < 140 && attempts < 36000) {
+    attempts++;
+    const lon = (random() - 0.5) * Math.PI * 2;
+    const lat = -0.22 - random() * 0.95;
+    const biome = sampleBiome(lon, lat);
+    if (biome[0] < 0.72 || biome[1] < 0.22) continue;
+    const direction = new THREERef.Vector3(Math.cos(lat)*Math.cos(lon),Math.sin(lat),Math.cos(lat)*Math.sin(lon));
+    const groundHeight = terrainSampler.getHeight(direction);
+    if (groundHeight < 8 || groundHeight > 420) continue;
+    const yaw = random() * Math.PI * 2;
+    const lean = (random() - 0.5) * 0.34;
+    place(plateTrunks, plateTreeCount, lon, lat, groundHeight + 8.5,
+      [2.4 + random() * 1.0, 2.5 + random() * 0.7, 2.4 + random() * 1.0], yaw);
+    place(plateCrowns, plateTreeCount, lon, lat, groundHeight + 20 + random() * 3,
+      [18 + random() * 8, 6 + random() * 3, 15 + random() * 7], yaw + lean);
+    for (let root = 0; root < 4; root++) {
+      const angle = yaw + root * Math.PI * 0.5;
+      const rootLon = lon + Math.cos(angle) * 0.0018;
+      const rootLat = THREERef.MathUtils.clamp(lat + Math.sin(angle) * 0.0018, -1.48, 1.48);
+      place(plateRoots, plateRootCount++, rootLon, rootLat, groundHeight + 2.2,
+        [1.3, 0.9, 1.3], angle);
+    }
+    plateTreeCount++;
+  }
+
+  // Acidic lowland wetlands: pulsing fleshy capacitors and blue conductive moss.
+  attempts = 0;
+  while (bulbCount < 260 && attempts < 30000) {
+    attempts++;
+    const lon = (random() - 0.5) * Math.PI * 2;
+    const lat = (random() - 0.5) * 1.45;
+    const biome = sampleBiome(lon, lat);
+    if (biome[0] < 0.74 || biome[1] < 0.28) continue;
+    const direction = new THREERef.Vector3(Math.cos(lat)*Math.cos(lon),Math.sin(lat),Math.cos(lat)*Math.sin(lon));
+    const groundHeight = terrainSampler.getHeight(direction);
+    if (groundHeight < 3 || groundHeight > 115) continue;
+    const scale = 0.85 + random() * 0.65;
+    place(lightningBulbs, bulbCount, lon, lat, groundHeight + 9,
+      [10 * scale, 8 * scale, 10 * scale], random() * Math.PI * 2);
+    bulbHomes.push({lon,lat,height:groundHeight + 9,scale,phase:random()*Math.PI*2});
+    bulbCount++;
+  }
+
+  attempts = 0;
+  while (veinMossCount < 420 && attempts < 42000) {
+    attempts++;
+    const lon = (random() - 0.5) * Math.PI * 2;
+    const lat = (random() - 0.5) * 1.5;
+    const biome = sampleBiome(lon, lat);
+    if (biome[0] < 0.70 || biome[1] < 0.25) continue;
+    const direction = new THREERef.Vector3(Math.cos(lat)*Math.cos(lon),Math.sin(lat),Math.cos(lat)*Math.sin(lon));
+    const groundHeight = terrainSampler.getHeight(direction);
+    if (groundHeight < 2 || groundHeight > 160) continue;
+    const scale = 3.5 + random() * 3.5;
+    place(veinMoss, veinMossCount++, lon, lat, groundHeight + 2.5,
+      [scale, scale * 0.22, scale], random() * Math.PI * 2);
+  }
+
+  // Rocks cover exposed land; sharp silicon shards favour elevated rocky terrain.
+  attempts = 0;
+  while (nativeRockCount < 1500 && attempts < 52000) {
+    attempts++;
+    const lon = (random() - 0.5) * Math.PI * 2;
+    const lat = Math.asin(random() * 2 - 1);
+    const biome = sampleBiome(lon, lat);
+    if (biome[0] < 0.70) continue;
+    const direction = new THREERef.Vector3(Math.cos(lat)*Math.cos(lon),Math.sin(lat),Math.cos(lat)*Math.sin(lon));
+    const groundHeight = terrainSampler.getHeight(direction);
+    if (groundHeight < 4) continue;
+    const size = 3 + Math.pow(random(), 2.2) * 18;
+    place(nativeRocks, nativeRockCount, lon, lat, groundHeight + size * 0.38,
+      [size * (0.8 + random()*0.5), size * (0.55 + random()*0.7), size * (0.8 + random()*0.5)], random()*Math.PI);
+    nativeRocks.setColorAt(nativeRockCount, new THREERef.Color().setHSL(0.07 + random()*0.08, 0.10 + random()*0.16, 0.22 + random()*0.16));
+    nativeRockCount++;
+  }
+
+  attempts = 0;
+  while (siliconShardCount < 420 && attempts < 26000) {
+    attempts++;
+    const lon = (random() - 0.5) * Math.PI * 2;
+    const lat = Math.asin(random() * 2 - 1);
+    const biome = sampleBiome(lon, lat);
+    if (biome[0] < 0.76 || biome[2] < 0.34) continue;
+    const direction = new THREERef.Vector3(Math.cos(lat)*Math.cos(lon),Math.sin(lat),Math.cos(lat)*Math.sin(lon));
+    const groundHeight = terrainSampler.getHeight(direction);
+    if (groundHeight < 55) continue;
+    const size = 5 + random() * 13;
+    place(siliconShards, siliconShardCount, lon, lat, groundHeight + size * 0.55,
+      [size * 0.48, size * (1.2 + random()*0.8), size * 0.48], random()*Math.PI);
+    siliconShards.setColorAt(siliconShardCount, new THREERef.Color().setHSL(0.48 + random()*0.08, 0.16 + random()*0.24, 0.38 + random()*0.18));
+    siliconShardCount++;
+  }
+
   attempts = 0;
   while (bubbleCount < 180 && attempts < 20000) {
     attempts++;
@@ -279,7 +429,8 @@ export function createSurfaceEcology(THREERef, planetGroup, radius, geographyTex
   const spores = new THREERef.Points(sporeGeometry, sporeMaterial);
   spores.name = 'Tempestas-4 Floating Bioluminescent Spores';
 
-  for (const mesh of [grass, fruits, crystals, bubbles, fungusStems, fungusCaps, flowers, spores]) {
+  for (const mesh of [grass, fruits, crystals, bubbles, fungusStems, fungusCaps, flowers,
+    plateTrunks, plateRoots, plateCrowns, lightningBulbs, veinMoss, nativeRocks, siliconShards, spores]) {
     mesh.frustumCulled = false;
     mesh.castShadow = false;
     mesh.receiveShadow = false;
@@ -319,7 +470,9 @@ export function createSurfaceEcology(THREERef, planetGroup, radius, geographyTex
 
   const counts = {
     grass: grassCount, fruits: fruitCount, crystals: crystalCount, bubbles: bubbleCount,
-    fungi: fungusCount, flowers: flowerCount, spores: sporePlaced
+    fungi: fungusCount, flowers: flowerCount, spores: sporePlaced,
+    plateTrees: plateTreeCount, lightningBulbs: bulbCount, veinMoss: veinMossCount,
+    nativeRocks: nativeRockCount, siliconShards: siliconShardCount
   };
   let time = 0;
   let bubbleElapsed = 0;
@@ -368,7 +521,25 @@ export function createSurfaceEcology(THREERef, planetGroup, radius, geographyTex
       fungusStems.visible = nearSurface;
       fungusCaps.visible = nearSurface;
       flowers.visible = nearSurface;
+      plateTrunks.visible = nearSurface;
+      plateRoots.visible = nearSurface;
+      plateCrowns.visible = nearSurface;
+      lightningBulbs.visible = nearSurface;
+      veinMoss.visible = nearSurface;
+      nativeRocks.visible = nearSurface;
+      siliconShards.visible = nearSurface;
       spores.visible = nearSurface;
+      // Slow biological pulse; update only the small bulb population.
+      for (let i = 0; i < bulbCount; i++) {
+        const home = bulbHomes[i];
+        const pulse = home.scale * (1 + Math.sin(time * 3 + home.phase) * 0.08);
+        place(lightningBulbs, i, home.lon, home.lat, home.height,
+          [10 * pulse, 8 * pulse, 10 * pulse], home.phase);
+      }
+      if (bulbCount) lightningBulbs.instanceMatrix.needsUpdate = true;
+      bulbMaterial.emissiveIntensity = 0.55 + (1 - daylight) * 0.9 + stormIntensity * 1.1
+        + (0.5 + 0.5 * Math.sin(time * 2.4)) * 0.35;
+      veinMossMaterial.emissiveIntensity = 0.35 + (1 - daylight) * 1.2 + stormIntensity * 0.8;
       fungusCapMaterial.emissiveIntensity = 0.65 + (1 - daylight) * 1.25 + stormIntensity * 0.7;
       flowerMaterial.emissiveIntensity = 0.8 + (1 - daylight) * 1.6 + stormIntensity * 0.55;
       if (grassMaterial.userData.ecologyShader) {
@@ -418,7 +589,8 @@ export function createSurfaceEcology(THREERef, planetGroup, radius, geographyTex
       });
     },
     dispose() {
-      for (const mesh of [grass, fruits, crystals, bubbles, fungusStems, fungusCaps, flowers, spores]) {
+      for (const mesh of [grass, fruits, crystals, bubbles, fungusStems, fungusCaps, flowers,
+        plateTrunks, plateRoots, plateCrowns, lightningBulbs, veinMoss, nativeRocks, siliconShards, spores]) {
         planetGroup.remove(mesh);
         mesh.dispose?.();
         mesh.geometry.dispose();
