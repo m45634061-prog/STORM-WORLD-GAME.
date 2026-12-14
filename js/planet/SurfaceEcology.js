@@ -6,7 +6,7 @@ import { createTerrainHeightSampler } from './TerrainHeightSampler.js';
  * All vegetation, fruit, crystals and ocean gas bubbles use InstancedMesh.
  * The layer is disabled at orbital distance and becomes visible near the surface.
  */
-export function createSurfaceEcology(THREERef, planetGroup, radius, geographyTexture) {
+export function createSurfaceEcology(THREERef, planetGroup, radius, geographyTexture, tectonics = null) {
   const canvas = geographyTexture?.image;
   if (!canvas || !canvas.getContext) {
     console.warn('Tempestas-4 ecology: geography canvas unavailable; surface life skipped.');
@@ -20,7 +20,7 @@ export function createSurfaceEcology(THREERef, planetGroup, radius, geographyTex
   const dummy = new THREERef.Object3D();
   const up = new THREERef.Vector3(0, 1, 0);
   const tempNormal = new THREERef.Vector3();
-  const terrainSampler = createTerrainHeightSampler(geographyTexture, 1.25);
+  const terrainSampler = createTerrainHeightSampler(geographyTexture, tectonics, 1.25);
   let seed = 741903;
   const random = () => {
     seed = (seed * 1664525 + 1013904223) >>> 0;
@@ -177,10 +177,81 @@ export function createSurfaceEcology(THREERef, planetGroup, radius, geographyTex
   const siliconShards = new THREERef.InstancedMesh(siliconShardGeometry, siliconShardMaterial, 420);
   siliconShards.name = 'Tempestas-4 Silicon Outcrop Shards';
 
+  // Distinct regional landmarks: caves, acid wetlands, rift vents and silicon groves.
+  const caveInteriorGeometry = new THREERef.CircleGeometry(1, 18);
+  caveInteriorGeometry.rotateX(-Math.PI / 2);
+  const caveInteriorMaterial = new THREERef.MeshBasicMaterial({color:0x03060b,side:THREERef.DoubleSide});
+  const caveInteriors = new THREERef.InstancedMesh(caveInteriorGeometry,caveInteriorMaterial,22);
+  caveInteriors.name = 'Tempestas-4 · Deep basalt cave mouths';
+  const caveRimGeometry = new THREERef.TorusGeometry(1,0.22,8,18);
+  caveRimGeometry.rotateX(-Math.PI / 2);
+  const caveRimMaterial = new THREERef.MeshStandardMaterial({color:0x343a40,roughness:0.92,metalness:0.22});
+  const caveRims = new THREERef.InstancedMesh(caveRimGeometry,caveRimMaterial,22);
+  caveRims.name = 'Tempestas-4 · Fractured cave rims';
+
+  const toxicPoolGeometry = new THREERef.CircleGeometry(1,24);
+  toxicPoolGeometry.rotateX(-Math.PI / 2);
+  const toxicPoolMaterial = new THREERef.MeshStandardMaterial({
+    color:0x6b9d32,emissive:0x28c915,emissiveIntensity:0.9,
+    roughness:0.22,metalness:0.08,transparent:true,opacity:0.86,side:THREERef.DoubleSide
+  });
+  const toxicPools = new THREERef.InstancedMesh(toxicPoolGeometry,toxicPoolMaterial,96);
+  toxicPools.name = 'Tempestas-4 · Toxic acid marsh pools';
+  const toxicRimGeometry = new THREERef.RingGeometry(0.82,1,24);
+  toxicRimGeometry.rotateX(-Math.PI / 2);
+  const toxicRimMaterial = new THREERef.MeshStandardMaterial({
+    color:0x9be94b,emissive:0x4cff28,emissiveIntensity:0.65,
+    roughness:0.3,transparent:true,opacity:0.72,side:THREERef.DoubleSide
+  });
+  const toxicRims = new THREERef.InstancedMesh(toxicRimGeometry,toxicRimMaterial,96);
+
+  const ventGeometry = new THREERef.ConeGeometry(1,1,6);
+  const ventMaterial = new THREERef.MeshStandardMaterial({
+    color:0x53362e,emissive:0xff4a0b,emissiveIntensity:1.25,roughness:0.72,metalness:0.18
+  });
+  const thermalVents = new THREERef.InstancedMesh(ventGeometry,ventMaterial,58);
+  thermalVents.name = 'Tempestas-4 · Active tectonic thermal vents';
+  const ventGlowGeometry = new THREERef.RingGeometry(0.7,1,18);
+  ventGlowGeometry.rotateX(-Math.PI / 2);
+  const ventGlowMaterial = new THREERef.MeshBasicMaterial({
+    color:0xff6b1a,transparent:true,opacity:0.62,blending:THREERef.AdditiveBlending,
+    depthWrite:false,side:THREERef.DoubleSide
+  });
+  const ventGlows = new THREERef.InstancedMesh(ventGlowGeometry,ventGlowMaterial,58);
+
+  const carnivoreGeometry = new THREERef.IcosahedronGeometry(1,1);
+  const carnivoreMaterial = new THREERef.MeshStandardMaterial({
+    color:0x64264e,emissive:0xa80c5e,emissiveIntensity:0.82,roughness:0.38,metalness:0.12
+  });
+  const carnivorousPlants = new THREERef.InstancedMesh(carnivoreGeometry,carnivoreMaterial,180);
+  carnivorousPlants.name = 'Tempestas-4 · Snap-jaw carnivorous flora';
+
+  const siliconForestGeometry = new THREERef.ConeGeometry(1,1,7);
+  const siliconForestMaterial = new THREERef.MeshStandardMaterial({
+    color:0x38656a,metalness:0.72,roughness:0.26,emissive:0x0b5361,emissiveIntensity:0.52
+  });
+  const siliconForest = new THREERef.InstancedMesh(siliconForestGeometry,siliconForestMaterial,64);
+  siliconForest.name = 'Tempestas-4 · Tall crystalline silicon forest';
+
+  const monolithGeometry = new THREERef.OctahedronGeometry(1,0);
+  const monolithMaterial = new THREERef.MeshStandardMaterial({
+    color:0x242b3a,metalness:0.78,roughness:0.28,emissive:0x2925a8,emissiveIntensity:0.72
+  });
+  const discoveryMonoliths = new THREERef.InstancedMesh(monolithGeometry,monolithMaterial,10);
+  discoveryMonoliths.name = 'Tempestas-4 · Rare remote discovery monoliths';
+
+  const valleyFogGeometry = new THREERef.SphereGeometry(1,8,6);
+  const valleyFogMaterial = new THREERef.MeshBasicMaterial({
+    color:0xb7d6df,transparent:true,opacity:0.075,depthWrite:false,side:THREERef.DoubleSide
+  });
+  const valleyFogBanks = new THREERef.InstancedMesh(valleyFogGeometry,valleyFogMaterial,28);
+  valleyFogBanks.name = 'Tempestas-4 · Low fog valley banks';
+
   let grassCount = 0, fruitCount = 0, crystalCount = 0, bubbleCount = 0;
   let fungusCount = 0, flowerCount = 0;
   let plateTreeCount = 0, plateRootCount = 0, bulbCount = 0, veinMossCount = 0;
   let nativeRockCount = 0, siliconShardCount = 0;
+  let caveCount=0,toxicPoolCount=0,ventCount=0,carnivoreCount=0,siliconForestCount=0,monolithCount=0,fogBankCount=0;
   const collectedFruits = new Uint8Array(88);
   const fruitMatrix = new THREERef.Matrix4();
   const fruitPosition = new THREERef.Vector3();
