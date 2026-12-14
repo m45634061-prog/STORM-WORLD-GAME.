@@ -305,14 +305,25 @@ function createGeographyMask() {
           islands=Math.max(islands,1-smooth(0.70,1.22,d));
         }
       }
-      const polarNorth=smooth(1.30,1.47,lat);
-      // Fractured southern polar plateau: its edge varies by longitude instead of forming a circle.
-      const polarEdge=1.27
-        +0.105*Math.sin(lon*2.7+0.8)
-        +0.062*Math.sin(lon*5.3-1.4)
-        +0.035*Math.cos(lon*9.1+0.5)
-        +0.018*Math.sin(lon*15.7);
-      const polarSouth=smooth(polarEdge,polarEdge+0.105,-lat);
+      // Both polar continents use longitude-dependent, multi-scale coastlines.
+      // Strong low-frequency lobes create broad peninsulas and embayments; finer
+      // harmonics break the edge without producing a circular cap or jagged noise.
+      const northPolarEdge=1.285
+        +0.145*Math.sin(lon*2.0+0.45)
+        +0.092*Math.cos(lon*3.0-1.1)
+        +0.052*Math.sin(lon*5.0+2.0)
+        +0.026*Math.cos(lon*8.0-0.3)
+        +0.012*Math.sin(lon*13.0+1.7);
+      const polarNorth=smooth(northPolarEdge,northPolarEdge+0.095,lat);
+      // Southern land is broader but deeply indented, with several long irregular
+      // capes and open bays rather than a near-perfect circular Antarctic disk.
+      const southPolarEdge=1.255
+        +0.175*Math.sin(lon*2.0-0.7)
+        +0.105*Math.cos(lon*3.0+1.4)
+        +0.058*Math.sin(lon*5.0-1.8)
+        +0.032*Math.cos(lon*8.0+0.6)
+        +0.014*Math.sin(lon*14.0-0.9);
+      const polarSouth=smooth(southPolarEdge,southPolarEdge+0.10,-lat);
       const land=THREE.MathUtils.clamp(Math.max(north?1:0,south?1:0,rear?1:0,islands*0.96,polarNorth,polarSouth),0,1);
 
       // Biomes are encoded into the mask's green/blue channels:
