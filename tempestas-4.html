@@ -1572,7 +1572,8 @@ lodElapsed += delta;
     const count = patch => { if (patch.children) patch.children.forEach(count); else active++; };
     lod.roots.forEach(count);
 }
-  if(exploring)renderer.render(exploreScene,exploreCamera);\n  else renderer.render(scene,camera);
+  if(exploring)renderer.render(exploreScene,exploreCamera);
+  else renderer.render(scene,camera);
 }
 animate();
 document.getElementById('loading').remove();
