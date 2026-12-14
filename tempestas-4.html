@@ -1893,7 +1893,8 @@ function animate() {
     exploreSun.position.copy(exploreCamera.position).addScaledVector(sunDirectionWorld,10000);
     exploreSun.target.position.copy(exploreCamera.position);
     exploreSun.target.updateMatrixWorld(true);
-    exploreSun.intensity=2.1;
+    // Keep Tempestas' existing moonlit lighting; flat worlds visibly darken at night.
+    exploreSun.intensity=activeExplorePlanetId==='tempestas'?2.1:(0.08+2.02*localDaylight);
     exploreHemisphere.intensity=0.025+1.15*localDaylight;
     const daylightBlend=THREE.MathUtils.smoothstep(localDaylight,0.02,0.88);
     exploreSkyColor.copy(exploreNightColor).lerp(exploreDayColor,daylightBlend);
@@ -1901,7 +1902,7 @@ function animate() {
       exploreSkyColor.lerp(exploreTwilightColor,1-THREE.MathUtils.smoothstep(localDaylight,0.02,0.42));
     }
     exploreScene.background.copy(exploreSkyColor);
-    if(exploreFog)exploreFog.color.copy(exploreSkyColor);
+    if(exploreScene.fog)exploreScene.fog.color.copy(exploreSkyColor);
     exploreSkyRoot.position.copy(exploreCamera.position);
     exploreSkyRoot.visible=localDaylight<0.20;
     exploreCelestialRoot.position.copy(exploreCamera.position);
