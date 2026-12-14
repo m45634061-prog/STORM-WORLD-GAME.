@@ -1027,7 +1027,7 @@ exploreWorld.name = 'Independent exploration terrain · Other planets only';
 exploreScene.add(exploreWorld);
 const exploreSkyRoot = new THREE.Group();
 exploreSkyRoot.name = 'Tempestas-4 · camera-centred star sphere';
-exploreSkyRoot.scale.setScalar(8);
+exploreSkyRoot.scale.setScalar(16); // Keep all stars behind the moon's farthest orbital position.
 exploreSkyRoot.visible = false;
 exploreScene.add(exploreSkyRoot);
 let exploreSkyStats = null;
