@@ -1046,6 +1046,7 @@ function exploreSurfaceNormal(x,z){
 }
 function regenerateExploreTerrain(seed128, physics, planetId){
   explorePlanetSeed128=seed128; explorePlanetPhysics=physics; activeExplorePlanetId=planetId;
+  exploreSurfaceRadius=Math.max(1000,physics.radiusKm*1000);
   exploreRandom=createPlanetRandom(seed128);
   exploreTerrainShape=createExploreTerrainShape(exploreRandom,physics);
   while(exploreWorld.children.length){
