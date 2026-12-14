@@ -989,8 +989,9 @@ function setExploreCamera(){
   scene.position.copy(playerWorldPosition).negate();
   scene.updateMatrixWorld(true);
 
-  const target=worldUp.clone().multiplyScalar(1.05);
-  const orbitDistance=8.0;
+  // Keep the third-person camera safely above uneven terrain and shader/CPU height differences.
+  const target=worldUp.clone().multiplyScalar(1.8);
+  const orbitDistance=28.0;
   const cameraHeight=orbitDistance*Math.sin(pitch);
   const cameraBack=orbitDistance*Math.cos(pitch);
   camera.up.copy(worldUp);
@@ -1056,7 +1057,7 @@ function startExploration(){
     moonDirection: material.uniforms.uMoonDir.value
   });
   playerPosition.copy(spawnDirection).multiplyScalar(RADIUS+spawnSurface.surfaceHeight+0.08);
-  yaw=0;pitch=0.32;verticalSpeed=0;
+  yaw=0;pitch=0.66;verticalSpeed=0;
   camera.near=0.1;camera.far=100000;camera.updateProjectionMatrix();
   controls.enabled=false;exploring=true;surfaceWorldRoot.userData.explorationActive=true;astronaut.visible=true;
   exploreHud.style.display='block';exploreCrosshair.style.display='block';exploreHint.style.display='block';
