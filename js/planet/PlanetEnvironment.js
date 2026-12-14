@@ -76,8 +76,9 @@ export class PlanetWeatherSystem {
     const blend=1-Math.exp(-deltaSeconds*(requestedStorm>this.currentStormIntensity?0.75:0.55));
     this.currentStormIntensity+=(requestedStorm-this.currentStormIntensity)*blend;
     const stormIntensity=this.currentStormIntensity;
-    const fullMoonAlignment=Math.max(0,Math.cos((clockState.lunarPhase-.5)*Math.PI*2));
-    const tideLevel=3.2+fullMoonAlignment*.6+stormIntensity*this.maxStormSurge+lunarStorm*4.0;
+    // Directional lunar tides are calculated per surface point in the terrain
+    // shader. This value is only the broad atmospheric storm-surge baseline.
+    const tideLevel=3.2+stormIntensity*this.maxStormSurge;
     const cycloneActivity=THREE.MathUtils.smoothstep(stormIntensity,.30,.82);
     const stormDarkness=THREE.MathUtils.smoothstep(stormIntensity,.34,.92);
     this.state={phase:clockState.dayProgress,stage,stormIntensity,tideLevel,cycloneActivity,stormDarkness,sunsetStorm,lunarStorm,lunarPhase:clockState.lunarPhase,yearProgress:clockState.yearProgress};
