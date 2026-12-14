@@ -73,6 +73,20 @@ export function createProceduralPlanetProfile(seed128) {
   const pressureAtm = random() < 0.10
     ? 0
     : Math.pow(10, -1.5 + random() * 2.4);
+  const mix = [0.45 + random() * 0.48, 0.005 + random() * 0.20, 0.001 + random() * 0.12, 0.001 + random() * 0.08];
+  const mixSum = mix.reduce((sum, value) => sum + value, 0);
+  const fractions = mix.map(value => value / mixSum);
+  const atmosphereComposition = Object.freeze({
+    nitrogenPercent: fractions[0] * 100,
+    oxygenPercent: fractions[1] * 100,
+    carbonDioxidePercent: fractions[2] * 100,
+    argonPercent: fractions[3] * 100,
+    otherGasesPercent: Math.max(0, 100 - fractions.reduce((sum, value) => sum + value, 0) * 100)
+  });
+  const partialPressureAtm = Object.freeze({
+    nitrogen: pressureAtm * fractions[0], oxygen: pressureAtm * fractions[1],
+    carbonDioxide: pressureAtm * fractions[2], argon: pressureAtm * fractions[3]
+  });
 
   return Object.freeze({
     seed128: seed128.toLowerCase(),
@@ -84,6 +98,18 @@ export function createProceduralPlanetProfile(seed128) {
     surfaceGravityG,
     surfaceGravityMS2,
     escapeVelocityKmS,
-    surfacePressureAtm: pressureAtm
+    surfacePressureAtm: pressureAtm,
+    atmosphereComposition,
+    partialPressureAtm
   });
+}
+
+
+/** Stable per-planet seed/profile registry for the fictional Asterion system. */
+export function getOrCreatePlanetProfile(planetId) {
+  if (typeof planetId !== 'string' || !/^[a-z0-9-]{2,40}$/i.test(planetId)) {
+    throw new TypeError('A stable planet ID is required.');
+  }
+  const seed128 = getOrCreatePlanetSeed128('storm-world-planet-seed-v1:' + planetId.toLowerCase());
+  return createProceduralPlanetProfile(seed128);
 }
