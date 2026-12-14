@@ -462,14 +462,57 @@ const lod = new PlanetLODManager(planet, {
 
 
 
-// Ocean and continents share one surface; a restrained cool atmospheric rim
-// separates the rocky silhouette from the deep-black star field.
+// Thin atmospheric shell: its light is shaded at the planetary limb only.
+// The star field and scene background remain completely untouched.
+const atmosphereMaterial = new THREE.ShaderMaterial({
+  uniforms: {
+    uSunDirection: { value: new THREE.Vector3(1, 0, 0) },
+    uOpacity: { value: 0.065 }
+  },
+  vertexShader: `
+    varying vec3 vWorldPosition;
+    varying vec3 vWorldNormal;
+    void main() {
+      vec4 worldPosition = modelMatrix * vec4(position, 1.0);
+      vWorldPosition = worldPosition.xyz;
+      vWorldNormal = normalize(mat3(modelMatrix) * normal);
+      gl_Position = projectionMatrix * viewMatrix * worldPosition;
+    }
+  `,
+  fragmentShader: `
+    uniform vec3 uSunDirection;
+    uniform float uOpacity;
+    varying vec3 vWorldPosition;
+    varying vec3 vWorldNormal;
+    void main() {
+      vec3 normal = normalize(vWorldNormal);
+      vec3 viewDirection = normalize(cameraPosition - vWorldPosition);
+      float viewAngle = clamp(dot(normal, viewDirection), 0.0, 1.0);
+      float rim = pow(1.0 - viewAngle, 2.7);
+      float sunFacing = dot(normal, normalize(uSunDirection));
+      float daylight = smoothstep(-0.22, 0.62, sunFacing);
+
+      // Teal daylight fades into a restrained amber twilight at the terminator.
+      vec3 teal = vec3(0.10, 0.39, 0.48);
+      vec3 amber = vec3(0.48, 0.23, 0.11);
+      vec3 atmosphereColor = mix(amber, teal, daylight);
+      float illumination = 0.22 + 0.78 * smoothstep(-0.55, 0.35, sunFacing);
+      float alpha = rim * uOpacity * illumination;
+
+      gl_FragColor = vec4(atmosphereColor, alpha);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }
+  `,
+  side: THREE.BackSide,
+  transparent: true,
+  blending: THREE.AdditiveBlending,
+  depthWrite: false,
+  toneMapped: false
+});
 const atmosphere = new THREE.Mesh(
-  new THREE.SphereGeometry(RADIUS * 1.052, 64, 48),
-  new THREE.MeshBasicMaterial({
-    color: 0x4b806f, side: THREE.BackSide, transparent: true,
-    opacity: 0.065, blending: THREE.AdditiveBlending, depthWrite: false
-  })
+  new THREE.SphereGeometry(RADIUS * 1.052, 96, 64),
+  atmosphereMaterial
 );
 atmosphere.castShadow = false;
 atmosphere.receiveShadow = false;
@@ -995,7 +1038,7 @@ function animate() {
     // when the explorer enters its lower layers.
     const altitude = Math.max(0, camera.position.length() - RADIUS);
     const fade = THREE.MathUtils.clamp(altitude / 120000, 0, 1);
-    atmosphere.material.opacity = 0.004 + 0.061 * fade;
+    atmosphere.material.uniforms.uOpacity.value = 0.004 + 0.061 * fade;
   }
   coronaMaterial.uniforms.uTime.value += delta;
   starSurfaceMaterial.uniforms.uTime.value += delta;
@@ -1079,6 +1122,7 @@ function animate() {
   }
   // Keep the custom terrain shader's directional light synchronized with the moving sun.
   material.uniforms.uLightDirection.value.copy(planet.worldToLocal(starLight.getWorldPosition(new THREE.Vector3())).normalize());
+  atmosphere.material.uniforms.uSunDirection.value.copy(starLight.getWorldPosition(new THREE.Vector3()).sub(planet.getWorldPosition(new THREE.Vector3())).normalize());
   material.uniforms.uTime.value += delta;
   material.uniforms.uSeaLevel.value = environmentState.tideLevel;
   material.uniforms.uTidalAmp.value = 2.0 + (environmentState.lunarStorm||0)*1.8
