@@ -1722,8 +1722,8 @@ function animate() {
   requestAnimationFrame(animate);
   const delta = Math.min(timer.getDelta(), 0.05);
   const simulationDelta = delta * timeScale;
-  else if(rocketFlying) updateRocketFlight(delta);
-  else controls.update();
+  if(rocketFlying) updateRocketFlight(delta);
+  else if(!exploring) controls.update();
   // Keep the surface camera outside the highest terrain envelope. The terrain
   // shader's relief is capped around 500 m, so a 700 m radial clearance is safe.
   if (currentViewMode === 'surface' && !exploring) {
