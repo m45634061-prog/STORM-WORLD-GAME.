@@ -228,7 +228,8 @@ export const planetTerrainFragmentShader = `
     float diffuse=max(dot(surfaceNormal,normalize(uLightDirection)),0.0);
     // ShaderMaterial does not receive Three.js scene lights automatically:
     // this explicit ambient + directional model keeps the night side readable.
-    float terrainLight=0.52+diffuse*1.12;
+    float stormVisibility=mix(1.0,0.075,uStormDarkness);
+    float terrainLight=(0.52+diffuse*1.12)*stormVisibility;
 
     // Broad, slow ocean swells only; derivatives are evaluated before the land/ocean branch.
     float waveA=sin(vPlanetDirection.x*19.0+vPlanetDirection.z*11.0+uTime*0.20);
@@ -252,7 +253,7 @@ export const planetTerrainFragmentShader = `
       float waterSpecular=pow(max(dot(reflected,viewDirection),0.0),56.0)*0.42;
       float fresnel=pow(1.0-max(dot(waterNormal,viewDirection),0.0),3.0)*0.16;
       vec3 oceanBase=uOceanColor*(0.92+diffuse*0.62)+vec3(0.018,0.026,0.034);
-      vec3 oceanColor=oceanBase+vec3(0.34,0.46,0.56)*(waterSpecular+fresnel);
+      vec3 oceanColor=(oceanBase+vec3(0.34,0.46,0.56)*(waterSpecular+fresnel))*mix(1.0,0.10,uStormDarkness);
       gl_FragColor=vec4(oceanColor,1.0);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
@@ -341,6 +342,7 @@ export function createHybridTerrainMaterial({
       uHighlandColor: { value: new THREE.Color(highlandColor) },
       uLightDirection: { value: lightDirection.clone().normalize() },
       uSeaLevel: { value: 0 },
+      uStormDarkness: { value: 0 },
       uTime: { value: 0 }
     },
     vertexShader: planetTerrainVertexShader,
