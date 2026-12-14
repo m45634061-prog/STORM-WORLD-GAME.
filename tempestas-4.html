@@ -946,6 +946,7 @@ systemViewGroup.position.set(-bodySpecs[3].distance*SURFACE_SYSTEM_SCALE,0,0);
 const viewModeControl=document.getElementById('viewModeControl');
 const rocketControl=document.getElementById('rocketControl');
 const systemInfo=document.getElementById('systemInfo');
+let selectedExplorePlanetSpec=bodySpecs.find(spec=>spec.id==='tempestas')||null;
 let currentViewMode='surface';
     rocketControl.style.display='none';
 let savedSurfaceCamera=null;
@@ -1392,7 +1393,16 @@ function stopExploration(){
   exploreControl.textContent='🚀 استكشاف العالم';
   controls.update();
 }
-exploreControl.addEventListener('click',()=>exploring?stopExploration():startExploration());
+exploreControl.addEventListener('click',()=>{
+  if(exploring){stopExploration();return;}
+  const selected=selectedExplorePlanetSpec;
+  if(selected && selected.id!=='tempestas' && selected.physics){
+    regenerateExploreTerrain(selected.physics.seed128,selected.physics,selected.name);
+  }else{
+    activeExplorePlanetId='tempestas';
+  }
+  startExploration();
+});
 renderer.domElement.addEventListener('click',()=>{
   if(exploring && document.pointerLockElement!==renderer.domElement)renderer.domElement.requestPointerLock();
 });
@@ -1678,7 +1688,10 @@ renderer.domElement.addEventListener('click',event=>{
   systemPointer.y=-(event.clientY/innerHeight)*2+1;
   systemRaycaster.setFromCamera(systemPointer,camera);
   const hit=systemRaycaster.intersectObjects(systemBodies.map(item=>item.mesh),false)[0];
-  if(hit?.object.userData.spec)showSystemInfo(hit.object.userData.spec);
+  if(hit?.object.userData.spec){
+    selectedExplorePlanetSpec=hit.object.userData.spec;
+    showSystemInfo(selectedExplorePlanetSpec);
+  }
 });
 
 const clock = new PlanetaryClock({
