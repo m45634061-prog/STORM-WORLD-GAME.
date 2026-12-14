@@ -381,7 +381,7 @@ const material = createHybridTerrainMaterial({
   lightDirection: new THREE.Vector3(-16000,5200,10500)
 });
 // CPU surface sampler mirrors the same geography and tectonic textures used by the GPU shader.
-const terrainSampler = createTerrainHeightSampler(mask, tectonicMap, 1.25);
+const terrainSampler = createTerrainHeightSampler(mask, tectonics, 1.25);
 const planet = new THREE.Group();
 planet.userData.internalStructure = TEMPESTAS_4_CONFIG.internalStructure;
 planet.userData.tectonics = tectonics.getSummary();
