@@ -83,7 +83,7 @@ export class TectonicEngine {
     const data = new Uint8Array(width * height * 4);
     const direction = new THREERef.Vector3();
     for (let y = 0; y < height; y++) {
-      const latitude = (0.5 - (y + 0.5) / height) * Math.PI;
+      const latitude = ((y + 0.5) / height - 0.5) * Math.PI;
       const cosLat = Math.cos(latitude);
       for (let x = 0; x < width; x++) {
         const longitude = ((x + 0.5) / width - 0.5) * Math.PI * 2;
