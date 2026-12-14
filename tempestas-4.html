@@ -66,6 +66,7 @@ import { TEMPESTAS_4_CONFIG } from './js/planet/planet-config.js';
 import { createTempestasStarfield } from './js/planet/Starfield.js';
 import { createSurfaceEcology } from './js/planet/SurfaceEcology.js';
 import { TectonicEngine } from './js/planet/TectonicEngine.js';
+import { createTerrainHeightSampler } from './js/planet/TerrainHeightSampler.js';
 const RADIUS = TEMPESTAS_4_CONFIG.radiusKm * 1000;
 const GRAVITY = 9.81 * TEMPESTAS_4_CONFIG.surfaceGravityG;
 const host = document.getElementById('view');
@@ -379,6 +380,8 @@ const material = createHybridTerrainMaterial({
   highlandColor: 0x9ba8b5,
   lightDirection: new THREE.Vector3(-16000,5200,10500)
 });
+// CPU surface sampler mirrors the same geography and tectonic textures used by the GPU shader.
+const terrainSampler = createTerrainHeightSampler(mask, tectonicMap, 1.25);
 const planet = new THREE.Group();
 planet.userData.internalStructure = TEMPESTAS_4_CONFIG.internalStructure;
 planet.userData.tectonics = tectonics.getSummary();
@@ -1019,11 +1022,13 @@ function startExploration(){
     Math.sin(spawnLatitude),
     Math.cos(spawnLatitude)*Math.sin(spawnLongitude)
   ).normalize();
-  // Keep the astronaut and camera clearly above the terrain envelope rather
-  // than starting below the shader-displaced continental surface.
-  // Start slightly above the reference sphere; terrain-following height is handled separately.
-  planet.updateMatrixWorld(true);
-  playerPosition.copy(spawnDirection).multiplyScalar(RADIUS+1.56);
+  // Spawn on the same displaced surface rendered by the terrain shader.
+  const spawnSurface = terrainSampler.getSurface(spawnDirection, {
+    seaLevel: material.uniforms.uSeaLevel.value,
+    tidalAmplitude: material.uniforms.uTidalAmp.value,
+    moonDirection: material.uniforms.uMoonDir.value
+  });
+  playerPosition.copy(spawnDirection).multiplyScalar(RADIUS+spawnSurface.surfaceHeight+0.08);
   yaw=0;pitch=0.32;verticalSpeed=0;
   camera.near=0.05;camera.far=10000;camera.updateProjectionMatrix();
   controls.enabled=false;exploring=true;astronaut.visible=true;
@@ -1078,11 +1083,23 @@ function updateAstronaut(delta){
   if(moving)playerMove.normalize();
   const speed=(exploreKeys.has('ShiftLeft')||exploreKeys.has('ShiftRight'))?0.010:0.0055;
   if(moving)playerPosition.addScaledVector(playerMove,speed*delta);
-  verticalSpeed-=0.01128*delta;
-  if(exploreKeys.has('Space')&&playerPosition.length()<=RADIUS+1.501&&verticalSpeed<=0)verticalSpeed=0.018;
-  const nextRadius=playerPosition.length()+verticalSpeed*delta;
-  if(nextRadius<RADIUS+1.50){playerPosition.setLength(RADIUS+1.50);verticalSpeed=0;}
+
+  const direction=playerPosition.clone().normalize();
+  const surface=terrainSampler.getSurface(direction,{
+    seaLevel:material.uniforms.uSeaLevel.value,
+    tidalAmplitude:material.uniforms.uTidalAmp.value,
+    moonDirection:material.uniforms.uMoonDir.value
+  });
+  // The visible ocean surface is the walk/swim boundary over submerged terrain;
+  // land follows its displaced geological height. No artificial energy system is added.
+  const groundRadius=RADIUS+surface.surfaceHeight+0.08;
+  const currentRadius=playerPosition.length();
+  verticalSpeed-= (GRAVITY/1000)*delta;
+  if(exploreKeys.has('Space')&&currentRadius<=groundRadius+0.025&&verticalSpeed<=0)verticalSpeed=0.018;
+  const nextRadius=currentRadius+verticalSpeed*delta;
+  if(nextRadius<groundRadius){playerPosition.setLength(groundRadius);verticalSpeed=0;}
   else playerPosition.setLength(nextRadius);
+
   if(moving){
     const stride=Math.sin(timer.elapsedTime*12)*0.045;
     astronaut.children.forEach((part,index)=>{if(index>=7)part.position.y=0.31+(index%2===0?stride:-stride);});
