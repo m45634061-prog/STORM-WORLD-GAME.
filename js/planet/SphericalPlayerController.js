@@ -160,7 +160,7 @@ export class SphericalPlayerController {
   start() {
     if (this.active) return;
     const spawnDirection = this._findGreenLandDirection();
-    this.surfaceRadius = this.radius + this.terrainSampler.getHeight(spawnDirection) + this.surfaceOffset;
+    this.surfaceRadius = this.radius + Math.max(this.terrainSampler.getHeight(spawnDirection), 3.2) + this.surfaceOffset;
     this.position.copy(spawnDirection).multiplyScalar(this.surfaceRadius);
     this.up.copy(spawnDirection);
     this.heading.set(0, 0, -1).addScaledVector(this.up, this.up.z);
