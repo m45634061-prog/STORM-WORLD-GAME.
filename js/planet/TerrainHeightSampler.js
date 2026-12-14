@@ -33,8 +33,9 @@ export function simplexNoise3(point) {
     const j = p - 49 * Math.floor(p / 196);
     const xIndex = Math.floor(j / 7);
     const yIndex = Math.floor(j - 7 * xIndex);
-    const gx = xIndex * (2/7) + 1/7;
-    const gy = yIndex * (2/7) + 1/7;
+    // GLSL ns.y = (0.5/7) - 1.0; keep the simplex gradient lattice identical.
+    const gx = xIndex * (2/7) - 13/14;
+    const gy = yIndex * (2/7) - 13/14;
     const h = 1 - Math.abs(gx) - Math.abs(gy);
     const sx = (Math.floor(gx) * 2 + 1) * (h <= 0 ? -1 : 0);
     const sy = (Math.floor(gy) * 2 + 1) * (h <= 0 ? -1 : 0);
