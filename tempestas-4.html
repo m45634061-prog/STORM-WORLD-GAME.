@@ -862,7 +862,7 @@ function animate() {
     for(const item of orbitPivots)item.pivot.rotation.y+=simulationDelta*(Math.PI*2/item.period);
   }
   constellationLookupElapsed += delta;
-  if (constellationLookupElapsed >= 0.12) {
+  if (identifyTempestasConstellation && constellationLookupElapsed >= 0.12) {
     constellationLookupElapsed = 0;
     if (updateConstellationVisibility) updateConstellationVisibility(camera, constellationsVisible, lastConstellationCode);
     const region = identifyTempestasConstellation(camera);
