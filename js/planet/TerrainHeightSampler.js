@@ -163,9 +163,7 @@ export function createTerrainHeightSampler(geographyTexture, tectonicTexture, no
   const tectonicSampler = typeof tectonicTexture?.sampleDirection === 'function' ? tectonicTexture : null;
   const tectonicImage = tectonicTexture?.image ?? tectonicTexture?.source?.data;
   const tectonicData = tectonicImage?.data;
-  if (!tectonicSampler && (!tectonicData || !tectonicImage.width || !tectonicImage.height)) {
-    throw new Error('Terrain height sampler needs a tectonic engine or readable DataTexture.');
-  }
+  const hasTectonicTexture = !!(tectonicData && tectonicImage?.width && tectonicImage?.height);
   const sample = (data,width,height,u,v,flipY) => {
     const x=u*width-0.5;
     const y=(flipY ? 1-v : v)*height-0.5;
@@ -189,6 +187,9 @@ export function createTerrainHeightSampler(geographyTexture, tectonicTexture, no
   const getBiome = direction => { const q=uv(direction); return sample(geography.data,geography.width,geography.height,q.u,q.v,true); };
   const getTectonics = direction => {
     if (tectonicSampler) return tectonicSampler.sampleDirection(direction);
+    // Older cached page builds may still pass the DataTexture rather than the engine.
+    // If that texture is not CPU-readable, keep exploration running with neutral tectonic relief.
+    if (!hasTectonicTexture) return [0,0,0];
     const q=uv(direction);
     return sample(tectonicData,tectonicImage.width,tectonicImage.height,q.u,q.v,false);
   };
