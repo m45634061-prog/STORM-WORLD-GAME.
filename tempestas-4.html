@@ -1049,7 +1049,15 @@ function buildIndependentExploreWorld(){
   geometry.rotateX(-Math.PI/2);
   const positions=geometry.attributes.position;
   const colors=[];
-  const low=new THREE.Color(0x485447),mid=new THREE.Color(0x77785d),high=new THREE.Color(0xaaa18a);
+  const palettes={
+    'veyra-1':[0x4b302c,0x876052,0xb88c72],
+    'nerys-2':[0x164d58,0x397f83,0x9ac6b8],
+    'kharon-3':[0x65503a,0xa17a4d,0xd0ad75],
+    'elyndra-5':[0x526d83,0x9db8cb,0xe2eff5],
+    'pyralis-6':[0x40272a,0x8d4030,0xe08a43]
+  };
+  const palette=palettes[activeExplorePlanetId.toLowerCase()]||[0x485447,0x77785d,0xaaa18a];
+  const low=new THREE.Color(palette[0]),mid=new THREE.Color(palette[1]),high=new THREE.Color(palette[2]);
   for(let i=0;i<positions.count;i++){
     const x=positions.getX(i),z=positions.getZ(i);
     const h=exploreTerrainHeight(x,z);
