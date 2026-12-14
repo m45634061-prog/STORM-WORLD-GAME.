@@ -928,8 +928,8 @@ const playerMove=new THREE.Vector3();
 const playerPosition=new THREE.Vector3();
 const astronaut=new THREE.Group();
 astronaut.name='Tempestas surface astronaut';
-const suitMat=new THREE.MeshStandardMaterial({color:0xdce8ed,roughness:0.78,metalness:0.12});
-const darkMat=new THREE.MeshStandardMaterial({color:0x14232d,roughness:0.55,metalness:0.35});
+const suitMat=new THREE.MeshStandardMaterial({color:0xdce8ed,roughness:0.78,metalness:0.12,emissive:0x293943,emissiveIntensity:0.32});
+const darkMat=new THREE.MeshStandardMaterial({color:0x14232d,roughness:0.55,metalness:0.35,emissive:0x101d25,emissiveIntensity:0.28});
 const visorMat=new THREE.MeshStandardMaterial({color:0x071c2b,metalness:0.82,roughness:0.16,emissive:0x063044,emissiveIntensity:0.45});
 const accentMat=new THREE.MeshStandardMaterial({color:0x20d6b1,emissive:0x087e70,emissiveIntensity:0.8,metalness:0.35});
 function astronautPart(geometry,material,x,y,z){
@@ -972,7 +972,10 @@ function startExploration(){
   const geographyPixels=geographyContext.getImageData(0,0,geographyCanvas.width,geographyCanvas.height).data;
   const mapWidth=geographyCanvas.width,mapHeight=geographyCanvas.height;
   let bestSpawn=null,bestSpawnScore=-Infinity;
-  // Search the interior of the main northern continent, away from coasts and ocean.
+  planet.updateMatrixWorld(true);
+  const localSunDirection=planet.worldToLocal(starLight.getWorldPosition(new THREE.Vector3())).normalize();
+  // Search the interior of the main northern continent, away from coasts and ocean,
+  // and prefer a region currently illuminated by Asterion.
   for(let py=112;py<=238;py+=2){
     for(let px=286;px<=510;px+=2){
       const centerIndex=(py*mapWidth+px)*4;
@@ -989,7 +992,12 @@ function startExploration(){
         if(!ringIsLand){coastClearance=radius-4;break;}
       }
       const biomeBonus=geographyPixels[centerIndex+1]*0.0008+geographyPixels[centerIndex+2]*0.0012;
-      const score=coastClearance+biomeBonus;
+      const lon=(px/mapWidth-0.5)*Math.PI*2;
+      const lat=(0.5-py/mapHeight)*Math.PI;
+      const candidateDirection=new THREE.Vector3(Math.cos(lat)*Math.cos(lon),Math.sin(lat),Math.cos(lat)*Math.sin(lon));
+      const daylight=Math.max(0,candidateDirection.dot(localSunDirection));
+      if(daylight<0.18)continue;
+      const score=coastClearance+biomeBonus+daylight*32;
       if(score>bestSpawnScore){bestSpawnScore=score;bestSpawn={x:px,y:py};}
     }
   }
@@ -1004,8 +1012,10 @@ function startExploration(){
   ).normalize();
   // Keep the astronaut and camera clearly above the terrain envelope rather
   // than starting below the shader-displaced continental surface.
-  playerPosition.copy(spawnDirection).multiplyScalar(RADIUS+0.48);
-  yaw=0;pitch=-0.10;verticalSpeed=0;
+  // The terrain shader can raise continental peaks to about 1.45 engine units.
+  // Start above that envelope so the camera and astronaut are not buried in terrain.
+  playerPosition.copy(spawnDirection).multiplyScalar(RADIUS+1.56);
+  yaw=0;pitch=-0.32;verticalSpeed=0;
   camera.near=0.00004;camera.far=100;camera.updateProjectionMatrix();
   controls.enabled=false;exploring=true;astronaut.visible=true;
   exploreHud.style.display='block';exploreCrosshair.style.display='block';exploreHint.style.display='block';
@@ -1061,9 +1071,9 @@ function updateAstronaut(delta){
   playerPosition.addScaledVector(playerMove,speed*delta);
   // Follow the curved planet: gravity always points toward its centre.
   verticalSpeed-=0.01128*delta;
-  if(exploreKeys.has('Space')&&playerPosition.length()<=RADIUS+0.0351&&verticalSpeed<=0)verticalSpeed=0.018;
+  if(exploreKeys.has('Space')&&playerPosition.length()<=RADIUS+1.501&&verticalSpeed<=0)verticalSpeed=0.018;
   const nextRadius=playerPosition.length()+verticalSpeed*delta;
-  if(nextRadius<RADIUS+0.035){playerPosition.setLength(RADIUS+0.035);verticalSpeed=0;}
+  if(nextRadius<RADIUS+1.50){playerPosition.setLength(RADIUS+1.50);verticalSpeed=0;}
   else playerPosition.setLength(nextRadius);
   if(moving){
     const stride=Math.sin(timer.elapsedTime*12)*0.000045;
