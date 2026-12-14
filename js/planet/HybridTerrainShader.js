@@ -157,10 +157,10 @@ export const planetTerrainVertexShader = `
     // Spread uplift across a broad orogenic belt and keep its amplitude compatible
     // with the current global mesh. Narrow, high-amplitude boundary samples caused
     // needle-like continental spikes on the coarse vertex grid.
-    float convergenceBelt=smoothstep(0.16,0.82,vTectonicConvergence);
-    float divergenceBelt=smoothstep(0.18,0.86,vTectonicDivergence);
-    float tectonicUplift=convergenceBelt*smoothstep(0.28,0.72,landMask)*360.0;
-    float tectonicRift=divergenceBelt*150.0;
+    float convergenceBelt=smoothstep(0.10,0.90,vTectonicConvergence);
+    float divergenceBelt=smoothstep(0.12,0.90,vTectonicDivergence);
+    float tectonicUplift=convergenceBelt*smoothstep(0.28,0.72,landMask)*170.0;
+    float tectonicRift=divergenceBelt*95.0;
     inlandRelief=clamp(inlandRelief-basin*22.0+tectonicUplift-tectonicRift,-420.0,1450.0);
     // A wide, submerged shelf eases into low coastal land; no fixed uplift is applied to the whole continent.
     float coastalSlope=smoothstep(0.24,0.76,landMask);
