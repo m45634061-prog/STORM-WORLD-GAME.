@@ -1033,6 +1033,17 @@ function createExploreTerrainShape(random, physics){
 }
 let exploreTerrainShape = createExploreTerrainShape(exploreRandom, explorePlanetPhysics);
 let activeExplorePlanetId = 'independent-explorer';
+let exploreSurfaceRadius=6000000;
+const exploreWorldUp=new THREE.Vector3(0,1,0);
+function exploreSurfacePoint(x,z,height=0){
+  const u=x/exploreSurfaceRadius,v=z/exploreSurfaceRadius;
+  const inv=1/Math.sqrt(1+u*u+v*v);
+  const radial=new THREE.Vector3(u*inv,inv,v*inv);
+  return radial.multiplyScalar(exploreSurfaceRadius+height).add(new THREE.Vector3(0,-exploreSurfaceRadius,0));
+}
+function exploreSurfaceNormal(x,z){
+  return new THREE.Vector3(x/exploreSurfaceRadius,1,z/exploreSurfaceRadius).normalize();
+}
 function regenerateExploreTerrain(seed128, physics, planetId){
   explorePlanetSeed128=seed128; explorePlanetPhysics=physics; activeExplorePlanetId=planetId;
   exploreRandom=createPlanetRandom(seed128);
@@ -1095,14 +1106,15 @@ function buildIndependentExploreWorld(){
   for(let i=0;i<positions.count;i++){
     const x=positions.getX(i),z=positions.getZ(i);
     const h=exploreTerrainHeight(x,z);
-    positions.setY(i,h);
+    const curved=exploreSurfacePoint(x,z,h);
+    positions.setXYZ(i,curved.x,curved.y,curved.z);
     const t=THREE.MathUtils.clamp((h+35)/210,0,1);
     const c=t<0.62?low.clone().lerp(mid,t/0.62):mid.clone().lerp(high,(t-0.62)/0.38);
     colors.push(c.r,c.g,c.b);
   }
   geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
   geometry.computeVertexNormals();
-  const ground=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,metalness:0}));
+  const ground=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,metalness:0,side:THREE.DoubleSide}));
   ground.name='Independent walkable terrain';
   ground.receiveShadow=true;
   exploreWorld.add(ground);
@@ -1117,8 +1129,13 @@ function buildIndependentExploreWorld(){
     const x=(random()-0.5)*(EXPLORE_WORLD_SIZE-500);
     const z=(random()-0.5)*(EXPLORE_WORLD_SIZE-500);
     const scale=3+random()*17;
-    dummy.position.set(x,exploreTerrainHeight(x,z)+scale*0.34,z);
-    dummy.rotation.set(random()*0.7,random()*Math.PI*2,random()*0.7);
+    const rockPoint=exploreSurfacePoint(x,z,exploreTerrainHeight(x,z)+scale*0.34);
+    const rockUp=exploreSurfaceNormal(x,z);
+    dummy.position.copy(rockPoint);
+    dummy.quaternion.setFromUnitVectors(exploreWorldUp,rockUp);
+    dummy.rotateY(random()*Math.PI*2);
+    dummy.rotateX((random()-0.5)*0.7);
+    dummy.rotateZ((random()-0.5)*0.7);
     dummy.scale.set(scale*(0.8+random()*0.6),scale*(0.55+random()*0.7),scale*(0.8+random()*0.6));
     dummy.updateMatrix();
     rocks.setMatrixAt(i,dummy.matrix);
@@ -1134,37 +1151,42 @@ function buildIndependentExploreWorld(){
     const distance=EXPLORE_HALF_SIZE*0.76;
     const radius=230+random()*330;
     const mountain=new THREE.Mesh(new THREE.ConeGeometry(radius,520+random()*720,7),ridgeMaterial);
-    mountain.position.set(Math.cos(angle)*distance,exploreTerrainHeight(Math.cos(angle)*distance,Math.sin(angle)*distance)+mountain.geometry.parameters.height*0.36,Math.sin(angle)*distance);
-    mountain.rotation.y=random()*Math.PI*2;
+    const mx=Math.cos(angle)*distance,mz=Math.sin(angle)*distance;
+    mountain.position.copy(exploreSurfacePoint(mx,mz,exploreTerrainHeight(mx,mz)+mountain.geometry.parameters.height*0.36));
+    mountain.quaternion.setFromUnitVectors(exploreWorldUp,exploreSurfaceNormal(mx,mz));
+    mountain.rotateY(random()*Math.PI*2);
     exploreWorld.add(mountain);
   }
 }
 buildIndependentExploreWorld();
 exploreScene.add(astronaut);
 astronaut.visible=false;
-let explorePlayerX=0,explorePlayerZ=0,exploreVerticalSpeed=0;
+let explorePlayerX=0,explorePlayerZ=0,exploreVerticalSpeed=0,exploreJumpHeight=0;
 function setExploreCamera(){
   const ground=exploreTerrainHeight(explorePlayerX,explorePlayerZ);
-  astronaut.position.x=explorePlayerX;
-  astronaut.position.z=explorePlayerZ;
-  astronaut.rotation.y=yaw;
-  const playerY=astronaut.position.y;
-  const target=new THREE.Vector3(explorePlayerX,playerY+1.35,explorePlayerZ);
+  const normal=exploreSurfaceNormal(explorePlayerX,explorePlayerZ);
+  const playerPoint=exploreSurfacePoint(explorePlayerX,explorePlayerZ,ground+exploreJumpHeight);
+  const east=exploreSurfacePoint(explorePlayerX+1,explorePlayerZ,ground).sub(exploreSurfacePoint(explorePlayerX-1,explorePlayerZ,ground)).normalize();
+  east.addScaledVector(normal,-east.dot(normal)).normalize();
+  const north=new THREE.Vector3().crossVectors(normal,east).normalize();
+  if(north.z>0)north.negate();
+  const forward=east.clone().multiplyScalar(-Math.sin(yaw)).addScaledVector(north,-Math.cos(yaw)).normalize();
+  const right=new THREE.Vector3().crossVectors(forward,normal).normalize();
+  astronaut.position.copy(playerPoint);
+  astronaut.quaternion.setFromUnitVectors(exploreWorldUp,normal);
+  astronaut.rotateY(yaw);
+  const target=playerPoint.clone().addScaledVector(normal,1.35);
   const horizontal=8.5*Math.cos(pitch);
-  exploreCamera.position.set(
-    explorePlayerX+Math.sin(yaw)*horizontal,
-    playerY+1.35+8.5*Math.sin(pitch)+1.1,
-    explorePlayerZ+Math.cos(yaw)*horizontal
-  );
-  exploreCamera.up.set(0,1,0);
+  exploreCamera.position.copy(target).addScaledVector(forward,horizontal).addScaledVector(normal,8.5*Math.sin(pitch)+1.1);
+  exploreCamera.up.copy(normal);
   exploreCamera.lookAt(target);
 }
 function startExploration(){
   if(exploring)return;
   if(currentViewMode!=='surface')setViewMode('surface');
   savedExploreCamera={position:camera.position.clone(),target:controls.target.clone(),near:camera.near,far:camera.far};
-  explorePlayerX=0;explorePlayerZ=0;exploreVerticalSpeed=0;
-  astronaut.position.set(0,exploreTerrainHeight(0,0),0);
+  explorePlayerX=0;explorePlayerZ=0;exploreVerticalSpeed=0;exploreJumpHeight=0;
+  exploreSurfaceRadius=Math.max(1000,explorePlanetPhysics.radiusKm*1000);
   yaw=0;pitch=0.24;
   exploreKeys.clear();
   controls.enabled=false;
@@ -1220,8 +1242,13 @@ document.addEventListener('keyup',event=>exploreKeys.delete(event.code));
 window.addEventListener('blur',()=>exploreKeys.clear());
 function updateAstronaut(delta){
   if(!exploring)return;
-  const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
-  const right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));
+  const normal=exploreSurfaceNormal(explorePlayerX,explorePlayerZ);
+  const east=exploreSurfacePoint(explorePlayerX+1,explorePlayerZ).sub(exploreSurfacePoint(explorePlayerX-1,explorePlayerZ)).normalize();
+  east.addScaledVector(normal,-east.dot(normal)).normalize();
+  const north=new THREE.Vector3().crossVectors(normal,east).normalize();
+  if(north.z>0)north.negate();
+  const forward=east.clone().multiplyScalar(-Math.sin(yaw)).addScaledVector(north,-Math.cos(yaw));
+  const right=new THREE.Vector3().crossVectors(forward,normal).normalize();
   playerMove.set(0,0,0);
   if(exploreKeys.has('KeyW'))playerMove.add(forward);
   if(exploreKeys.has('KeyS'))playerMove.sub(forward);
@@ -1237,12 +1264,10 @@ function updateAstronaut(delta){
   explorePlayerX=THREE.MathUtils.clamp(explorePlayerX,-EXPLORE_HALF_SIZE+100,EXPLORE_HALF_SIZE-100);
   explorePlayerZ=THREE.MathUtils.clamp(explorePlayerZ,-EXPLORE_HALF_SIZE+100,EXPLORE_HALF_SIZE-100);
   const ground=exploreTerrainHeight(explorePlayerX,explorePlayerZ);
-  const feetY=astronaut.position.y;
   exploreVerticalSpeed-=explorePlanetPhysics.surfaceGravityMS2*delta;
-  if(exploreKeys.has('Space')&&feetY<=ground+0.09&&exploreVerticalSpeed<=0)exploreVerticalSpeed=5.8;
-  const nextY=feetY+exploreVerticalSpeed*delta;
-  if(nextY<=ground){exploreVerticalSpeed=0;astronaut.position.y=ground;}
-  else astronaut.position.y=nextY;
+  if(exploreKeys.has('Space')&&exploreJumpHeight<=0.09&&exploreVerticalSpeed<=0)exploreVerticalSpeed=5.8;
+  exploreJumpHeight+=exploreVerticalSpeed*delta;
+  if(exploreJumpHeight<=0){exploreVerticalSpeed=0;exploreJumpHeight=0;}
   if(moving){
     const stride=Math.sin(timer.elapsedTime*12)*0.045;
     astronaut.children.forEach((part,index)=>{if(index>=7)part.position.y=0.31+(index%2===0?stride:-stride);});
