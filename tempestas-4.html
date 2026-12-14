@@ -701,6 +701,7 @@ for(const spec of bodySpecs.filter(item=>item.id!=='tempestas')){
     shardGeometry.setAttribute('position',new THREE.Float32BufferAttribute(shardPositions,3));
     ringSystem.add(new THREE.Points(shardGeometry,new THREE.PointsMaterial({color:0xd8fbff,size:3.2,transparent:true,opacity:.82,depthWrite:false,blending:THREE.AdditiveBlending})));
     ringSystem.scale.setScalar(SURFACE_PLANET_DISPLAY_SCALE);
+    ringSystem.userData.surfaceDisplayScale=true;
     pivot.add(ringSystem);
   }
   const label=makeLabel(spec.name);
@@ -781,6 +782,7 @@ function setViewMode(mode){
     tempestasLabel.visible=true;
     systemViewGroup.scale.setScalar(1);
     for(const entry of systemBodies){if(entry.spec.id!=='tempestas')entry.mesh.scale.setScalar(1);}
+    systemViewGroup.traverse(node=>{if(node.userData.surfaceDisplayScale)node.scale.setScalar(1);});
     camera.position.set(61000,95000,230000);controls.target.set(61000,0,0);
     controls.minDistance=12000;controls.maxDistance=320000;
     viewModeControl.textContent='◉ العودة إلى سطح Tempestas-4';
@@ -791,6 +793,7 @@ function setViewMode(mode){
   }else if(mode==='surface' && currentViewMode!=='surface'){
     systemViewGroup.visible=true;systemViewGroup.scale.setScalar(SURFACE_SYSTEM_SCALE);systemViewGroup.position.set(-bodySpecs[3].distance*SURFACE_SYSTEM_SCALE,0,0);
     for(const entry of systemBodies){if(entry.spec.id!=='tempestas')entry.mesh.scale.setScalar(SURFACE_PLANET_DISPLAY_SCALE);}
+    systemViewGroup.traverse(node=>{if(node.userData.surfaceDisplayScale)node.scale.setScalar(SURFACE_PLANET_DISPLAY_SCALE);});
     for(const child of systemViewGroup.children){if(child.userData.isSurfaceAsteroidBelt)child.visible=true;}
     orbitLineGroup.visible=false;
     tempestasLabel.visible=false;
