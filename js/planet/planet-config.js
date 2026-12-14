@@ -34,8 +34,36 @@ export const TEMPESTAS_4_CONFIG = Object.freeze({
     apparentVisualMagnitudeFromTempestas4: 10.76
   }),
 
-  radiusKm: 5.642,
-  surfaceGravityG: 1.15
+  // Physical-world values are separate from the 1:1000 gameplay representation.
+  physicalRadiusKm: 5642,
+  engineRadiusKm: 5.642,
+  radiusKm: 5.642, // Legacy engine-scale field; keep for existing geometry.
+  surfaceGravityG: 1.15,
+  meanDensityGcm3: 7.15,
+
+  internalStructure: Object.freeze({
+    innerCoreRadiusKm: 1450,
+    outerCoreRadiusKm: 3650,
+    mantleBaseRadiusKm: 5600,
+    oceanicCrustThicknessKm: 8,
+    continentalCrustThicknessKm: 42
+  }),
+
+  timeModel: Object.freeze({
+    physicalDayHours: 18,
+    gameplayDayMinutes: 20,
+    compressionFactor: 54,
+    orbitalYearDays: 216,
+    lunarMonthDays: 18,
+    monthsPerYear: 12,
+    seasonDays: 54
+  }),
+
+  tectonics: Object.freeze({
+    plateCount: 10,
+    model: "spherical-voronoi-euler-pole",
+    velocityUnit: "cm/year"
+  })
 });
 
 export default TEMPESTAS_4_CONFIG;
