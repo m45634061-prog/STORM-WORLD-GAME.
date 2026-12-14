@@ -33,7 +33,7 @@ export function getOrCreatePlanetSeed128(storageKey = 'storm-world-explore-plane
   }
 }
 
-function createSeededRandom(seed) {
+export function createPlanetRandom(seed) {
   if (typeof seed !== 'string' || !/^[0-9a-f]{32}$/i.test(seed)) {
     throw new TypeError('Planet seed must be exactly 128 bits (32 hexadecimal characters).');
   }
@@ -61,7 +61,7 @@ function createSeededRandom(seed) {
  * Atmospheric pressure is an independent seeded property.
  */
 export function createProceduralPlanetProfile(seed128) {
-  const random = createSeededRandom(seed128);
+  const random = createPlanetRandom(seed128);
   const radiusEarth = 0.55 + random() * 1.45;
   const meanDensityGcm3 = 3.4 + random() * 3.5;
   const massEarth = (meanDensityGcm3 / 5.514) * radiusEarth ** 3;
