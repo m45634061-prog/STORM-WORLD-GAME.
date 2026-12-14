@@ -1081,7 +1081,7 @@ document.addEventListener('pointerlockchange',()=>{
 document.addEventListener('mousemove',event=>{
   if(!exploring||document.pointerLockElement!==renderer.domElement)return;
   yaw-=event.movementX*0.0022;
-  pitch=THREE.MathUtils.clamp(pitch-event.movementY*0.0018,-0.15,0.85);
+  pitch=THREE.MathUtils.clamp(pitch-event.movementY*0.0018,-0.20,0.95);
 });
 document.addEventListener('keydown',event=>{
   if(!exploring)return;
@@ -1104,7 +1104,9 @@ function updateAstronaut(delta){
   if(exploreKeys.has('KeyA'))playerMove.sub(right);
   const moving=playerMove.lengthSq()>0;
   if(moving)playerMove.normalize();
-  const speed=(exploreKeys.has('ShiftLeft')||exploreKeys.has('ShiftRight'))?0.010:0.0055;
+  // Movement is measured in metres per second, matching the 1.8 m astronaut
+  // and the planet's metre-scale radius. Keep acceleration frame-rate independent.
+  const speed=(exploreKeys.has('ShiftLeft')||exploreKeys.has('ShiftRight'))?10.0:5.5;
   if(moving)playerPosition.addScaledVector(playerMove,speed*delta);
 
   const direction=playerPosition.clone().normalize();
@@ -1117,8 +1119,9 @@ function updateAstronaut(delta){
   // land follows its displaced geological height. No artificial energy system is added.
   const groundRadius=RADIUS+surface.surfaceHeight+0.08;
   const currentRadius=playerPosition.length();
-  verticalSpeed-= (GRAVITY/1000)*delta;
-  if(exploreKeys.has('Space')&&currentRadius<=groundRadius+0.025&&verticalSpeed<=0)verticalSpeed=0.018;
+  // Spherical gravity and jumping use the same metre/second units as the terrain.
+  verticalSpeed-=GRAVITY*delta;
+  if(exploreKeys.has('Space')&&currentRadius<=groundRadius+0.08&&verticalSpeed<=0)verticalSpeed=5.4;
   const nextRadius=currentRadius+verticalSpeed*delta;
   if(nextRadius<groundRadius){playerPosition.setLength(groundRadius);verticalSpeed=0;}
   else playerPosition.setLength(nextRadius);
