@@ -1071,7 +1071,7 @@ function exploreTerrainHeight(x,z){
     const d=Math.hypot(x-crater.x,z-crater.z)/crater.radius;
     if(d<2.2){
       const bowl=-crater.depth*Math.exp(-d*d*2.8);
-      const rim=crater.depth*0.24*Math.exp(-((d-1.02)/0.16)**2);
+      const rim=crater.depth*0.24*Math.exp(-(((d-1.02)/0.16)**2));
       craterRelief+=bowl+rim;
     }
   }
