@@ -732,12 +732,17 @@ function createAsteroidBelt(name, orbitRadius, count, seed, tint, thickness){
   belt.name=name;
   belt.userData.isSurfaceAsteroidBelt=true;
   const dummy=new THREE.Object3D();
+  const orbitalElements=[];
   let state=seed>>>0;
   const random=()=>{state=(state*1664525+1013904223)>>>0;return state/4294967296;};
+  const referenceOrbitRadius=bodySpecs[3].distance;
+  const referencePeriod=bodySpecs[3].period;
   for(let i=0;i<count;i++){
     const angle=random()*Math.PI*2;
     const radius=orbitRadius+(random()-0.5)*thickness;
     const y=(random()-0.5)*thickness*0.16;
+    // Kepler-like individual orbital periods: inner rocks move faster than outer rocks.
+    const angularSpeed=(Math.PI*2/referencePeriod)*Math.pow(referenceOrbitRadius/radius,1.5);
     dummy.position.set(Math.cos(angle)*radius,y,Math.sin(angle)*radius);
     // Exaggerated presentation scale so the belts are visible from the system-view camera.
     const size=145+random()*260;
@@ -745,7 +750,13 @@ function createAsteroidBelt(name, orbitRadius, count, seed, tint, thickness){
     dummy.rotation.set(random()*Math.PI,random()*Math.PI,random()*Math.PI);
     dummy.updateMatrix();
     belt.setMatrixAt(i,dummy.matrix);
+    orbitalElements.push({
+      angle,radius,y,angularSpeed,
+      scale:dummy.scale.clone(),
+      rotation:dummy.quaternion.clone()
+    });
   }
+  belt.userData.orbitalElements=orbitalElements;
   belt.instanceMatrix.needsUpdate=true;
   systemViewGroup.add(belt);
   return belt;
@@ -898,6 +909,7 @@ timeControl.querySelectorAll('button[data-speed]').forEach(button=>{
 });
 let lodElapsed = 0;
 let constellationLookupElapsed = 0;
+let asteroidOrbitUpdateElapsed = 0;
 function resize() {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
@@ -915,6 +927,27 @@ function animate() {
   starVisual.rotation.y += delta * 0.018;
   // All worlds orbit Asterion continuously, in both surface and system views.
   for(const item of orbitPivots)item.pivot.rotation.y+=simulationDelta*(Math.PI*2/item.period);
+  // Update each asteroid on its own orbit at a throttled cadence to preserve frame rate.
+  asteroidOrbitUpdateElapsed+=simulationDelta;
+  if(asteroidOrbitUpdateElapsed>=0.12){
+    const asteroidDelta=asteroidOrbitUpdateElapsed;
+    asteroidOrbitUpdateElapsed=0;
+    const asteroidDummy=new THREE.Object3D();
+    for(const belt of systemViewGroup.children){
+      const elements=belt.userData.orbitalElements;
+      if(!elements)continue;
+      for(let i=0;i<elements.length;i++){
+        const rock=elements[i];
+        rock.angle+=rock.angularSpeed*asteroidDelta;
+        asteroidDummy.position.set(Math.cos(rock.angle)*rock.radius,rock.y,Math.sin(rock.angle)*rock.radius);
+        asteroidDummy.scale.copy(rock.scale);
+        asteroidDummy.quaternion.copy(rock.rotation);
+        asteroidDummy.updateMatrix();
+        belt.setMatrixAt(i,asteroidDummy.matrix);
+      }
+      belt.instanceMatrix.needsUpdate=true;
+    }
+  }
   // In surface view, keep Tempestas-4 fixed beneath the observer while the whole system
   // follows its orbit: this makes Asterion and the other planets move across the sky naturally.
   if(currentViewMode==='surface'){
