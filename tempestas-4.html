@@ -629,18 +629,19 @@ systemTempestasPivot.name='Tempestas-4 orbital path';
 systemTempestasPivot.userData={spec:bodySpecs[3]};
 addOrbit(bodySpecs[3].distance,0x5ca9a0);
 systemViewGroup.add(systemTempestasPivot);
-systemTempestasPivot.position.set(0,0,0);
+systemTempestasPivot.position.set(bodySpecs[3].distance,0,0);
 planet.scale.setScalar(0.09);
-planet.position.set(bodySpecs[3].distance,0,0);
+planet.position.set(0,0,0);
 systemTempestasPivot.add(planet);
 lunarOrbit.scale.setScalar(0.09);
-lunarOrbit.position.set(bodySpecs[3].distance,0,0);
+lunarOrbit.position.set(0,0,0);
 systemTempestasPivot.add(lunarOrbit);
 const tempestasHit=new THREE.Mesh(new THREE.SphereGeometry(650,24,18),new THREE.MeshBasicMaterial({transparent:true,opacity:0.001,depthWrite:false}));
 tempestasHit.userData.spec=bodySpecs[3];
 systemTempestasPivot.add(tempestasHit);
 const tempestasLabel=makeLabel('Tempestas-4');
-tempestasLabel.position.set(bodySpecs[3].distance,1050,0);
+tempestasLabel.position.set(0,1050,0);
+tempestasLabel.visible=false;
 systemTempestasPivot.add(tempestasLabel);
 systemBodies.push({mesh:tempestasHit,pivot:systemTempestasPivot,spec:bodySpecs[3]});
 orbitPivots.push({pivot:systemTempestasPivot,period:bodySpecs[3].period});
@@ -714,8 +715,9 @@ function setViewMode(mode){
   if(mode==='system' && currentViewMode!=='system'){
     savedSurfaceCamera={position:camera.position.clone(),target:controls.target.clone()};
     systemViewGroup.visible=true;systemViewGroup.position.set(0,0,0);
-    planet.scale.setScalar(0.09);planet.position.set(bodySpecs[3].distance,0,0);systemTempestasPivot.add(planet);
-    lunarOrbit.scale.setScalar(0.09);lunarOrbit.position.set(bodySpecs[3].distance,0,0);systemTempestasPivot.add(lunarOrbit);
+    planet.scale.setScalar(0.09);planet.position.set(0,0,0);systemTempestasPivot.add(planet);
+    lunarOrbit.scale.setScalar(0.09);lunarOrbit.position.set(0,0,0);systemTempestasPivot.add(lunarOrbit);
+    tempestasLabel.visible=true;
     camera.position.set(0,19000,36000);controls.target.set(0,0,0);
     controls.minDistance=6500;controls.maxDistance=62000;
     viewModeControl.textContent='◉ العودة إلى سطح Tempestas-4';
@@ -725,6 +727,7 @@ function setViewMode(mode){
     currentViewMode='system';
   }else if(mode==='surface' && currentViewMode!=='surface'){
     systemViewGroup.visible=true;systemViewGroup.position.set(-bodySpecs[3].distance,0,0);
+    tempestasLabel.visible=false;
     scene.add(planet,lunarOrbit);planet.scale.setScalar(1);planet.position.set(0,0,0);lunarOrbit.scale.setScalar(1);lunarOrbit.position.set(0,0,0);
     camera.position.copy(savedSurfaceCamera?.position||new THREE.Vector3(0,9200,15800));
     controls.target.copy(savedSurfaceCamera?.target||new THREE.Vector3(0,0,0));
