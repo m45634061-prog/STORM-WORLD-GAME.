@@ -356,6 +356,8 @@ const material = createHybridTerrainMaterial({
   lightDirection: new THREE.Vector3(-16000,5200,10500)
 });
 const planet = new THREE.Group();
+planet.userData.internalStructure = TEMPESTAS_4_CONFIG.internalStructure;
+planet.userData.tectonics = tectonics.getSummary();
 scene.add(planet);
 
 // A visible natural satellite follows a 14-minute orbit around Tempestas-4.
