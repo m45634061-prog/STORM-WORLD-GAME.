@@ -184,7 +184,14 @@ export const planetTerrainVertexShader = `
     float moonAlignment=dot(direction,normalize(uMoonDir));
     float tidalShape=0.5*(3.0*moonAlignment*moonAlignment-1.0);
     float localSeaLevel=uSeaLevel+tidalShape*uTidalAmp;
-    float height=max(localSeaLevel,rawHeight);
+    // Smooth positive-part replaces the hard max() cliff at the waterline.
+    // The 8 m transition softens the coast without flattening inland terrain.
+    float shorelineDelta=rawHeight-localSeaLevel;
+    float shorelineBlend=8.0;
+    float smoothLandRise=0.5*(shorelineDelta
+      +sqrt(shorelineDelta*shorelineDelta+shorelineBlend*shorelineBlend))
+      -0.5*shorelineBlend;
+    float height=localSeaLevel+smoothLandRise;
     vLocalSeaLevel=localSeaLevel;
     vMoisture=clamp(0.5+0.32*noise3(terrainDirection*5.2)+0.18*noise3(terrainDirection*13.0),0.0,1.0);
     vVolcanic=clamp(0.5+0.34*noise3(terrainDirection*8.0+vec3(17.0,3.0,9.0)),0.0,1.0);
