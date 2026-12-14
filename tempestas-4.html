@@ -1044,7 +1044,15 @@ function regenerateExploreTerrain(seed128, physics, planetId){
   }
   buildIndependentExploreWorld();
   explorePlanetStats.textContent=planetId+' · Seed '+seed128+' · R '+physics.radiusKm.toFixed(0)+' km · M '+physics.massEarth.toFixed(2)+' M⊕ · g '+physics.surfaceGravityG.toFixed(2)+' g · P '+physics.surfacePressureAtm.toFixed(2)+' atm';
-  const sky= new THREE.Color(palette[2]).lerp(new THREE.Color(0x9bb8c8),THREE.MathUtils.clamp(physics.surfacePressureAtm/2,0.08,0.72));
+  const skyPalette={
+    'veyra-1':[0x4b302c,0x876052,0xb88c72],
+    'nerys-2':[0x164d58,0x397f83,0x9ac6b8],
+    'kharon-3':[0x65503a,0xa17a4d,0xd0ad75],
+    'elyndra-5':[0x526d83,0x9db8cb,0xe2eff5],
+    'pyralis-6':[0x40272a,0x8d4030,0xe08a43]
+  };
+  const skySource=(skyPalette[planetId.toLowerCase()]||[0x485447,0x77785d,0xaaa18a])[2];
+  const sky=new THREE.Color(skySource).lerp(new THREE.Color(0x9bb8c8),THREE.MathUtils.clamp(physics.surfacePressureAtm/2,0.08,0.72));
   if(physics.surfacePressureAtm<=0.01){exploreScene.background.set(0x070b13);exploreScene.fog=null;}
   else{exploreScene.background.copy(sky);exploreScene.fog=new THREE.Fog(sky,1400,5200+Math.min(physics.surfacePressureAtm,3)*1200);}
 }
