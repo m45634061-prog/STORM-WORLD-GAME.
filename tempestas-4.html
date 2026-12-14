@@ -948,17 +948,28 @@ for(const side of [-1,1]){
 }
 scene.add(astronaut);astronaut.visible=false;
 function setExploreCamera(){
+  // Local vertical is the true radial surface normal, not the planet's global Y axis.
   const up=playerPosition.clone().normalize();
-  const yawQ=new THREE.Quaternion().setFromAxisAngle(up,yaw);
-  const forward=playerForward.clone().applyQuaternion(yawQ).projectOnPlane(up).normalize();
+  const alignToSurface=new THREE.Quaternion().setFromUnitVectors(playerUp,up);
+  const yawAroundSurface=new THREE.Quaternion().setFromAxisAngle(up,yaw);
+  const forward=playerForward.clone().applyQuaternion(alignToSurface)
+    .applyQuaternion(yawAroundSurface).projectOnPlane(up).normalize();
   const right=new THREE.Vector3().crossVectors(forward,up).normalize();
-  const lookDir=forward.clone().multiplyScalar(Math.cos(pitch)).addScaledVector(up,Math.sin(pitch)).normalize();
+
+  // Keep the camera horizon level with the local tangent plane and frame the astronaut
+  // from just behind the right shoulder, looking mostly forward rather than down.
   const target=playerPosition.clone().addScaledVector(up,1.45);
-  camera.position.copy(target).addScaledVector(forward,-6.8).addScaledVector(up,2.1);
-  camera.lookAt(target.clone().addScaledVector(lookDir,25));
+  camera.up.copy(up);
+  camera.position.copy(target)
+    .addScaledVector(forward,-8.0)
+    .addScaledVector(up,2.65)
+    .addScaledVector(right,0.42);
+  const lookDirection=forward.clone().addScaledVector(up,-0.045).normalize();
+  camera.lookAt(target.clone().addScaledVector(lookDirection,32));
+
   astronaut.position.copy(playerPosition);
-  astronaut.quaternion.setFromUnitVectors(playerUp,up);
-  astronaut.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(playerUp,yaw));
+  // Apply only radial alignment and yaw around the radial normal; no local X/Z tilt.
+  astronaut.quaternion.copy(yawAroundSurface).multiply(alignToSurface);
   controls.target.copy(target);
 }
 function startExploration(){
