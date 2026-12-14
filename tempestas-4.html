@@ -455,11 +455,10 @@ scene.add(lunarOrbit);
 const ecology = createSurfaceEcology(THREE, planet, RADIUS, mask);
 const lod = new PlanetLODManager(planet, {
   radius: RADIUS,
-  // Keep the entire globe detailed; LOD adds extra detail near the camera.
-  // A 96-segment base keeps distant coastlines and mountain silhouettes smooth.
-  // Nearby patches refine locally, using 64 segments at the first child level.
+  // Keep the globe detailed while refining the small area around the surface camera.
+  // Child patches use a denser 96-vertex grid and one additional local refinement level.
   segments: 128,
-  maxDepth: 5,
+  maxDepth: 6,
   // Distances are metres: use a near-surface threshold compatible with
   // Tempestas-4's 5,642 km radius instead of the old 9 km value.
   splitDistance: 14000,
