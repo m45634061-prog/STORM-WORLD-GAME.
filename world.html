@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>STORM WORLD — Tempestas-4 Surface</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#080b13;color:#f4f1e8;font-family:Arial,sans-serif}canvas{display:block;width:100%;height:100%}
+#loading{position:fixed;inset:0;display:grid;place-items:center;background:#080b13;z-index:20;color:#f3c58b}
+#bar{position:fixed;top:12px;left:12px;right:12px;z-index:5;display:flex;justify-content:space-between;gap:10px;pointer-events:none}.panel{background:#080d18dc;border:1px solid #e5b66a55;border-radius:11px;padding:9px 12px;backdrop-filter:blur(9px);pointer-events:auto}
+#brand{font-weight:800;color:#f6d59a}#readout{font-size:12px;color:#d5e4ef;margin-top:5px}#help{font-size:12px;line-height:1.8;color:#d5e4ef;text-align:center}
+#cross{position:fixed;left:50%;top:50%;width:7px;height:7px;border:1px solid #e7fff7;border-radius:50%;transform:translate(-50%,-50%);z-index:4;pointer-events:none}
+#hint{position:fixed;top:25%;left:50%;transform:translateX(-50%);padding:8px 12px;border-radius:8px;background:#080d18dd;color:#e6f5ff;font-size:12px;z-index:6;pointer-events:none}
+#rocket{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);z-index:5;border:1px solid #e8b86d88;border-radius:9px;background:#1b1710ef;color:#ffe7bb;padding:10px 14px;font-weight:700;opacity:.55}
+#error{display:none;position:fixed;inset:0;z-index:30;background:#10080b;color:#ffb4b4;padding:30px;white-space:pre-wrap}
+</style></head><body>
+<div id="loading">جاري إنشاء سطح Tempestas-4...</div>
+<div id="bar"><div class="panel"><div id="brand">STORM WORLD · TEMPESTAS-4</div><div id="readout">الوقت: --:--</div></div><div class="panel" id="help">W A S D للحركة · Shift للركض · Space للقفز<br>حرّك الفأرة للنظر · انقر لتفعيلها · Esc للتحرير</div></div>
+<div id="cross"></div><div id="hint">عالم السطح المحلي · 20 × 20 كم · مقياس مستقل عن الكرة المدارية</div>
+<button id="rocket" disabled title="يتفعّل بعد دمج نظام بناء الصاروخ والانتقال">🚀 منصة الإطلاق — قيد الربط</button><div id="error"></div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {PlanetaryClock,PlanetWeatherSystem} from './js/planet/PlanetEnvironment.js';
+import {TEMPESTAS_4_CONFIG} from './js/planet/planet-config.js';
+import {createTempestasStarfield} from './js/planet/Starfield.js';
+const $=id=>document.getElementById(id),KEY='storm-world-tempestas-clock-v1',SIZE=20000,HALF=SIZE/2;
+addEventListener('error',e=>{$('error').style.display='block';$('error').textContent='خطأ في عالم السطح: '+e.message;});
+addEventListener('unhandledrejection',e=>{$('error').style.display='block';$('error').textContent='تعذّر تحميل مكوّن: '+(e.reason?.message||e.reason);});
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.8));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;document.body.appendChild(renderer.domElement);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x302538);scene.fog=new THREE.FogExp2(0x49303e,.000045);
+const camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,.1,220000);
+const ambient=new THREE.HemisphereLight(0xc4d5e5,0x3a302e,1.15);scene.add(ambient);
+const sunLight=new THREE.DirectionalLight(0xffd3a0,2.1);scene.add(sunLight);scene.add(sunLight.target);
+const clock=new PlanetaryClock({secondsPerGameHour:TEMPESTAS_4_CONFIG.timeModel.gameplayDayMinutes*60/24,startHour:12,lunarOrbitSeconds:TEMPESTAS_4_CONFIG.timeModel.lunarMonthDays*TEMPESTAS_4_CONFIG.timeModel.gameplayDayMinutes*60,orbitalYearSeconds:TEMPESTAS_4_CONFIG.timeModel.orbitalYearDays*TEMPESTAS_4_CONFIG.timeModel.gameplayDayMinutes*60,timeCompressionFactor:TEMPESTAS_4_CONFIG.timeModel.compressionFactor,physicalDayHours:TEMPESTAS_4_CONFIG.timeModel.physicalDayHours});
+try{const saved=JSON.parse(localStorage.getItem(KEY)||'null');if(saved&&Number.isFinite(saved.elapsed)&&saved.elapsed>=0){clock.elapsed=saved.elapsed;clock.gameHour=(clock.startHour+clock.elapsed/clock.secondsPerGameHour)%24;}}catch(e){console.warn('Shared clock restore unavailable',e);}
+const weather=new PlanetWeatherSystem({scene,sunLight,ambientLight:ambient,dayColor:0x9bb5c9,nightColor:0x080d1c,stormColor:0x211323,maxStormSurge:3.2});
+function hash(x,z){const n=Math.sin(x*127.1+z*311.7+19.19)*43758.5453;return n-Math.floor(n);}
+function noise(x,z){const ix=Math.floor(x),iz=Math.floor(z),fx=x-ix,fz=z-iz,sx=fx*fx*(3-2*fx),sz=fz*fz*(3-2*fz),a=hash(ix,iz),b=hash(ix+1,iz),c=hash(ix,iz+1),d=hash(ix+1,iz+1);return THREE.MathUtils.lerp(THREE.MathUtils.lerp(a,b,sx),THREE.MathUtils.lerp(c,d,sx),sz);}
+function heightAt(x,z){return (noise(x*.00019,z*.00019)-.5)*170+(noise(x*.00072+31,z*.00072-17)-.5)*52+(noise(x*.0021-9,z*.0021+14)-.5)*13+Math.pow(1-Math.abs(noise(x*.00038+72,z*.00038+4)*2-1),3)*95-18;}
+const seg=260,pos=[],col=[],idx=[];
+for(let iz=0;iz<=seg;iz++){const z=-HALF+SIZE*iz/seg;for(let ix=0;ix<=seg;ix++){const x=-HALF+SIZE*ix/seg,y=heightAt(x,z),n=noise(x*.0012,z*.0012),s=noise(x*.003,z*.003),c=new THREE.Color().setHSL(.075+n*.045,.19+n*.16,.16+s*.12);if(y>125)c.lerp(new THREE.Color(0x77706c),Math.min(.7,(y-125)/260));pos.push(x,y,z);col.push(c.r,c.g,c.b);}}
+for(let z=0;z<seg;z++)for(let x=0;x<seg;x++){const a=z*(seg+1)+x,b=a+1,c=a+seg+1,d=c+1;idx.push(a,c,b,b,c,d);}
+const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(col,3));geo.setIndex(idx);geo.computeVertexNormals();
+const ground=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.96,metalness:.05}));scene.add(ground);
+const rockGeo=new THREE.DodecahedronGeometry(1,0),rockMat=new THREE.MeshStandardMaterial({color:0x62514d,roughness:1,flatShading:true}),rocks=new THREE.InstancedMesh(rockGeo,rockMat,1250),dummy=new THREE.Object3D();let seed=481516;const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
+for(let i=0;i<1250;i++){const x=(rand()-.5)*(SIZE-400),z=(rand()-.5)*(SIZE-400),s=2+rand()*15;dummy.position.set(x,heightAt(x,z)+s*.25,z);dummy.scale.set(s*(.7+rand()),s*(.45+rand()),s*(.7+rand()));dummy.rotation.set(rand()*1.4,rand()*Math.PI,rand()*1.4);dummy.updateMatrix();rocks.setMatrixAt(i,dummy.matrix);}scene.add(rocks);
+// Exact same HYG catalogue vectors and constellation geometry as the orbital scene; no coordinate edits.
+const sky=new THREE.Group();scene.add(sky);const skyStats=await createTempestasStarfield(THREE,sky,TEMPESTAS_4_CONFIG);sky.traverse(o=>{if(o.material)(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.fog=false);});
+const sunDisc=new THREE.Mesh(new THREE.SphereGeometry(2100,32,24),new THREE.MeshBasicMaterial({color:0xffd18a,toneMapped:false})),moonDisc=new THREE.Mesh(new THREE.SphereGeometry(920,32,24),new THREE.MeshBasicMaterial({color:0xc8cbd5,toneMapped:false}));scene.add(sunDisc,moonDisc);
+const astronaut=new THREE.Group();scene.add(astronaut);
+const suit=new THREE.MeshStandardMaterial({color:0xd8ddd9,roughness:.48,metalness:.18}),dark=new THREE.MeshStandardMaterial({color:0x18242d,roughness:.65,metalness:.35}),gold=new THREE.MeshStandardMaterial({color:0xd9a84e,metalness:.65,roughness:.28});
+const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.42,.72,5,10),suit);torso.position.y=1.22;astronaut.add(torso);
+const helmet=new THREE.Mesh(new THREE.SphereGeometry(.36,20,16),dark);helmet.position.y=1.98;astronaut.add(helmet);
+const visor=new THREE.Mesh(new THREE.SphereGeometry(.27,16,12),new THREE.MeshStandardMaterial({color:0x397b91,metalness:.6,roughness:.16,emissive:0x08212b}));visor.scale.set(1,.78,.55);visor.position.set(0,2,-.22);astronaut.add(visor);
+for(const side of [-1,1]){const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.14,.55,4,8),suit);leg.position.set(side*.19,.43,0);astronaut.add(leg);const boot=new THREE.Mesh(new THREE.BoxGeometry(.3,.16,.42),dark);boot.position.set(side*.19,.12,-.06);astronaut.add(boot);const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.12,.54,4,8),suit);arm.position.set(side*.49,1.25,0);arm.rotation.z=side*.12;astronaut.add(arm);const shoulder=new THREE.Mesh(new THREE.SphereGeometry(.15,10,8),gold);shoulder.position.set(side*.48,1.58,0);astronaut.add(shoulder);}
+astronaut.position.set(0,heightAt(0,0),0);
+const keys=new Set();let yaw=0,pitch=.18,vy=0,onGround=true;const forward=new THREE.Vector3(),right=new THREE.Vector3(),move=new THREE.Vector3(),target=new THREE.Vector3(),desired=new THREE.Vector3(),sunDir=new THREE.Vector3(),moonDir=new THREE.Vector3(),up=new THREE.Vector3(0,1,0),timer=new THREE.Clock();
+renderer.domElement.addEventListener('click',()=>{if(document.pointerLockElement!==renderer.domElement)renderer.domElement.requestPointerLock();});
+document.addEventListener('pointerlockchange',()=>{$('hint').style.opacity=document.pointerLockElement===renderer.domElement?'0':'1';});
+document.addEventListener('mousemove',e=>{if(document.pointerLockElement!==renderer.domElement)return;yaw-=e.movementX*.002;pitch=THREE.MathUtils.clamp(pitch-e.movementY*.0015,-.28,.72);});
+document.addEventListener('keydown',e=>{if(['KeyW','KeyA','KeyS','KeyD','Space','ShiftLeft','ShiftRight','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();keys.add(e.code);});
+document.addEventListener('keyup',e=>keys.delete(e.code));
+function animate(){requestAnimationFrame(animate);const dt=Math.min(timer.getDelta(),.05),state=clock.update(dt);const storm=weather.update(dt,state);
+if(Math.floor(clock.elapsed)!==Math.floor(clock.elapsed-dt)){try{localStorage.setItem(KEY,JSON.stringify({elapsed:clock.elapsed,savedAt:Date.now()}));}catch(e){}}
+const speed=keys.has('ShiftLeft')||keys.has('ShiftRight')?145:72;forward.set(-Math.sin(yaw),0,-Math.cos(yaw));right.set(Math.cos(yaw),0,-Math.sin(yaw));move.set(0,0,0);if(keys.has('KeyW')||keys.has('ArrowUp'))move.add(forward);if(keys.has('KeyS')||keys.has('ArrowDown'))move.sub(forward);if(keys.has('KeyD')||keys.has('ArrowRight'))move.add(right);if(keys.has('KeyA')||keys.has('ArrowLeft'))move.sub(right);
+if(move.lengthSq()){move.normalize().multiplyScalar(speed*dt);astronaut.position.x+=move.x;astronaut.position.z+=move.z;astronaut.rotation.y=yaw;}
+astronaut.position.x=THREE.MathUtils.clamp(astronaut.position.x,-HALF+30,HALF-30);astronaut.position.z=THREE.MathUtils.clamp(astronaut.position.z,-HALF+30,HALF-30);
+if(keys.has('Space')&&onGround){vy=13;onGround=false;}vy-=24*dt;astronaut.position.y+=vy*dt;const floor=heightAt(astronaut.position.x,astronaut.position.z);if(astronaut.position.y<=floor){astronaut.position.y=floor;vy=0;onGround=true;}
+target.set(astronaut.position.x,astronaut.position.y+1.55,astronaut.position.z);desired.copy(target).add(new THREE.Vector3(-Math.sin(yaw)*8,3.4+pitch*3,-Math.cos(yaw)*8));camera.position.lerp(desired,1-Math.exp(-dt*6));camera.lookAt(target);
+sunDir.copy(state.sunDirection).normalize();sunDisc.position.copy(camera.position).addScaledVector(sunDir,85000);sunLight.position.copy(camera.position).addScaledVector(sunDir,7000);sunLight.target.position.copy(camera.position);
+const phase=state.lunarPhase*Math.PI*2;moonDir.set(Math.cos(phase),Math.sin(phase)*.35,-Math.sin(phase+.7)).normalize();moonDisc.position.copy(camera.position).addScaledVector(moonDir,52000);sky.position.copy(camera.position);
+scene.fog.density=.000035+(storm.stormIntensity||0)*.000085;ambient.intensity=1.25-(storm.stormDarkness||0)*.65;sunLight.intensity=2.2*state.daylight+.18;
+const hh=String(Math.floor(state.hour)).padStart(2,'0'),mm=String(Math.floor((state.hour%1)*60)).padStart(2,'0');$('readout').textContent='الوقت '+hh+':'+mm+' · '+state.seasonName+' · العاصفة '+Math.round((storm.stormIntensity||0)*100)+'%';renderer.render(scene,camera);}
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+$('loading').style.display='none';animate();
+</script></body></html>
