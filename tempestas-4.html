@@ -1197,7 +1197,8 @@ let explorePlayerX=0,explorePlayerZ=0,exploreVerticalSpeed=0,exploreJumpHeight=0
 function setExploreCamera(delta=1){
   const ground=exploreTerrainHeight(explorePlayerX,explorePlayerZ);
   const normal=exploreSurfaceNormal(explorePlayerX,explorePlayerZ);
-  const playerPoint=exploreSurfacePoint(explorePlayerX,explorePlayerZ,ground+exploreJumpHeight);
+  // Keep boot soles clear of the triangulated mesh; its vertices approximate the continuous height sampler.
+  const playerPoint=exploreSurfacePoint(explorePlayerX,explorePlayerZ,ground+exploreJumpHeight+1.8);
   const east=exploreSurfacePoint(explorePlayerX+1,explorePlayerZ,ground).sub(exploreSurfacePoint(explorePlayerX-1,explorePlayerZ,ground)).normalize();
   east.addScaledVector(normal,-east.dot(normal)).normalize();
   const north=new THREE.Vector3().crossVectors(east,normal).normalize();
@@ -1297,7 +1298,8 @@ function updateAstronaut(delta){
   if(exploreKeys.has('KeyA')||exploreKeys.has('ArrowLeft'))playerMove.sub(right);
   const moving=playerMove.lengthSq()>0;
   if(moving)playerMove.normalize();
-  const speed=(exploreKeys.has('ShiftLeft')||exploreKeys.has('ShiftRight'))?4.0:2.2;
+  // Metres per second: the old 2.2 / 4.0 values made planetary exploration painfully slow.
+  const speed=(exploreKeys.has('ShiftLeft')||exploreKeys.has('ShiftRight'))?14.0:8.0;
   if(moving){
     explorePlayerX+=playerMove.x*speed*delta;
     explorePlayerZ+=playerMove.z*speed*delta;
@@ -1309,12 +1311,8 @@ function updateAstronaut(delta){
   if(exploreKeys.has('Space')&&exploreJumpHeight<=0.09&&exploreVerticalSpeed<=0)exploreVerticalSpeed=5.8;
   exploreJumpHeight+=exploreVerticalSpeed*delta;
   if(exploreJumpHeight<=0){exploreVerticalSpeed=0;exploreJumpHeight=0;}
-  if(moving){
-    const stride=Math.sin(timer.elapsedTime*12)*0.045;
-    astronaut.children.forEach((part,index)=>{if(index>=7)part.position.y=0.31+(index%2===0?stride:-stride);});
-  }else{
-    astronaut.children.forEach((part,index)=>{if(index>=7)part.position.y=0.31;});
-  }
+  // Armour pieces are individually positioned meshes, not limb groups.
+  // Moving every child as a fake walking animation displaced the helmet and limbs into the ground.
   // Keep the camera's follow height in sync with jumping and terrain elevation.
   setExploreCamera();
 }
