@@ -306,7 +306,13 @@ function createGeographyMask() {
         }
       }
       const polarNorth=smooth(1.30,1.47,lat);
-      const polarSouth=smooth(1.30,1.47,-lat);
+      // Fractured southern polar plateau: its edge varies by longitude instead of forming a circle.
+      const polarEdge=1.27
+        +0.105*Math.sin(lon*2.7+0.8)
+        +0.062*Math.sin(lon*5.3-1.4)
+        +0.035*Math.cos(lon*9.1+0.5)
+        +0.018*Math.sin(lon*15.7);
+      const polarSouth=smooth(polarEdge,polarEdge+0.105,-lat);
       const land=THREE.MathUtils.clamp(Math.max(north?1:0,south?1:0,rear?1:0,islands*0.96,polarNorth,polarSouth),0,1);
 
       // Biomes are encoded into the mask's green/blue channels:
@@ -350,7 +356,7 @@ const material = createHybridTerrainMaterial({
   noiseScale: 1.25,
   geographyMask: mask,
   tectonicMap,
-  oceanColor: 0x0e4d78,
+  oceanColor: 0x263f38,
   lowlandColor: 0x36333a,
   highlandColor: 0x9ba8b5,
   lightDirection: new THREE.Vector3(-16000,5200,10500)
