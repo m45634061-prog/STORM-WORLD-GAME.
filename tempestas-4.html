@@ -36,7 +36,7 @@
 <button id="exploreControl" type="button">🚀 استكشاف العالم الجديد</button>
 <button id="rocketControl" type="button" style="position:fixed;top:110px;right:14px;z-index:18;display:none;padding:10px 14px;border:1px solid #fbbf24aa;border-radius:10px;background:#251704ee;color:#ffedbd;font-size:14px;font-weight:700;cursor:pointer;backdrop-filter:blur(8px)">🛰️ قيادة الصاروخ</button>
 <div id="rocketHud" style="position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:18;display:none;padding:12px 16px;border:1px solid #fbbf2488;border-radius:12px;background:#100d07ed;color:#fff0c7;text-align:center;font-size:12px;line-height:1.9;backdrop-filter:blur(10px);pointer-events:none;white-space:nowrap">W دفع · S عكس الدفع · A/D انعطاف · ↑/↓ ميلان · الفأرة توجيه · Shift دفع إضافي · 1–6 اختيار الوجهة · Esc خروج<br><span id="rocketSpeed">السرعة: 0</span> · <span id="rocketTarget">الوجهة: Tempestas-4</span></div>
-<div id="exploreHud">عالم استكشاف مستقل · W A S D للحركة · Shift للركض · Space للقفز · الفأرة لتوجيه الرؤية · Esc لتحرير الفأرة<br><span id="explorePlanetStats"></span></div><div id="exploreCrosshair"></div><div id="exploreHint">انقر داخل المشهد لتفعيل التحكم بالفأرة</div>
+<div id="exploreHud">WASD أو الأسهم للحركة · Shift للركض · Space للقفز · حرّك الفأرة للنظر حولك · انقر داخل العالم لتفعيل الفأرة · Esc لتحريرها<br><span id="explorePlanetStats"></span></div><div id="exploreCrosshair"></div><div id="exploreHint">انقر داخل المشهد لتفعيل التحكم بالفأرة</div>
 <div id="timeControl" aria-label="لوحة اختبار سرعة الزمن"><span>سرعة الزمن</span><button type="button" data-speed="1" aria-pressed="true">1x</button><button type="button" data-speed="10" aria-pressed="false">10x</button><button type="button" data-speed="60" aria-pressed="false">60x</button><span id="clockReadout">12:00 · الربيع</span></div>
 <div id="systemInfo" aria-live="polite"><strong>أستريون · Asterion</strong><p>النجم المركزي أستريون — نجم أصفر-أبيض ضخم ومستقر، وليس نجماً فائق الكتلة مرشحاً للانهيار إلى ثقب أسود.</p><p>هو المصدر الوحيد للضوء والحرارة في النظام.</p><div class="systemHint">انقر على أي كوكب لعرض خصائصه.</div></div>
 <div id="loading">جاري إنشاء Tempestas-4 الكروي...</div>
@@ -953,7 +953,7 @@ const exploreControl=document.getElementById('exploreControl');
 const exploreHud=document.getElementById('exploreHud');
 const exploreCrosshair=document.getElementById('exploreCrosshair');
 const exploreHint=document.getElementById('exploreHint');
-let exploring=false, savedExploreCamera=null, yaw=0, pitch=0.32, verticalSpeed=0;
+let exploring=false, savedExploreCamera=null, yaw=0, pitch=0.24, verticalSpeed=0, exploreCameraReady=false;
 const exploreKeys=new Set();
 const playerUp=new THREE.Vector3(0,1,0);
 const playerForward=new THREE.Vector3(0,0,-1);
@@ -1163,7 +1163,7 @@ buildIndependentExploreWorld();
 exploreScene.add(astronaut);
 astronaut.visible=false;
 let explorePlayerX=0,explorePlayerZ=0,exploreVerticalSpeed=0,exploreJumpHeight=0;
-function setExploreCamera(){
+function setExploreCamera(delta=1){
   const ground=exploreTerrainHeight(explorePlayerX,explorePlayerZ);
   const normal=exploreSurfaceNormal(explorePlayerX,explorePlayerZ);
   const playerPoint=exploreSurfacePoint(explorePlayerX,explorePlayerZ,ground+exploreJumpHeight);
@@ -1172,13 +1172,21 @@ function setExploreCamera(){
   const north=new THREE.Vector3().crossVectors(east,normal).normalize();
   if(north.z<0)north.negate();
   const forward=east.clone().multiplyScalar(-Math.sin(yaw)).addScaledVector(north,-Math.cos(yaw)).normalize();
-  const right=new THREE.Vector3().crossVectors(forward,normal).normalize();
   astronaut.position.copy(playerPoint);
   astronaut.quaternion.setFromUnitVectors(exploreWorldUp,normal);
   astronaut.rotateY(yaw);
   const target=playerPoint.clone().addScaledVector(normal,1.35);
-  const horizontal=8.5*Math.cos(pitch);
-  exploreCamera.position.copy(target).addScaledVector(forward,horizontal).addScaledVector(normal,8.5*Math.sin(pitch)+1.1);
+  const followDistance=7.0;
+  const cameraPosition=target.clone()
+    .addScaledVector(forward,-followDistance*Math.cos(pitch))
+    .addScaledVector(normal,followDistance*Math.sin(pitch)+2.2);
+  if(!exploreCameraReady){
+    exploreCamera.position.copy(cameraPosition);
+    exploreCameraReady=true;
+  }else{
+    const followBlend=1-Math.exp(-Math.max(0.001,delta)*9);
+    exploreCamera.position.lerp(cameraPosition,followBlend);
+  }
   exploreCamera.up.copy(normal);
   exploreCamera.lookAt(target);
 }
@@ -1189,6 +1197,7 @@ function startExploration(){
   explorePlayerX=0;explorePlayerZ=0;exploreVerticalSpeed=0;exploreJumpHeight=0;
   exploreSurfaceRadius=Math.max(1000,explorePlanetPhysics.radiusKm*1000);
   yaw=0;pitch=0.24;
+  exploreCameraReady=false;
   exploreKeys.clear();
   controls.enabled=false;
   exploring=true;
@@ -1230,12 +1239,12 @@ document.addEventListener('pointerlockchange',()=>{
 });
 document.addEventListener('mousemove',event=>{
   if(!exploring||document.pointerLockElement!==renderer.domElement)return;
-  yaw-=event.movementX*0.0022;
-  pitch=THREE.MathUtils.clamp(pitch-event.movementY*0.0018,-0.12,0.78);
+  yaw-=event.movementX*0.00155;
+  pitch=THREE.MathUtils.clamp(pitch-event.movementY*0.00135,-0.18,0.68);
 });
 document.addEventListener('keydown',event=>{
   if(!exploring)return;
-  if(['KeyW','KeyA','KeyS','KeyD','Space','ShiftLeft','ShiftRight'].includes(event.code))event.preventDefault();
+  if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','ShiftLeft','ShiftRight'].includes(event.code))event.preventDefault();
   exploreKeys.add(event.code);
   if(event.code==='Escape')exploreHint.style.display='block';
 });
@@ -1251,13 +1260,13 @@ function updateAstronaut(delta){
   const forward=east.clone().multiplyScalar(-Math.sin(yaw)).addScaledVector(north,-Math.cos(yaw));
   const right=new THREE.Vector3().crossVectors(forward,normal).normalize();
   playerMove.set(0,0,0);
-  if(exploreKeys.has('KeyW'))playerMove.add(forward);
-  if(exploreKeys.has('KeyS'))playerMove.sub(forward);
-  if(exploreKeys.has('KeyD'))playerMove.add(right);
-  if(exploreKeys.has('KeyA'))playerMove.sub(right);
+  if(exploreKeys.has('KeyW')||exploreKeys.has('ArrowUp'))playerMove.add(forward);
+  if(exploreKeys.has('KeyS')||exploreKeys.has('ArrowDown'))playerMove.sub(forward);
+  if(exploreKeys.has('KeyD')||exploreKeys.has('ArrowRight'))playerMove.add(right);
+  if(exploreKeys.has('KeyA')||exploreKeys.has('ArrowLeft'))playerMove.sub(right);
   const moving=playerMove.lengthSq()>0;
   if(moving)playerMove.normalize();
-  const speed=(exploreKeys.has('ShiftLeft')||exploreKeys.has('ShiftRight'))?3.5:1.4;
+  const speed=(exploreKeys.has('ShiftLeft')||exploreKeys.has('ShiftRight'))?4.0:2.2;
   if(moving){
     explorePlayerX+=playerMove.x*speed*delta;
     explorePlayerZ+=playerMove.z*speed*delta;
