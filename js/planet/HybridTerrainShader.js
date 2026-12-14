@@ -152,6 +152,13 @@ export const planetTerrainVertexShader = `
     // Tectonic basins form broad, deep depressions without flattening whole regions.
     float basinField=noise3(terrainDirection*2.15+vec3(18.0,6.0,11.0));
     float basin=smoothstep(0.50,0.78,basinField)*(1.0-smoothstep(0.76,0.94,vPlateauBiome));
+    // Broad, branching drainage corridors gently cut through elevated terrain.
+    // The low-frequency signal avoids pixel-scale noise and keeps valleys continuous
+    // at the current global mesh resolution.
+    float valleySignal=1.0-abs(noise3(terrainDirection*3.15+vec3(12.0,23.0,5.0)));
+    float valleyNetwork=smoothstep(0.76,0.94,valleySignal)
+                       *smoothstep(45.0,180.0,inlandRelief)
+                       *smoothstep(0.48,0.78,landMask);
     // Plate convergence builds long-lived orogenic belts; divergence creates rift valleys.
     // Heights are deliberately bounded to avoid needle peaks on the coarse global mesh.
     // Spread uplift across a broad orogenic belt and keep its amplitude compatible
@@ -161,7 +168,8 @@ export const planetTerrainVertexShader = `
     float divergenceBelt=smoothstep(0.12,0.90,vTectonicDivergence);
     float tectonicUplift=convergenceBelt*smoothstep(0.28,0.72,landMask)*170.0;
     float tectonicRift=divergenceBelt*95.0;
-    inlandRelief=clamp(inlandRelief-basin*22.0+tectonicUplift-tectonicRift,-420.0,1450.0);
+    inlandRelief=clamp(inlandRelief-basin*22.0-valleyNetwork*18.0
+                        +tectonicUplift-tectonicRift,-420.0,1450.0);
     // A wide, submerged shelf eases into low coastal land; no fixed uplift is applied to the whole continent.
     float coastalSlope=smoothstep(0.24,0.76,landMask);
     float rawHeight=-24.0+coastalSlope*(30.0+inlandRelief);
