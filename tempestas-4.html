@@ -538,9 +538,23 @@ scene.add(systemViewGroup);
 const starVisual = new THREE.Group();
 starVisual.name='Asterion · layered stellar photosphere and corona';
 systemViewGroup.add(starVisual);
+const starSurfaceMaterial=new THREE.ShaderMaterial({
+  uniforms:{uTime:{value:0}},
+  vertexShader:`varying vec2 vUv; varying vec3 vNormal; void main(){vUv=uv;vNormal=normalize(normalMatrix*normal);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
+  fragmentShader:`uniform float uTime; varying vec2 vUv; varying vec3 vNormal;
+    float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+    float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(hash(i),hash(i+vec2(1.0,0.0)),f.x),mix(hash(i+vec2(0.0,1.0)),hash(i+vec2(1.0,1.0)),f.x),f.y);}
+    float fbm(vec2 p){float v=0.0,a=.52;for(int i=0;i<5;i++){v+=noise(p)*a;p=p*2.03+vec2(7.1,13.7);a*=.5;}return v;}
+    void main(){vec2 p=vUv*vec2(82.0,42.0);float flow=fbm(p+vec2(uTime*.32,-uTime*.18));float gran=fbm(p*1.9+vec2(flow*3.0,-uTime*.24));float cells=fbm(p*.38+vec2(uTime*.08,uTime*.11));
+      float heat=smoothstep(.24,.82,gran*.64+cells*.36);float flare=pow(max(0.0,sin(vUv.y*190.0+flow*8.0+uTime*1.6)),12.0)*.22;
+      vec3 deep=vec3(1.0,.16,.018),gold=vec3(1.0,.48,.055);
+      vec3 c=mix(deep,gold,heat);c=mix(c,vec3(1.0,.84,.48),smoothstep(.48,.88,heat));c+=flare*vec3(1.0,.48,.12);
+      float limb=.72+.28*pow(max(dot(normalize(vNormal),vec3(0.0,0.0,1.0)),0.0),.55);gl_FragColor=vec4(c*limb*1.45,1.0);}`,
+  toneMapped:false
+});
 const systemStar = new THREE.Mesh(
   new THREE.SphereGeometry(1320,72,56),
-  new THREE.MeshBasicMaterial({color:0xffe7ad})
+  starSurfaceMaterial
 );
 systemStar.name='Asterion';
 starVisual.add(systemStar);
@@ -813,6 +827,7 @@ function animate() {
   const delta = Math.min(timer.getDelta(), 0.05);
   controls.update();
   coronaMaterial.uniforms.uTime.value += delta;
+  starSurfaceMaterial.uniforms.uTime.value += delta;
   starVisual.rotation.y += delta * 0.018;
   if(currentViewMode==='system'){
     for(const item of orbitPivots)item.pivot.rotation.y+=delta*(Math.PI*2/item.period);
@@ -844,7 +859,7 @@ function animate() {
   const environmentState = weather.update(delta, state);
   ecology.update(delta, camera, environmentState.stormIntensity, environmentState.tideLevel, state.daylight);
   // Keep the custom terrain shader's directional light synchronized with the moving sun.
-  material.uniforms.uLightDirection.value.set(-1,0,0);
+  material.uniforms.uLightDirection.value.copy(planet.worldToLocal(sun.getWorldPosition(new THREE.Vector3())).normalize());
   material.uniforms.uTime.value += delta;
   material.uniforms.uSeaLevel.value = environmentState.tideLevel;
   material.uniforms.uStormDarkness.value = environmentState.stormDarkness;
