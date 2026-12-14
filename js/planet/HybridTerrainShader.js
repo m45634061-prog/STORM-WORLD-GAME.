@@ -21,6 +21,9 @@ export const planetTerrainVertexShader = `
   uniform sampler2D uTectonicMap;
   uniform bool uUseTectonicMap;
   uniform float uSeaLevel;
+  uniform vec3 uMoonDir;
+  uniform float uTidalAmp;
+  varying float vLocalSeaLevel;
 
   vec3 mod289(vec3 x){ return x-floor(x*(1.0/289.0))*289.0; }
   vec4 mod289(vec4 x){ return x-floor(x*(1.0/289.0))*289.0; }
@@ -175,7 +178,14 @@ export const planetTerrainVertexShader = `
     float rawHeight=-24.0+coastalSlope*(30.0+inlandRelief);
     // Render ocean and land on one continuous surface: submerged shelf stays below sea level,
     // while the visible mesh is clamped to the exact sea radius until land emerges.
-    float height=max(uSeaLevel,rawHeight);
+    // Equilibrium tide: two opposing bulges aligned with the moon, with a
+    // relative low-tide belt at 90 degrees. The same local sea level also
+    // determines which low coastal terrain is temporarily submerged.
+    float moonAlignment=dot(direction,normalize(uMoonDir));
+    float tidalShape=0.5*(3.0*moonAlignment*moonAlignment-1.0);
+    float localSeaLevel=uSeaLevel+tidalShape*uTidalAmp;
+    float height=max(localSeaLevel,rawHeight);
+    vLocalSeaLevel=localSeaLevel;
     vMoisture=clamp(0.5+0.32*noise3(terrainDirection*5.2)+0.18*noise3(terrainDirection*13.0),0.0,1.0);
     vVolcanic=clamp(0.5+0.34*noise3(terrainDirection*8.0+vec3(17.0,3.0,9.0)),0.0,1.0);
     vLatitude=abs(direction.y);
@@ -209,6 +219,7 @@ export const planetTerrainFragmentShader = `
   uniform float uSeaLevel;
   uniform float uStormDarkness;
   uniform float uTime;
+  varying float vLocalSeaLevel;
   uniform sampler2D uGeographyMask;
   uniform bool uUseGeographyMask;
 
@@ -269,10 +280,13 @@ export const planetTerrainFragmentShader = `
 
     // Broad, slow ocean swells only; derivatives are evaluated before the land/ocean branch.
     // Crossing animated swells create visible moving mineral patterns on the alien sea.
+    float moonAlignment=dot(normalize(vPlanetDirection),normalize(uMoonDir));
+    float tidalShape=0.5*(3.0*moonAlignment*moonAlignment-1.0);
+    float tidalWaveBoost=1.0+abs(tidalShape)*0.42;
     float waveA=sin(vPlanetDirection.x*27.0+vPlanetDirection.z*17.0+uTime*0.42);
     float waveB=sin(vPlanetDirection.y*21.0-vPlanetDirection.x*13.0-uTime*0.31);
     float waveC=sin((vPlanetDirection.x-vPlanetDirection.z)*43.0+uTime*0.22);
-    float swell=(waveA+waveB)*0.42+waveC*0.16;
+    float swell=((waveA+waveB)*0.42+waveC*0.16)*tidalWaveBoost;
     vec3 waterNormal=normalize(radial
       -screenTangentX*dFdx(swell)*0.48
       -screenTangentY*dFdy(swell)*0.48);
@@ -284,7 +298,7 @@ export const planetTerrainFragmentShader = `
 
     // Ocean is shaded on the shared planet surface. A brighter ambient floor keeps
     // the night-side water visibly distinct from the black space background.
-    if(coastMask<0.30 || vHeight<uSeaLevel){
+    if(coastMask<0.30 || vHeight<vLocalSeaLevel){
       vec3 viewDirection=normalize(cameraPosition-vWorldPosition);
       vec3 lightDirection=normalize(uLightDirection);
       vec3 reflected=reflect(-lightDirection,waterNormal);
@@ -292,12 +306,37 @@ export const planetTerrainFragmentShader = `
       float fresnel=pow(1.0-max(dot(waterNormal,viewDirection),0.0),3.0)*0.16;
       float mineralFlow=0.5+0.5*sin(vPlanetDirection.x*31.0+vPlanetDirection.z*23.0
                                       +sin(vPlanetDirection.y*18.0-uTime*0.34)*2.0-uTime*0.26);
-      vec3 toxicDeep=vec3(0.018,0.052,0.047);
-      vec3 toxicShallows=vec3(0.105,0.155,0.105);
-      vec3 oceanBase=mix(toxicDeep,toxicShallows,mineralFlow*0.62)*(0.82+diffuse*0.55)
-                     +vec3(0.018,0.026,0.020);
-      vec3 movingSheen=vec3(0.22,0.34,0.22)*(waterSpecular+fresnel);
-      vec3 oceanColor=(oceanBase+movingSheen)*mix(1.0,0.10,uStormDarkness);
+      float waterDepth=max(vLocalSeaLevel-vHeight,0.0);
+      float shelfFactor=smoothstep(0.025,0.30,coastMask);
+      // Palette values are linear-light equivalents of the requested sRGB colors.
+      vec3 deepOcean=vec3(0.0027,0.016,0.041);       // #092338
+      vec3 midDepth=vec3(0.0048,0.047,0.100);        // #0f3d59
+      vec3 shallowAcid=vec3(0.012,0.144,0.195);      // #1e6b7b
+      vec3 bubbleAcid=vec3(0.020,0.234,0.258);       // #25858c
+      vec3 silverSpecular=vec3(0.127,0.296,0.479);   // #6495b8
+      vec3 shoreFoam=vec3(0.337,0.497,0.559);        // #9dbbc4
+      vec3 distantOcean=mix(deepOcean,midDepth,
+                            clamp(shelfFactor*0.72+mineralFlow*0.12,0.0,1.0));
+      float shallowFactor=shelfFactor*(1.0-smoothstep(2.0,58.0,waterDepth));
+      vec3 nearOcean=mix(midDepth,shallowAcid,clamp(shallowFactor,0.0,1.0));
+      float cameraDistance=distance(cameraPosition,vWorldPosition);
+      float nearSurface=1.0-smoothstep(18000.0,90000.0,cameraDistance);
+      vec3 oceanBase=mix(distantOcean,nearOcean,nearSurface);
+      // Sparse, moving gas pockets are concentrated over shallow mineral shelves.
+      float bubbleCells=sin(vPlanetDirection.x*185.0+uTime*0.72)
+                       *sin(vPlanetDirection.y*213.0-uTime*0.58)
+                       *sin(vPlanetDirection.z*171.0+uTime*0.46);
+      float bubbleMask=smoothstep(0.91,0.985,bubbleCells)
+                      *shallowFactor*nearSurface;
+      oceanBase=mix(oceanBase,bubbleAcid,bubbleMask*0.72);
+      float shoreDistance=abs(coastMask-0.30);
+      float foamBand=1.0-smoothstep(0.012,0.095,shoreDistance);
+      float foamPulse=smoothstep(0.18,0.72,swell+0.38+abs(tidalShape)*0.12);
+      float foamMask=foamBand*foamPulse*nearSurface;
+      vec3 movingSheen=silverSpecular*(waterSpecular*0.72+fresnel*0.36);
+      vec3 oceanColor=(oceanBase+movingSheen);
+      oceanColor=mix(oceanColor,shoreFoam,clamp(foamMask*0.72,0.0,0.72));
+      oceanColor*=mix(1.0,0.10,uStormDarkness);
       gl_FragColor=vec4(oceanColor,1.0);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
@@ -391,6 +430,8 @@ export function createHybridTerrainMaterial({
       uHighlandColor: { value: new THREE.Color(highlandColor) },
       uLightDirection: { value: lightDirection.clone().normalize() },
       uSeaLevel: { value: 0 },
+      uMoonDir: { value: new THREE.Vector3(1,0,0) },
+      uTidalAmp: { value: 2.0 },
       uStormDarkness: { value: 0 },
       uTime: { value: 0 }
     },
