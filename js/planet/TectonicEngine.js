@@ -70,8 +70,8 @@ export class TectonicEngine {
     const relative = velocityA.sub(velocityB);
     const normalSpeed = relative.dot(towardB);
     const shearSpeed = Math.sqrt(Math.max(0, relative.lengthSq() - normalSpeed * normalSpeed));
-    const angularGap = Math.acos(THREE.MathUtils.clamp(firstDot, -1, 1))
-                    - Math.acos(THREE.MathUtils.clamp(secondDot, -1, 1));
+    const angularGap = Math.acos(THREE.MathUtils.clamp(secondDot, -1, 1))
+                    - Math.acos(THREE.MathUtils.clamp(firstDot, -1, 1));
     const boundary = 1 - THREE.MathUtils.smoothstep(angularGap, 0.0015, 0.040);
     const convergence = boundary * THREE.MathUtils.clamp(normalSpeed / 85, 0, 1);
     const divergence = boundary * THREE.MathUtils.clamp(-normalSpeed / 85, 0, 1);
