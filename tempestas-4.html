@@ -393,6 +393,7 @@ surfaceWorldRoot.name = 'Tempestas-4 · Independent Surface World';
 surfaceWorldRoot.userData = { isSurfaceWorld: true, terrainSource: 'Tempestas-4 canonical geography + tectonics' };
 scene.add(surfaceWorldRoot);
 const planet = new THREE.Group();
+planet.rotation.y = Math.PI; // Align the initial 12:00 clock phase with Asterion's real direction.
 planet.name = 'Tempestas-4 · Curved Surface Terrain';
 planet.userData.internalStructure = TEMPESTAS_4_CONFIG.internalStructure;
 planet.userData.tectonics = tectonics.getSummary();
@@ -460,6 +461,7 @@ const moon = new THREE.Mesh(
   })
 );
 moon.name = 'Tempestas-4 Natural Moon';
+moon.material.fog = false; // Keep the distant moon visible beyond the local surface fog.
 moon.position.set(RADIUS * 1.65, 0, 0);
 moon.castShadow = true;
 moon.receiveShadow = true;
@@ -1805,24 +1807,27 @@ function animate() {
   if(exploring && activeExplorePlanetId==='tempestas'){
     const planetWorldQuaternion=planet.getWorldQuaternion(new THREE.Quaternion());
     const sunDirectionWorld=material.uniforms.uLightDirection.value.clone().applyQuaternion(planetWorldQuaternion).normalize();
+    const surfaceNormal=exploreSurfaceNormal(explorePlayerX,explorePlayerZ);
+    const localSunAltitude=surfaceNormal.dot(sunDirectionWorld);
+    const localDaylight=THREE.MathUtils.clamp(localSunAltitude*2.4+0.12,0,1);
     exploreSun.position.copy(exploreCamera.position).addScaledVector(sunDirectionWorld,10000);
     exploreSun.target.position.copy(exploreCamera.position);
     exploreSun.target.updateMatrixWorld(true);
-    exploreSun.intensity=0.025+2.1*state.daylight;
-    exploreHemisphere.intensity=0.025+1.15*state.daylight;
+    exploreSun.intensity=0.025+2.1*localDaylight;
+    exploreHemisphere.intensity=0.025+1.15*localDaylight;
     const nightColor=new THREE.Color(0x020713);
     const dayColor=new THREE.Color(0x9bb8c8);
     const twilightColor=new THREE.Color(0x9a6654);
-    const daylightBlend=THREE.MathUtils.smoothstep(state.daylight,0.02,0.88);
+    const daylightBlend=THREE.MathUtils.smoothstep(localDaylight,0.02,0.88);
     const surfaceSky=nightColor.clone().lerp(dayColor,daylightBlend);
-    if(state.daylight>0.02 && state.daylight<0.42){
-      surfaceSky.lerp(twilightColor,1-THREE.MathUtils.smoothstep(state.daylight,0.02,0.42));
+    if(localDaylight>0.02 && localDaylight<0.42){
+      surfaceSky.lerp(twilightColor,1-THREE.MathUtils.smoothstep(localDaylight,0.02,0.42));
     }
     exploreScene.background.copy(surfaceSky);
     exploreFog.color.copy(surfaceSky);
     exploreScene.fog=exploreFog;
     exploreSkyRoot.position.copy(exploreCamera.position);
-    exploreSkyRoot.visible=state.daylight<0.20;
+    exploreSkyRoot.visible=localDaylight<0.20;
     if(exploreSkyStats && constellationLookupElapsed>=0.12){
       constellationLookupElapsed=0;
       exploreSkyCameraProxy.position.set(0,0,0);
@@ -1839,7 +1844,7 @@ function animate() {
             +' ('+surfaceRegion.code+') · '+surfaceRegion.season
           : '';
       }
-      constellationNameLabel.style.opacity=surfaceLabel&&constellationsVisible&&state.daylight<0.20?'1':'0';
+      constellationNameLabel.style.opacity=surfaceLabel&&constellationsVisible&&localDaylight<0.20?'1':'0';
     }
   }
   atmosphere.material.uniforms.uStormActivity.value = environmentState.stormIntensity;
