@@ -964,7 +964,201 @@ for(const side of [-1,1]){
   astronautPart(new THREE.BoxGeometry(0.19,0.12,0.34),darkMat,side*0.16,0.07,-0.04);
 }
 scene.add(astronaut);astronaut.visible=false;
+
+// IDEA 2 — a completely independent exploration world.
+// It is deliberately isolated from Tempestas-4's spherical terrain and LOD.
+const exploreScene = new THREE.Scene();
+exploreScene.background = new THREE.Color(0x9bb8c8);
+exploreScene.fog = new THREE.Fog(0x9bb8c8, 1800, 7800);
+const exploreCamera = new THREE.PerspectiveCamera(68, innerWidth/innerHeight, 0.1, 16000);
+const exploreWorld = new THREE.Group();
+exploreWorld.name = 'Independent exploration floor · Idea 2';
+exploreScene.add(exploreWorld);
+exploreScene.add(new THREE.HemisphereLight(0xd8edff,0x4b4636,1.55));
+const exploreSun = new THREE.DirectionalLight(0xffedcf,2.15);
+exploreSun.position.set(-900,1500,700);
+exploreScene.add(exploreSun);
+const EXPLORE_WORLD_SIZE = 12000;
+const EXPLORE_HALF_SIZE = EXPLORE_WORLD_SIZE/2;
+function exploreTerrainHeight(x,z){
+  const broad = Math.sin(x*0.00072+0.7)*Math.cos(z*0.00061-0.4)*52;
+  const rolling = Math.sin(x*0.0021+z*0.0014)*Math.cos(z*0.0018-x*0.0011)*17;
+  const ridgeA = 145*Math.exp(-(((x-1150)/1050)**2+((z+850)/1550)**2));
+  const ridgeB = 92*Math.exp(-(((x+1750)/1250)**2+((z-1250)/1050)**2));
+  const basin = -24*Math.exp(-(((x+350)/720)**2+((z+250)/640)**2));
+  return broad+rolling+ridgeA+ridgeB+basin;
+}
+function buildIndependentExploreWorld(){
+  const segments=240;
+  const geometry=new THREE.PlaneGeometry(EXPLORE_WORLD_SIZE,EXPLORE_WORLD_SIZE,segments,segments);
+  geometry.rotateX(-Math.PI/2);
+  const positions=geometry.attributes.position;
+  const colors=[];
+  const low=new THREE.Color(0x485447),mid=new THREE.Color(0x77785d),high=new THREE.Color(0xaaa18a);
+  for(let i=0;i<positions.count;i++){
+    const x=positions.getX(i),z=positions.getZ(i);
+    const h=exploreTerrainHeight(x,z);
+    positions.setY(i,h);
+    const t=THREE.MathUtils.clamp((h+35)/210,0,1);
+    const c=t<0.62?low.clone().lerp(mid,t/0.62):mid.clone().lerp(high,(t-0.62)/0.38);
+    colors.push(c.r,c.g,c.b);
+  }
+  geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+  geometry.computeVertexNormals();
+  const ground=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,metalness:0}));
+  ground.name='Independent walkable terrain';
+  ground.receiveShadow=true;
+  exploreWorld.add(ground);
+
+  // Scatter natural boulders across the new floor; no objects are placed on the original planet.
+  let seed=240614;
+  const random=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
+  const rockGeometry=new THREE.DodecahedronGeometry(1,1);
+  const rockMaterial=new THREE.MeshStandardMaterial({color:0x77766e,roughness:0.96,flatShading:true});
+  const rocks=new THREE.InstancedMesh(rockGeometry,rockMaterial,420);
+  const dummy=new THREE.Object3D();
+  for(let i=0;i<420;i++){
+    const x=(random()-0.5)*(EXPLORE_WORLD_SIZE-500);
+    const z=(random()-0.5)*(EXPLORE_WORLD_SIZE-500);
+    const scale=3+random()*17;
+    dummy.position.set(x,exploreTerrainHeight(x,z)+scale*0.34,z);
+    dummy.rotation.set(random()*0.7,random()*Math.PI*2,random()*0.7);
+    dummy.scale.set(scale*(0.8+random()*0.6),scale*(0.55+random()*0.7),scale*(0.8+random()*0.6));
+    dummy.updateMatrix();
+    rocks.setMatrixAt(i,dummy.matrix);
+  }
+  rocks.instanceMatrix.needsUpdate=true;
+  rocks.name='Independent terrain boulders';
+  exploreWorld.add(rocks);
+
+  // A distant low mountain silhouette gives the new world a readable horizon.
+  const ridgeMaterial=new THREE.MeshStandardMaterial({color:0x68756e,roughness:1,flatShading:true});
+  for(let i=0;i<34;i++){
+    const angle=i/34*Math.PI*2;
+    const distance=EXPLORE_HALF_SIZE*0.76;
+    const radius=230+random()*330;
+    const mountain=new THREE.Mesh(new THREE.ConeGeometry(radius,520+random()*720,7),ridgeMaterial);
+    mountain.position.set(Math.cos(angle)*distance,exploreTerrainHeight(Math.cos(angle)*distance,Math.sin(angle)*distance)+mountain.geometry.parameters.height*0.36,Math.sin(angle)*distance);
+    mountain.rotation.y=random()*Math.PI*2;
+    exploreWorld.add(mountain);
+  }
+}
+buildIndependentExploreWorld();
+exploreScene.add(astronaut);
+astronaut.visible=false;
+let explorePlayerX=0,explorePlayerZ=0,exploreVerticalSpeed=0;
 function setExploreCamera(){
+  const ground=exploreTerrainHeight(explorePlayerX,explorePlayerZ);
+  astronaut.position.set(explorePlayerX,ground,explorePlayerZ);
+  astronaut.rotation.y=yaw;
+  const target=new THREE.Vector3(explorePlayerX,ground+1.35,explorePlayerZ);
+  const horizontal=8.5*Math.cos(pitch);
+  exploreCamera.position.set(
+    explorePlayerX+Math.sin(yaw)*horizontal,
+    ground+1.35+8.5*Math.sin(pitch)+1.1,
+    explorePlayerZ+Math.cos(yaw)*horizontal
+  );
+  exploreCamera.up.set(0,1,0);
+  exploreCamera.lookAt(target);
+}
+function startExploration(){
+  if(exploring)return;
+  if(currentViewMode!=='surface')setViewMode('surface');
+  savedExploreCamera={position:camera.position.clone(),target:controls.target.clone(),near:camera.near,far:camera.far};
+  explorePlayerX=0;explorePlayerZ=0;exploreVerticalSpeed=0;
+  yaw=0;pitch=0.24;
+  exploreKeys.clear();
+  controls.enabled=false;
+  exploring=true;
+  astronaut.visible=true;
+  exploreHud.style.display='block';
+  exploreCrosshair.style.display='block';
+  exploreHint.style.display='block';
+  rocketControl.style.display='none';
+  exploreControl.textContent='↩ الخروج من الاستكشاف';
+  setExploreCamera();
+}
+function stopExploration(){
+  if(!exploring)return;
+  exploring=false;
+  astronaut.visible=false;
+  controls.enabled=true;
+  exploreKeys.clear();
+  if(document.pointerLockElement===renderer.domElement)document.exitPointerLock();
+  if(savedExploreCamera){
+    camera.position.copy(savedExploreCamera.position);
+    controls.target.copy(savedExploreCamera.target);
+    camera.near=savedExploreCamera.near;
+    camera.far=savedExploreCamera.far;
+    camera.updateProjectionMatrix();
+  }
+  exploreHud.style.display='none';
+  exploreCrosshair.style.display='none';
+  exploreHint.style.display='none';
+  rocketControl.style.display='none';
+  exploreControl.textContent='🚀 استكشاف العالم';
+  controls.update();
+}
+exploreControl.addEventListener('click',()=>exploring?stopExploration():startExploration());
+renderer.domElement.addEventListener('click',()=>{
+  if(exploring && document.pointerLockElement!==renderer.domElement)renderer.domElement.requestPointerLock();
+});
+document.addEventListener('pointerlockchange',()=>{
+  if(exploring)exploreHint.style.display=document.pointerLockElement===renderer.domElement?'none':'block';
+});
+document.addEventListener('mousemove',event=>{
+  if(!exploring||document.pointerLockElement!==renderer.domElement)return;
+  yaw-=event.movementX*0.0022;
+  pitch=THREE.MathUtils.clamp(pitch-event.movementY*0.0018,-0.12,0.78);
+});
+document.addEventListener('keydown',event=>{
+  if(!exploring)return;
+  if(['KeyW','KeyA','KeyS','KeyD','Space','ShiftLeft','ShiftRight'].includes(event.code))event.preventDefault();
+  exploreKeys.add(event.code);
+  if(event.code==='Escape')exploreHint.style.display='block';
+});
+document.addEventListener('keyup',event=>exploreKeys.delete(event.code));
+window.addEventListener('blur',()=>exploreKeys.clear());
+function updateAstronaut(delta){
+  if(!exploring)return;
+  const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
+  const right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));
+  playerMove.set(0,0,0);
+  if(exploreKeys.has('KeyW'))playerMove.add(forward);
+  if(exploreKeys.has('KeyS'))playerMove.sub(forward);
+  if(exploreKeys.has('KeyD'))playerMove.add(right);
+  if(exploreKeys.has('KeyA'))playerMove.sub(right);
+  const moving=playerMove.lengthSq()>0;
+  if(moving)playerMove.normalize();
+  const speed=(exploreKeys.has('ShiftLeft')||exploreKeys.has('ShiftRight'))?16:8;
+  if(moving){
+    explorePlayerX+=playerMove.x*speed*delta;
+    explorePlayerZ+=playerMove.z*speed*delta;
+  }
+  explorePlayerX=THREE.MathUtils.clamp(explorePlayerX,-EXPLORE_HALF_SIZE+100,EXPLORE_HALF_SIZE-100);
+  explorePlayerZ=THREE.MathUtils.clamp(explorePlayerZ,-EXPLORE_HALF_SIZE+100,EXPLORE_HALF_SIZE-100);
+  const ground=exploreTerrainHeight(explorePlayerX,explorePlayerZ);
+  const feetY=astronaut.position.y;
+  exploreVerticalSpeed-=9.81*delta;
+  if(exploreKeys.has('Space')&&feetY<=ground+0.09&&exploreVerticalSpeed<=0)exploreVerticalSpeed=5.8;
+  const nextY=feetY+exploreVerticalSpeed*delta;
+  if(nextY<=ground){exploreVerticalSpeed=0;astronaut.position.y=ground;}
+  else astronaut.position.y=nextY;
+  if(moving){
+    const stride=Math.sin(timer.elapsedTime*12)*0.045;
+    astronaut.children.forEach((part,index)=>{if(index>=7)part.position.y=0.31+(index%2===0?stride:-stride);});
+  }else{
+    astronaut.children.forEach((part,index)=>{if(index>=7)part.position.y=0.31;});
+  }
+  // Keep the camera's follow height in sync with jumping and terrain elevation.
+  const baseGround=exploreTerrainHeight(explorePlayerX,explorePlayerZ);
+  const verticalOffset=Math.max(0,astronaut.position.y-baseGround);
+  setExploreCamera();
+  exploreCamera.position.y+=verticalOffset;
+  exploreCamera.lookAt(explorePlayerX,astronaut.position.y+1.35,explorePlayerZ);
+}
+
+
   // playerPosition is the single source of truth in planet-local metres.
   // The astronaut is parented to the planet, so the planet's spin is inherited
   // automatically and must not be added to the astronaut transform a second time.
@@ -1559,7 +1753,7 @@ lodElapsed += delta;
     const count = patch => { if (patch.children) patch.children.forEach(count); else active++; };
     lod.roots.forEach(count);
 }
-  renderer.render(scene,camera);
+  if(exploring)renderer.render(exploreScene,exploreCamera);\n  else renderer.render(scene,camera);
 }
 animate();
 document.getElementById('loading').remove();
