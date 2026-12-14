@@ -271,6 +271,7 @@ export function createSurfaceEcology(THREERef, planetGroup, radius, geographyTex
   }
   const sporeGeometry = new THREERef.BufferGeometry();
   sporeGeometry.setAttribute('position', new THREERef.BufferAttribute(sporePositions, 3));
+  sporeGeometry.setDrawRange(0, sporePlaced);
   const sporeMaterial = new THREERef.PointsMaterial({
     color: 0x9effd4, size: 7, transparent: true, opacity: 0.72,
     depthWrite: false, blending: THREERef.AdditiveBlending, sizeAttenuation: true
