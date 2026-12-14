@@ -174,7 +174,7 @@ export const planetTerrainVertexShader = `
     inlandRelief=clamp(inlandRelief-basin*22.0-valleyNetwork*18.0
                         +tectonicUplift-tectonicRift,-420.0,1450.0);
     // A wide, submerged shelf eases into low coastal land; no fixed uplift is applied to the whole continent.
-    float coastalSlope=smoothstep(0.24,0.76,landMask);
+    float coastalSlope=smoothstep(0.18,0.82,landMask);
     float rawHeight=-24.0+coastalSlope*(30.0+inlandRelief);
     // Render ocean and land on one continuous surface: submerged shelf stays below sea level,
     // while the visible mesh is clamped to the exact sea radius until land emerges.
@@ -277,7 +277,7 @@ export const planetTerrainFragmentShader = `
     // ShaderMaterial does not receive Three.js scene lights automatically:
     // this explicit ambient + directional model keeps the night side readable.
     float stormVisibility=mix(1.0,0.075,uStormDarkness);
-    float terrainLight=(0.52+diffuse*1.12)*stormVisibility;
+    float terrainLight=(0.68+diffuse*0.92)*stormVisibility;
 
     // Broad, slow ocean swells only; derivatives are evaluated before the land/ocean branch.
     // Crossing animated swells create visible moving mineral patterns on the alien sea.
@@ -315,7 +315,7 @@ export const planetTerrainFragmentShader = `
       vec3 shallowAcid=vec3(0.012,0.144,0.195);      // #1e6b7b
       vec3 bubbleAcid=vec3(0.020,0.234,0.258);       // #25858c
       vec3 silverSpecular=vec3(0.127,0.296,0.479);   // #6495b8
-      vec3 shoreFoam=vec3(0.337,0.497,0.559);        // #9dbbc4
+      vec3 shoreFoam=vec3(0.105,0.205,0.245);        // muted mineral foam
       vec3 distantOcean=mix(deepOcean,midDepth,
                             clamp(shelfFactor*0.72+mineralFlow*0.12,0.0,1.0));
       float shallowFactor=shelfFactor*(1.0-smoothstep(2.0,58.0,waterDepth));
@@ -331,9 +331,9 @@ export const planetTerrainFragmentShader = `
                       *shallowFactor*nearSurface;
       oceanBase=mix(oceanBase,bubbleAcid,bubbleMask*0.72);
       float shoreDistance=abs(coastMask-0.30);
-      float foamBand=1.0-smoothstep(0.012,0.095,shoreDistance);
+      float foamBand=1.0-smoothstep(0.018,0.125,shoreDistance);
       float foamPulse=smoothstep(0.18,0.72,swell+0.38+abs(tidalShape)*0.12);
-      float foamMask=foamBand*foamPulse*nearSurface;
+      float foamMask=foamBand*foamPulse*nearSurface*0.34;
       vec3 movingSheen=silverSpecular*(waterSpecular*0.72+fresnel*0.36);
       vec3 oceanColor=(oceanBase+movingSheen);
       oceanColor=mix(oceanColor,shoreFoam,clamp(foamMask*0.72,0.0,0.72));
@@ -362,6 +362,12 @@ export const planetTerrainFragmentShader = `
     float ridgeSignal=1.0-abs(rockFbm(normalize(vPlanetDirection)*7.5)*2.8);
     float ridge=pow(clamp(ridgeSignal,0.0,1.0),2.5);
     float micro=rockFbm(normalize(vPlanetDirection)*28.0)*0.15;
+    // Cheap camera-local mineral grain; fades out before orbital distances.
+    float detailDistance=distance(cameraPosition,vWorldPosition);
+    float closeDetail=1.0-smoothstep(180.0,1450.0,detailDistance);
+    float groundGrain=rockFbm(vWorldPosition*0.035+vec3(13.0,5.0,19.0));
+    float pebbleGrain=rockFbm(vWorldPosition*0.11+vec3(3.0,17.0,7.0));
+    float closeMineral=clamp(groundGrain*0.72+pebbleGrain*0.28,-0.42,0.42)*closeDetail;
 
     // Brighter linear-space palette: wet coast, basalt, rusty minerals, pale peaks.
     // Linear-light equivalent of the requested deep coastal slate #1b232b.
@@ -390,13 +396,16 @@ export const planetTerrainFragmentShader = `
     landColor=mix(landColor,coastDark,faultScar);
     landColor=mix(landColor,highPeakColor,max(highPeak,polarIce)*0.88);
     landColor*=1.0+clamp(micro,-0.035,0.035);
+    vec3 closeRockTint=mix(vec3(0.58,0.62,0.64),vec3(1.18,1.08,0.91),
+                           smoothstep(-0.28,0.28,closeMineral));
+    landColor*=mix(vec3(1.0),closeRockTint,closeDetail*0.34);
 
     // Warm mineral sand forms a naturally irregular coastal strip.
     // A restrained noise tint prevents the beach from reading as a flat outline.
     // Pale cool-gray mineral sand: no yellow or brown tint.
-    vec3 beachSand=vec3(0.48,0.50,0.52);
+    vec3 beachSand=vec3(0.27,0.31,0.33);
     beachSand*=1.0+clamp(macro*0.10+mineral*0.07,-0.07,0.07);
-    landColor=mix(landColor,beachSand,clamp(beach,0.0,0.92));
+    landColor=mix(landColor,beachSand,clamp(beach,0.0,0.82));
     // The waterline remains slightly darker and damp, just inside the sand.
     landColor=mix(landColor,coastDark,wetShore*0.18*(1.0-beach));
     vec3 finalColor=landColor;
