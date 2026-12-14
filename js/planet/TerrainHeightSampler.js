@@ -58,12 +58,12 @@ function terrainFbm(point) {
   let value = 0;
   let amplitude = 0.58;
   let frequency = 1;
-  for (let octave = 0; octave < 6; octave++) {
+  for (let octave = 0; octave < 4; octave++) {
     const n = simplexNoise3([point[0]*frequency, point[1]*frequency, point[2]*frequency]);
     if (octave < 2) value += n * amplitude;
     else {
       const ridge = 1 - Math.abs(n);
-      value += (ridge * ridge - 0.24) * amplitude * 0.9;
+      value += (ridge * ridge - 0.30) * amplitude * 0.55;
     }
     frequency *= 2;
     amplitude *= 0.5;
@@ -87,6 +87,8 @@ export function sampleTerrainHeight(direction, biome, noiseScale = 1.25) {
   ];
   const landMask = biome[0];
   const plateauBiome = biome[2];
+
+  // Keep this CPU calculation in lockstep with HybridTerrainShader.js.
   const warp = [
     noiseAt(d, 2.1, [4,1,7]),
     noiseAt(d, 2.4, [9,5,2]),
@@ -99,29 +101,33 @@ export function sampleTerrainHeight(direction, biome, noiseScale = 1.25) {
 
   let fineDetail = 0;
   let detailAmplitude = 1;
-  let detailFrequency = 8;
-  for (let octave = 0; octave < 5; octave++) {
+  let detailFrequency = 2.5;
+  for (let octave = 0; octave < 4; octave++) {
     fineDetail += noiseAt(p, noiseScale * detailFrequency) * detailAmplitude;
     detailFrequency *= 2;
     detailAmplitude *= 0.5;
   }
-  const ridgeA = Math.pow(1 - Math.abs(noiseAt(p, noiseScale * 3.2)), 2.15);
-  const ridgeB = Math.pow(1 - Math.abs(noiseAt(p, noiseScale * 7.0, [11,4,7])), 2.35);
-  const ridgeC = Math.pow(1 - Math.abs(noiseAt(p, noiseScale * 14.0, [3,17,5])), 2.55);
+
+  const ridgeA = Math.pow(1 - Math.abs(noiseAt(p, noiseScale * 2.4)), 2.0);
+  const ridgeB = Math.pow(1 - Math.abs(noiseAt(p, noiseScale * 4.6, [11,4,7])), 2.15);
+  const ridgeC = Math.pow(1 - Math.abs(noiseAt(p, noiseScale * 7.0, [3,17,5])), 2.3);
   const continental = smoothstep(-0.18, 0.48, macro);
   const mountainBelts = smoothstep(0.16, 0.46, ridgeA + macro * 0.30);
-  const ridgeRelief = ridgeA*520 + ridgeB*230 + ridgeC*95;
-  let inlandRelief = continental*360 + mountainBelts*720 + ridgeRelief + fineDetail*18;
+
+  const ridgeRelief = ridgeA*24 + ridgeB*6 + ridgeC;
+  let inlandRelief = continental*28 + mountainBelts*48 + ridgeRelief + fineDetail*0.35;
 
   const plateauField = noiseAt(p, 1.35, [21,8,14]);
-  const plateauTop = 760 + plateauField*210 + noiseAt(p, 4.2, [5,19,2])*65;
+  const plateauTop = 105 + plateauField*22 + noiseAt(p, 2.0, [5,19,2])*7;
   const plateauWeight = smoothstep(0.30, 0.76, plateauBiome)*0.82;
-  inlandRelief = inlandRelief + (Math.max(inlandRelief, plateauTop)-inlandRelief)*plateauWeight;
+  inlandRelief += (Math.max(inlandRelief, plateauTop) - inlandRelief) * plateauWeight;
+
   const basinField = noiseAt(p, 2.15, [18,6,11]);
   const basin = smoothstep(0.50,0.78,basinField) * (1-smoothstep(0.76,0.94,plateauBiome));
-  inlandRelief = Math.max(-180, Math.min(2200, inlandRelief-basin*260));
-  const coastalSlope = smoothstep(0.30,0.70,landMask);
-  return -80 + coastalSlope*(100+inlandRelief);
+  inlandRelief = Math.max(-22, Math.min(180, inlandRelief - basin*22));
+
+  const coastalSlope = smoothstep(0.24,0.76,landMask);
+  return -24 + coastalSlope*(30 + inlandRelief);
 }
 
 /** Cache the geography pixels once; sampling adds no per-frame canvas readback. */
