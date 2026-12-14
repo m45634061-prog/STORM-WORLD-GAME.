@@ -473,10 +473,11 @@ const lod = new PlanetLODManager(planet, {
   // 64-vertex patches around the explorer. Thirteen local levels bring the
   // ground mesh close enough for walking without densifying the whole planet.
   segments: 128,
-  maxDepth: 13,
-  // Distances are metres: use a near-surface threshold compatible with
-  // Tempestas-4's 5,642 km radius instead of the old 9 km value.
+  maxDepth: 16,
+  // Metre-scale near-ground refinement: the 4 m floor lets the LOD reach
+  // the final levels even with the camera held just above the terrain.
   splitDistance: 10000,
+  minimumSplitDistance: 4,
   mergeFactor: 1.3,
   material
 });
