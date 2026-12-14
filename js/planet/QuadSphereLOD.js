@@ -52,6 +52,7 @@ export class PlanetLODManager {
     segments = 16,
     maxDepth = 6,
     splitDistance = 900,
+    minimumSplitDistance = 4,
     mergeFactor = 1.35,
     material
   }) {
@@ -63,6 +64,7 @@ export class PlanetLODManager {
     this.segments = segments;
     this.maxDepth = maxDepth;
     this.splitDistance = splitDistance;
+    this.minimumSplitDistance = Math.max(0.5, minimumSplitDistance);
     this.mergeFactor = mergeFactor;
     this.material = material;
     this.roots = [];
@@ -152,7 +154,13 @@ export class PlanetLODManager {
       (cameraRadius - this.radius) ** 2 +
       2 * cameraRadius * this.radius * (1 - Math.cos(outsideAngle))
     );
-    const threshold = this.splitDistance / Math.pow(1.8, patch.depth);
+    // Keep a small near-ground threshold floor. Without it the geometric
+    // threshold shrinks below the camera's height above ground, preventing
+    // deeper patches from ever loading even when the explorer is stationary.
+    const threshold = Math.max(
+      this.minimumSplitDistance,
+      this.splitDistance / Math.pow(1.8, patch.depth)
+    );
     if (patch.depth < this.maxDepth && distance < threshold) this.#split(patch);
     else if (patch.children && distance > threshold * this.mergeFactor) this.#merge(patch);
     if (patch.children) for (const child of patch.children) this.#updatePatch(child, cameraPosition);
