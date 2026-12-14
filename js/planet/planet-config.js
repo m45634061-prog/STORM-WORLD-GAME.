@@ -34,12 +34,30 @@ export const TEMPESTAS_4_CONFIG = Object.freeze({
     apparentVisualMagnitudeFromTempestas4: 10.76
   }),
 
-  // Physical-world values are separate from the 1:1000 gameplay representation.
-  physicalRadiusKm: 5642,
-  engineRadiusKm: 5.642,
-  radiusKm: 5.642, // Legacy engine-scale field; keep for existing geometry.
+  // Canonical physical values; engine geometry uses the documented 1:1000 scale.
+  physicalRadiusKm: 7645,
+  engineRadiusKm: 7.645,
+  radiusKm: 7.645, // Legacy engine-scale field used by existing geometry.
+  massEarth: 1.656,
   surfaceGravityG: 1.15,
-  meanDensityGcm3: 5.28, // Derived from 1.656 Earth masses and 1.20 Earth radii
+  surfaceGravityMS2: 11.2815,
+  escapeVelocityKmS: 13.15,
+  meanDensityGcm3: 5.28, // Consistent with 1.656 Earth masses and 1.20 Earth radii.
+  atmosphere: Object.freeze({
+    surfacePressureAtm: 1.5,
+    compositionPercent: Object.freeze({
+      nitrogen: 74,
+      oxygen: 10,
+      carbonDioxide: 15,
+      unknownGases: 1
+    }),
+    partialPressureAtm: Object.freeze({
+      nitrogen: 1.11,
+      oxygen: 0.15,
+      carbonDioxide: 0.225,
+      unknownGases: 0.015
+    })
+  }),
 
   internalStructure: Object.freeze({
     innerCoreRadiusKm: 1450,
