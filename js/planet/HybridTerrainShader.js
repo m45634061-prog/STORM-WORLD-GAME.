@@ -5,6 +5,7 @@ export const planetTerrainVertexShader = `
   varying float vLandMask;
   varying float vHeight;
   varying vec3 vWorldPosition;
+  varying vec3 vPlanetPosition;
   varying float vMoisture;
   varying float vVolcanic;
   varying float vLatitude;
@@ -202,6 +203,7 @@ export const planetTerrainVertexShader = `
     vLandMask=landMask;
     vHeight=rawHeight;
     vWorldPosition=worldPosition.xyz;
+    vPlanetPosition=displaced;
     gl_Position=projectionMatrix*viewMatrix*worldPosition;
   }
 `;
@@ -211,6 +213,7 @@ export const planetTerrainFragmentShader = `
   varying float vLandMask;
   varying float vHeight;
   varying vec3 vWorldPosition;
+  varying vec3 vPlanetPosition;
   varying float vMoisture;
   varying float vVolcanic;
   varying float vLatitude;
@@ -372,9 +375,14 @@ export const planetTerrainFragmentShader = `
     // Cheap camera-local mineral grain; fades out before orbital distances.
     float detailDistance=distance(cameraPosition,vWorldPosition);
     float closeDetail=1.0-smoothstep(180.0,1450.0,detailDistance);
-    float groundGrain=rockFbm(vWorldPosition*0.035+vec3(13.0,5.0,19.0));
-    float pebbleGrain=rockFbm(vWorldPosition*0.11+vec3(3.0,17.0,7.0));
-    float closeMineral=clamp(groundGrain*0.72+pebbleGrain*0.28,-0.42,0.42)*closeDetail;
+    // Use planet-local coordinates so the rock pattern stays anchored to the ground
+    // while the floating origin follows the astronaut and the planet rotates.
+    float groundGrain=rockFbm(vPlanetPosition*0.035+vec3(13.0,5.0,19.0));
+    float pebbleGrain=rockFbm(vPlanetPosition*0.11+vec3(3.0,17.0,7.0));
+    float fractureGrain=rockFbm(vPlanetPosition*0.22+vec3(23.0,11.0,5.0));
+    float crystalGrain=rockFbm(vPlanetPosition*0.48+vec3(7.0,29.0,13.0));
+    float closeMineral=clamp(groundGrain*0.52+pebbleGrain*0.27
+                            +fractureGrain*0.15+crystalGrain*0.06,-0.42,0.42)*closeDetail;
 
     // Brighter linear-space palette: wet coast, basalt, rusty minerals, pale peaks.
     // Linear-light equivalent of the requested deep coastal slate #1b232b.
