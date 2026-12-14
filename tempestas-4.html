@@ -1048,6 +1048,12 @@ function animate() {
   lunarOrbit.rotation.y += simulationDelta * (Math.PI * 2 / gameplayLunarMonthSeconds);
   const state = clock.update(simulationDelta);
   moon.position.x = RADIUS * (1.65 + 0.18 * Math.cos(state.lunarPhase * Math.PI * 2));
+  // Convert the moon's current world position into the planet's local frame,
+  // matching the direction used by the spherical terrain shader.
+  planet.updateMatrixWorld(true);
+  moon.updateMatrixWorld(true);
+  const moonDirectionLocal=planet.worldToLocal(moon.getWorldPosition(new THREE.Vector3())).normalize();
+  material.uniforms.uMoonDir.value.copy(moonDirectionLocal);
   cloudMaterial.uniforms.uTime.value += simulationDelta;
   stormClouds.rotation.y += simulationDelta * 0.00085;
   stormClouds.rotation.x = Math.sin(timer.elapsedTime * 0.018) * 0.012;
@@ -1064,6 +1070,8 @@ function animate() {
   material.uniforms.uLightDirection.value.copy(planet.worldToLocal(starLight.getWorldPosition(new THREE.Vector3())).normalize());
   material.uniforms.uTime.value += delta;
   material.uniforms.uSeaLevel.value = environmentState.tideLevel;
+  material.uniforms.uTidalAmp.value = 2.0 + (environmentState.lunarStorm||0)*1.8
+                                      + environmentState.stormIntensity*0.65;
   material.uniforms.uStormDarkness.value = environmentState.stormDarkness;
   cloudMaterial.uniforms.uStormIntensity.value = environmentState.stormIntensity;
   for (const cyclone of cycloneActors) {
