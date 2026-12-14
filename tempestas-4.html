@@ -467,7 +467,8 @@ const lod = new PlanetLODManager(planet, {
 const atmosphereMaterial = new THREE.ShaderMaterial({
   uniforms: {
     uSunDirection: { value: new THREE.Vector3(1, 0, 0) },
-    uOpacity: { value: 0.065 }
+    uOpacity: { value: 0.065 },
+    uStormActivity: { value: 0 }
   },
   vertexShader: `
     varying vec3 vWorldPosition;
@@ -482,6 +483,7 @@ const atmosphereMaterial = new THREE.ShaderMaterial({
   fragmentShader: `
     uniform vec3 uSunDirection;
     uniform float uOpacity;
+    uniform float uStormActivity;
     varying vec3 vWorldPosition;
     varying vec3 vWorldNormal;
     void main() {
@@ -496,8 +498,13 @@ const atmosphereMaterial = new THREE.ShaderMaterial({
       vec3 teal = vec3(0.10, 0.39, 0.48);
       vec3 amber = vec3(0.48, 0.23, 0.11);
       vec3 atmosphereColor = mix(amber, teal, daylight);
+      // Storm-driven auroral tint stays confined to the atmospheric limb.
+      float auroraBand = exp(-pow((sunFacing + 0.10) * 7.5, 2.0)) * uStormActivity;
+      vec3 auroraColor = mix(vec3(0.10, 0.78, 0.48), vec3(0.40, 0.18, 0.88),
+                             0.5 + 0.5 * sin(sunFacing * 18.0));
+      atmosphereColor = mix(atmosphereColor, auroraColor, auroraBand * 0.48);
       float illumination = 0.22 + 0.78 * smoothstep(-0.55, 0.35, sunFacing);
-      float alpha = rim * uOpacity * illumination;
+      float alpha = rim * uOpacity * illumination * (1.0 + auroraBand * 0.35);
 
       gl_FragColor = vec4(atmosphereColor, alpha);
       #include <tonemapping_fragment>
@@ -1123,12 +1130,15 @@ function animate() {
   // Keep the custom terrain shader's directional light synchronized with the moving sun.
   material.uniforms.uLightDirection.value.copy(planet.worldToLocal(starLight.getWorldPosition(new THREE.Vector3())).normalize());
   atmosphere.material.uniforms.uSunDirection.value.copy(starLight.getWorldPosition(new THREE.Vector3()).sub(planet.getWorldPosition(new THREE.Vector3())).normalize());
+  atmosphere.material.uniforms.uStormActivity.value = environmentState.stormIntensity;
   material.uniforms.uTime.value += delta;
   material.uniforms.uSeaLevel.value = environmentState.tideLevel;
   material.uniforms.uTidalAmp.value = 2.0 + (environmentState.lunarStorm||0)*1.8
                                       + environmentState.stormIntensity*0.65;
   material.uniforms.uStormDarkness.value = environmentState.stormDarkness;
   cloudMaterial.uniforms.uStormIntensity.value = environmentState.stormIntensity;
+  // Cloud bands accelerate slightly in major storms, but remain a separate weather layer.
+  stormClouds.rotation.y += simulationDelta * (0.00018 + environmentState.stormIntensity * 0.00055);
   for (const cyclone of cycloneActors) {
     cyclone.lon += cyclone.speed * simulationDelta * (1 + environmentState.cycloneActivity * 2.5);
     const direction = new THREE.Vector3(
