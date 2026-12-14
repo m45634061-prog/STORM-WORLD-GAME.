@@ -1023,6 +1023,22 @@ const exploreCamera = new THREE.PerspectiveCamera(68, innerWidth/innerHeight, 0.
 const exploreWorld = new THREE.Group();
 exploreWorld.name = 'Independent exploration terrain · Other planets only';
 exploreScene.add(exploreWorld);
+const exploreSkyRoot = new THREE.Group();
+exploreSkyRoot.name = 'Tempestas-4 · camera-centred star sphere';
+exploreSkyRoot.scale.setScalar(8);
+exploreSkyRoot.visible = false;
+exploreScene.add(exploreSkyRoot);
+let exploreSkyStats = null;
+const exploreSkyCameraProxy = new THREE.PerspectiveCamera(68, innerWidth/innerHeight, 0.1, RADIUS*5);
+createTempestasStarfield(THREE, exploreSkyRoot, TEMPESTAS_4_CONFIG).then(stats => {
+  exploreSkyStats = stats;
+  exploreSkyRoot.traverse(node => {
+    if (!node.material) return;
+    const materials = Array.isArray(node.material) ? node.material : [node.material];
+    materials.forEach(material => { material.fog = false; });
+  });
+}).catch(error => console.error('Tempestas surface sky initialization failed:', error));
+const exploreFog = exploreScene.fog;
 const exploreHemisphere = new THREE.HemisphereLight(0xd8edff,0x4b4636,1.55);
 exploreScene.add(exploreHemisphere);
 const exploreSun = new THREE.DirectionalLight(0xffedcf,2.15);
@@ -1673,6 +1689,8 @@ function resize() {
   camera.updateProjectionMatrix();
   exploreCamera.aspect = innerWidth / innerHeight;
   exploreCamera.updateProjectionMatrix();
+  exploreSkyCameraProxy.aspect = exploreCamera.aspect;
+  exploreSkyCameraProxy.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
 }
 addEventListener('resize', resize);
@@ -1784,6 +1802,46 @@ function animate() {
   // Keep the custom terrain shader's directional light synchronized with the moving sun.
   material.uniforms.uLightDirection.value.copy(planet.worldToLocal(starLight.getWorldPosition(new THREE.Vector3())).normalize());
   atmosphere.material.uniforms.uSunDirection.value.copy(starLight.getWorldPosition(new THREE.Vector3()).sub(planet.getWorldPosition(new THREE.Vector3())).normalize());
+  if(exploring && activeExplorePlanetId==='tempestas'){
+    const planetWorldQuaternion=planet.getWorldQuaternion(new THREE.Quaternion());
+    const sunDirectionWorld=material.uniforms.uLightDirection.value.clone().applyQuaternion(planetWorldQuaternion).normalize();
+    exploreSun.position.copy(exploreCamera.position).addScaledVector(sunDirectionWorld,10000);
+    exploreSun.target.position.copy(exploreCamera.position);
+    exploreSun.target.updateMatrixWorld(true);
+    exploreSun.intensity=0.025+2.1*state.daylight;
+    exploreHemisphere.intensity=0.025+1.15*state.daylight;
+    const nightColor=new THREE.Color(0x020713);
+    const dayColor=new THREE.Color(0x9bb8c8);
+    const twilightColor=new THREE.Color(0x9a6654);
+    const daylightBlend=THREE.MathUtils.smoothstep(state.daylight,0.02,0.88);
+    const surfaceSky=nightColor.clone().lerp(dayColor,daylightBlend);
+    if(state.daylight>0.02 && state.daylight<0.42){
+      surfaceSky.lerp(twilightColor,1-THREE.MathUtils.smoothstep(state.daylight,0.02,0.42));
+    }
+    exploreScene.background.copy(surfaceSky);
+    exploreFog.color.copy(surfaceSky);
+    exploreScene.fog=exploreFog;
+    exploreSkyRoot.position.copy(exploreCamera.position);
+    exploreSkyRoot.visible=state.daylight<0.20;
+    if(exploreSkyStats && constellationLookupElapsed>=0.12){
+      constellationLookupElapsed=0;
+      exploreSkyCameraProxy.position.set(0,0,0);
+      exploreSkyCameraProxy.quaternion.copy(exploreCamera.quaternion);
+      exploreSkyCameraProxy.updateMatrixWorld(true);
+      exploreSkyStats.updateConstellationVisibility(exploreSkyCameraProxy,constellationsVisible,lastConstellationCode);
+      const surfaceRegion=exploreSkyStats.identifyConstellation(exploreSkyCameraProxy);
+      const surfaceLabel=surfaceRegion?surfaceRegion.name+' ('+surfaceRegion.code+') · '+surfaceRegion.season:'';
+      if(surfaceLabel!==lastConstellationLabel){
+        lastConstellationLabel=surfaceLabel;
+        lastConstellationCode=surfaceRegion?.code||'';
+        constellationNameLabel.textContent=surfaceRegion
+          ? (surfaceRegion.code==='SUN'?'الشمس · Sun':(constellationArabicNames[surfaceRegion.code]||surfaceRegion.name)+' · '+(surfaceRegion.englishName||''))
+            +' ('+surfaceRegion.code+') · '+surfaceRegion.season
+          : '';
+      }
+      constellationNameLabel.style.opacity=surfaceLabel&&constellationsVisible&&state.daylight<0.20?'1':'0';
+    }
+  }
   atmosphere.material.uniforms.uStormActivity.value = environmentState.stormIntensity;
   material.uniforms.uTime.value += delta;
   material.uniforms.uSeaLevel.value = environmentState.tideLevel;
