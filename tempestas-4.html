@@ -1168,8 +1168,8 @@ function setExploreCamera(){
   const playerPoint=exploreSurfacePoint(explorePlayerX,explorePlayerZ,ground+exploreJumpHeight);
   const east=exploreSurfacePoint(explorePlayerX+1,explorePlayerZ,ground).sub(exploreSurfacePoint(explorePlayerX-1,explorePlayerZ,ground)).normalize();
   east.addScaledVector(normal,-east.dot(normal)).normalize();
-  const north=new THREE.Vector3().crossVectors(normal,east).normalize();
-  if(north.z>0)north.negate();
+  const north=new THREE.Vector3().crossVectors(east,normal).normalize();
+  if(north.z<0)north.negate();
   const forward=east.clone().multiplyScalar(-Math.sin(yaw)).addScaledVector(north,-Math.cos(yaw)).normalize();
   const right=new THREE.Vector3().crossVectors(forward,normal).normalize();
   astronaut.position.copy(playerPoint);
@@ -1245,8 +1245,8 @@ function updateAstronaut(delta){
   const normal=exploreSurfaceNormal(explorePlayerX,explorePlayerZ);
   const east=exploreSurfacePoint(explorePlayerX+1,explorePlayerZ).sub(exploreSurfacePoint(explorePlayerX-1,explorePlayerZ)).normalize();
   east.addScaledVector(normal,-east.dot(normal)).normalize();
-  const north=new THREE.Vector3().crossVectors(normal,east).normalize();
-  if(north.z>0)north.negate();
+  const north=new THREE.Vector3().crossVectors(east,normal).normalize();
+  if(north.z<0)north.negate();
   const forward=east.clone().multiplyScalar(-Math.sin(yaw)).addScaledVector(north,-Math.cos(yaw));
   const right=new THREE.Vector3().crossVectors(forward,normal).normalize();
   playerMove.set(0,0,0);
