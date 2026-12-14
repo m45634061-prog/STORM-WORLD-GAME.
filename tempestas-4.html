@@ -1689,6 +1689,17 @@ const clock = new PlanetaryClock({
   timeCompressionFactor: TEMPESTAS_4_CONFIG.timeModel.compressionFactor,
   physicalDayHours: TEMPESTAS_4_CONFIG.timeModel.physicalDayHours
 });
+// Shared simulation clock with world.html. The same PlanetaryClock model drives both scenes.
+const SHARED_WORLD_CLOCK_KEY = 'storm-world-tempestas-clock-v1';
+try {
+  const savedClock = JSON.parse(localStorage.getItem(SHARED_WORLD_CLOCK_KEY) || 'null');
+  if (savedClock && Number.isFinite(savedClock.elapsed) && savedClock.elapsed >= 0) {
+    clock.elapsed = savedClock.elapsed;
+    clock.gameHour = (clock.startHour + clock.elapsed / clock.secondsPerGameHour) % 24;
+  }
+} catch (error) {
+  console.warn('Shared Tempestas clock restore skipped:', error);
+}
 const weather = new PlanetWeatherSystem({
   scene,
   // No ambient, hemisphere, or secondary directional lights: Asterion alone illuminates the system.
@@ -1838,6 +1849,10 @@ function animate() {
   planet.rotation.y += simulationDelta * (Math.PI * 2 / gameplayDaySeconds);
   lunarOrbit.rotation.y += simulationDelta * (Math.PI * 2 / gameplayLunarMonthSeconds);
   const state = clock.update(simulationDelta);
+  if (Math.floor(clock.elapsed) !== Math.floor(clock.elapsed - simulationDelta)) {
+    try { localStorage.setItem(SHARED_WORLD_CLOCK_KEY, JSON.stringify({ elapsed: clock.elapsed, savedAt: Date.now() })); }
+    catch (error) { /* Continue if browser storage is unavailable. */ }
+  }
   if(currentViewMode==='surface')surfaceWorldRoot.rotation.y=systemTempestasPivot.rotation.y;
   moon.position.x = RADIUS * (1.65 + 0.18 * Math.cos(state.lunarPhase * Math.PI * 2));
   // Convert the moon's current world position into the planet's local frame,
