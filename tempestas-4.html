@@ -737,9 +737,31 @@ function createAsteroidBelt(name, orbitRadius, count, seed, tint, thickness){
   const random=()=>{state=(state*1664525+1013904223)>>>0;return state/4294967296;};
   const referenceOrbitRadius=bodySpecs[3].distance;
   const referencePeriod=bodySpecs[3].period;
+  const beltMinRadius=orbitRadius-thickness*0.5;
+  const beltMaxRadius=orbitRadius+thickness*0.5;
+  const minimumPlanetClearance=Math.max(referenceOrbitRadius*0.035,2500);
+  const clearanceForPlanet=spec=>Math.max(spec.radius*5,minimumPlanetClearance);
+  const resolveSafeOrbitRadius=initialRadius=>{
+    let radius=initialRadius;
+    for(let pass=0;pass<bodySpecs.length;pass++){
+      const conflict=bodySpecs.find(spec=>Math.abs(radius-spec.distance)<clearanceForPlanet(spec));
+      if(!conflict)return radius;
+      const clearance=clearanceForPlanet(conflict);
+      const safeCandidates=[conflict.distance-clearance,conflict.distance+clearance]
+        .filter(candidate=>candidate>=beltMinRadius&&candidate<=beltMaxRadius);
+      if(!safeCandidates.length)break;
+      radius=safeCandidates.reduce((best,candidate)=>
+        Math.abs(candidate-initialRadius)<Math.abs(best-initialRadius)?candidate:best
+      );
+    }
+    if(bodySpecs.some(spec=>Math.abs(radius-spec.distance)<clearanceForPlanet(spec))){
+      throw new Error(name+' overlaps a protected planetary orbital corridor.');
+    }
+    return radius;
+  };
   for(let i=0;i<count;i++){
     const angle=random()*Math.PI*2;
-    const radius=orbitRadius+(random()-0.5)*thickness;
+    const radius=resolveSafeOrbitRadius(orbitRadius+(random()-0.5)*thickness);
     const y=(random()-0.5)*thickness*0.16;
     // Kepler-like individual orbital periods: inner rocks move faster than outer rocks.
     const angularSpeed=(Math.PI*2/referencePeriod)*Math.pow(referenceOrbitRadius/radius,1.5);
@@ -757,6 +779,12 @@ function createAsteroidBelt(name, orbitRadius, count, seed, tint, thickness){
     });
   }
   belt.userData.orbitalElements=orbitalElements;
+  belt.userData.radialBounds={inner:beltMinRadius,outer:beltMaxRadius};
+  belt.userData.protectedPlanetaryCorridors=bodySpecs.map(spec=>({
+    planet:spec.name,
+    center:spec.distance,
+    minimumClearance:clearanceForPlanet(spec)
+  }));
   belt.instanceMatrix.needsUpdate=true;
   systemViewGroup.add(belt);
   return belt;
@@ -798,7 +826,7 @@ const systemInfo=document.getElementById('systemInfo');
 let currentViewMode='surface';
 let savedSurfaceCamera=null;
 function showSystemInfo(spec){
-  systemInfo.innerHTML='<strong>'+spec.ar+' · '+spec.name+'</strong><p><b>المميزات:</b> '+spec.strength+'</p><p><b>العيوب:</b> '+spec.weakness+'</p><div class="systemHint">انقر على كوكب آخر لمشاهدة معلوماته.</div>';
+  systemInfo.innerHTML='<strong>'+spec.ar+' · '+spec.name+'</strong><p><b>المميزات:</b> '+spec.strength+'</p><p><b>العيوب:</b> '+spec.weakness+'</p><p><b>الأمان المداري:</b> مدارات الكواكب محاطة بممرات خالية من الكويكبات، والحزامان يقعان خارج هذه الممرات ولا يعبران مدار Tempestas-4.</p><p><b>الاستقرار البشري:</b> اختير Tempestas-4 بعد رصد طويل لاستقرار مداره وفحص مخاطر الأجسام القريبة، مع استمرار مراقبة فضائية للكويكبات.</p><div class="systemHint">انقر على كوكب آخر لمشاهدة معلوماته.</div>';
 }
 function setViewMode(mode){
   if(mode==='system' && currentViewMode!=='system'){
