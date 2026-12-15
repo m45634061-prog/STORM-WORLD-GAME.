@@ -605,6 +605,23 @@ $('constellationsToggle').addEventListener('click',async()=>{
  if(!skyStats?.updateConstellationVisibility||!skyStats.constellationGroup){button.textContent='تعذّر تهيئة الكوكبات';return;}
  constellationsVisible=!constellationsVisible;button.classList.toggle('active',constellationsVisible);button.setAttribute('aria-pressed',String(constellationsVisible));button.textContent=constellationsVisible?'✨ إخفاء الكوكبات':'✨ إظهار الكوكبات';skyStats.updateConstellationVisibility(camera,constellationsVisible);skyStats.constellationGroup.visible=constellationsVisible;
 });
+ 
+// Load the sky when the surface world starts: background stars are always visible.
+// Constellation lines stay hidden until the player presses the toggle.
+(async()=>{
+ if(skyLoading||skyStats)return;
+ skyLoading=true;
+ try{
+  skyStats=await createTempestasStarfield(THREE,sky,TEMPESTAS_4_CONFIG);
+  sky.traverse(o=>{if(o.material)(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.fog=false);});
+  if(skyStats?.updateConstellationVisibility&&skyStats.constellationGroup){
+   skyStats.updateConstellationVisibility(camera,false);
+   skyStats.constellationGroup.visible=true;
+  }
+ }catch(error){console.warn('Initial Tempestas sky load failed',error);}
+ finally{skyLoading=false;}
+})();
+
 const sunDisc=new THREE.Mesh(new THREE.SphereGeometry(2100,32,24),new THREE.MeshBasicMaterial({color:0xffd18a,toneMapped:false}));
 function createAcidMoonTexture(){
  const canvas=document.createElement('canvas');canvas.width=512;canvas.height=256;
