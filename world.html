@@ -602,6 +602,7 @@ $('constellationsToggle').addEventListener('click',async()=>{
   catch(error){console.warn('Constellation catalogue failed to load',error);button.textContent='تعذّر تحميل الكوكبات';skyLoading=false;button.disabled=false;return;}
   skyLoading=false;button.disabled=false;
  }
+ if(!skyStats?.updateConstellationVisibility||!skyStats.constellationGroup){button.textContent='تعذّر تهيئة الكوكبات';return;}
  constellationsVisible=!constellationsVisible;button.classList.toggle('active',constellationsVisible);button.setAttribute('aria-pressed',String(constellationsVisible));button.textContent=constellationsVisible?'✨ إخفاء الكوكبات':'✨ إظهار الكوكبات';skyStats.updateConstellationVisibility(camera,constellationsVisible);skyStats.constellationGroup.visible=constellationsVisible;
 });
 const sunDisc=new THREE.Mesh(new THREE.SphereGeometry(2100,32,24),new THREE.MeshBasicMaterial({color:0xffd18a,toneMapped:false}));
