@@ -562,7 +562,7 @@ for(let attempt=0,placed=0;attempt<7500&&placed<420;attempt++){
  plant.add(model);plant.position.set(x,terrain.height,z);plant.rotation.y=floraRandom()*Math.PI*2;
  plant.userData.windOffset=floraRandom()*10;plant.userData.windStiffness=file.includes('tumbleweed')?.12:file.includes('dead-tree')||file.includes('palm')?.018:.045;plant.userData.isTumbleweed=file.includes('tumbleweed');
  habitatRoot.add(plant);animatedPlants.push(plant);placed++;
-}).catch(error=>console.warn('Flora background loading failed',error));
+}}).catch(error=>console.warn('Flora background loading failed',error));
 let lastWindUpdate=-1;
 function updateWindAnimation(time){
  // Update wind at 15 Hz and skip plants outside the nearby visual area.
