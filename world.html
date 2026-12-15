@@ -322,10 +322,10 @@ function updateMinecraftMap(force=false){
  const [px,py]=toMap(astronaut.position.x,astronaut.position.z);
  if(px>=-12&&py>=-12&&px<=w+12&&py<=h+12){
   const angle=yaw,sz=expanded?10:8;
-  mapCtx.save();mapCtx.translate(px,py);mapCtx.rotate(-angle);
+  mapCtx.save();mapCtx.translate(px,py);mapCtx.rotate(angle);
   mapCtx.shadowColor='#39ff14';mapCtx.shadowBlur=expanded?17:12;
   mapCtx.fillStyle='#39ff14';mapCtx.strokeStyle='#d7ffd0';mapCtx.lineWidth=1.4;
-  mapCtx.beginPath();mapCtx.moveTo(0,-sz*1.65);mapCtx.lineTo(sz,sz);mapCtx.lineTo(0,sz*.55);mapCtx.lineTo(-sz,sz);mapCtx.closePath();mapCtx.fill();mapCtx.stroke();mapCtx.restore();
+  mapCtx.beginPath();mapCtx.moveTo(0,sz*1.65);mapCtx.lineTo(sz,-sz);mapCtx.lineTo(0,-sz*.55);mapCtx.lineTo(-sz,-sz);mapCtx.closePath();mapCtx.fill();mapCtx.stroke();mapCtx.restore();
  }
  mapCtx.restore();
  const scale=$('mapScale');if(expanded){scale.lastElementChild.textContent='500 × 250 km';scale.firstElementChild.style.width='70px';}else{const unit=Math.max(100,Math.round(1100/mapZoom/100)*100);scale.lastElementChild.textContent=unit>=1000?(unit/1000)+' km':unit+' m';scale.firstElementChild.style.width='35px';}
