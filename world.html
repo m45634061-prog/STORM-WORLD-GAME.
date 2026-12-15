@@ -285,7 +285,7 @@ const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float
 const ground=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.96,metalness:.05}));ground.receiveShadow=true;scene.add(ground);
 // Minecraft-style top-down map: each square is sampled from the same procedural surface colors as the world.
 const mapCanvas=$('mapCanvas'),mapCtx=mapCanvas.getContext('2d',{willReadFrequently:true});let mapImage=mapCtx.createImageData(mapCanvas.width,mapCanvas.height);
-let lastMapX=NaN,lastMapZ=NaN,lastMapYaw=NaN,lastMapSpan=NaN,mapZoom=1,mapPanRight=0,mapPanForward=0,waypointMode=false,waypoints=[];
+let lastMapX=NaN,lastMapZ=NaN,lastMapExpanded=NaN,lastMapPlayerYaw=NaN,lastMapSpan=NaN,mapZoom=1,mapPanRight=0,mapPanForward=0,waypointMode=false,waypoints=[];
 let mapLastDrawAt=0;
 function updateMinecraftMap(force=false){
  const now=performance.now(),expanded=miniMapElement.classList.contains('expanded');
@@ -297,8 +297,8 @@ function updateMinecraftMap(force=false){
  const halfX=(expanded?HALF_X:1100)/mapZoom,halfZ=(expanded?HALF_Z:1100)/mapZoom;
  const centerX=expanded?mapPanRight:astronaut.position.x+mapPanRight;
  const centerZ=expanded?mapPanForward:astronaut.position.z+mapPanForward;
- if(!force&&Math.abs(centerX-lastMapX)<22&&Math.abs(centerZ-lastMapZ)<22&&lastMapSpan===halfX&&lastMapYaw===Number(expanded))return;
- lastMapX=centerX;lastMapZ=centerZ;lastMapSpan=halfX;lastMapYaw=Number(expanded);
+ if(!force&&Math.abs(centerX-lastMapX)<5&&Math.abs(centerZ-lastMapZ)<5&&lastMapSpan===halfX&&lastMapExpanded===Number(expanded)&&Math.abs(yaw-lastMapPlayerYaw)<0.015)return;
+ lastMapX=centerX;lastMapZ=centerZ;lastMapSpan=halfX;lastMapExpanded=Number(expanded);lastMapPlayerYaw=yaw;
  const data=mapImage.data,mix=(a,b,t)=>a+(b-a)*t;
  for(let py=0;py<h;py++)for(let ix=0;ix<w;ix++){
   const wx=centerX+((ix+.5)/w*2-1)*halfX,wz=centerZ+(1-(py+.5)/h*2)*halfZ;
@@ -322,7 +322,7 @@ function updateMinecraftMap(force=false){
  const [px,py]=toMap(astronaut.position.x,astronaut.position.z);
  if(px>=-12&&py>=-12&&px<=w+12&&py<=h+12){
   const angle=yaw,sz=expanded?5:3.5;
-  mapCtx.save();mapCtx.translate(px,py);mapCtx.rotate(angle);
+  mapCtx.save();mapCtx.translate(px,py);mapCtx.rotate(-angle);
   mapCtx.shadowColor='#39ff14';mapCtx.shadowBlur=expanded?7:4;
   mapCtx.fillStyle='#39ff14';mapCtx.strokeStyle='#d7ffd0';mapCtx.lineWidth=expanded?1:0.7;
   mapCtx.beginPath();mapCtx.moveTo(0,sz*1.65);mapCtx.lineTo(sz,-sz);mapCtx.lineTo(0,-sz*.55);mapCtx.lineTo(-sz,-sz);mapCtx.closePath();mapCtx.fill();mapCtx.stroke();mapCtx.restore();
