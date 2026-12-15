@@ -279,7 +279,7 @@ function smoothRange(a,b,v){const t=THREE.MathUtils.clamp((v-a)/(b-a),0,1);retur
 function hash(x,z){const n=Math.sin(x*127.1+z*311.7+19.19)*43758.5453;return n-Math.floor(n);}
 function noise(x,z){const ix=Math.floor(x),iz=Math.floor(z),fx=x-ix,fz=z-iz,sx=fx*fx*(3-2*fx),sz=fz*fz*(3-2*fz),a=hash(ix,iz),b=hash(ix+1,iz),c=hash(ix,iz+1),d=hash(ix+1,iz+1);return THREE.MathUtils.lerp(THREE.MathUtils.lerp(a,b,sx),THREE.MathUtils.lerp(c,d,sx),sz);}
 function heightAt(x,z){const [land,green,plateau]=sampleGeography(x,z),macro=(noise(x*.000045+31,z*.000045-17)-.5)*520,regional=(noise(x*.00022-9,z*.00022+14)-.5)*145,detail=(noise(x*.00095+72,z*.00095+4)-.5)*28,ridges=Math.pow(1-Math.abs(noise(x*.00011-21,z*.00011+39)*2-1),3)*95,continentalHeight=THREE.MathUtils.clamp(45+macro+regional+detail+ridges+plateau*145,12,1150),coast=smoothRange(.08,.92,land),oceanHeight=-58+(noise(x*.00008,z*.00008)-.5)*8;return THREE.MathUtils.lerp(oceanHeight,continentalHeight,coast);}
-const habitatRadius=2200,habitatBaseHeight=heightAt(0,0),segX=1024,segZ=512,pos=[],col=[],idx=[];
+const habitatRadius=2600,habitatBaseHeight=heightAt(0,0),segX=1024,segZ=512,pos=[],col=[],idx=[];
 for(let iz=0;iz<=segZ;iz++){const z=-HALF_Z+SIZE_Z*iz/segZ;for(let ix=0;ix<=segX;ix++){const x=-HALF_X+SIZE_X*ix/segX,y=Math.hypot(x,z)<habitatRadius?habitatBaseHeight:heightAt(x,z),[land,green,plateau]=sampleGeography(x,z),variation=noise(x*.0007+12,z*.0007-8),ocean=new THREE.Color(0x183b4b).lerp(new THREE.Color(0x285566),variation*.65),continent=new THREE.Color(0x77664c).lerp(new THREE.Color(0x4e7655),green*.88).lerp(new THREE.Color(0x9a9a91),plateau*.82),elevation=THREE.MathUtils.clamp((y-120)/950,0,.72);continent.lerp(new THREE.Color(0xaaa9a2),elevation);const c=ocean.lerp(continent,smoothRange(.08,.92,land));pos.push(x,y,z);col.push(c.r,c.g,c.b);}}
 for(let z=0;z<segZ;z++)for(let x=0;x<segX;x++){const a=z*(segX+1)+x,b=a+1,c=a+segX+1,d=c+1;idx.push(a,c,b,b,c,d);}
 const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(col,3));geo.setIndex(idx);geo.computeVertexNormals();
@@ -295,7 +295,7 @@ function surfaceHeightAt(x,z){
   return tx+tz<=1 ? ya*(1-tx-tz)+yb*tx+yc*tz : yb*(1-tz)+yc*(1-tx)+yd*(tx+tz-1);
 }
 // Protected human research outpost: compact, quiet and scientifically grounded.
-const shieldRadius=2400,baseLevel=surfaceHeightAt(0,0),shieldRoot=new THREE.Group();shieldRoot.position.set(0,baseLevel,0);scene.add(shieldRoot);
+const shieldRadius=2800,baseLevel=surfaceHeightAt(0,0),shieldRoot=new THREE.Group();shieldRoot.position.set(0,baseLevel,0);scene.add(shieldRoot);
 const spawnPadRadius=34,spawnPadTop=baseLevel+1.15;
 function worldFloorAt(x,z){const r=Math.hypot(x,z);return r<spawnPadRadius-1?Math.max(surfaceHeightAt(x,z),spawnPadTop):r<habitatRadius?Math.max(surfaceHeightAt(x,z),baseLevel+.16):surfaceHeightAt(x,z);}
 const shieldMaterial=new THREE.MeshPhysicalMaterial({color:0xffc928,transparent:true,opacity:.115,side:THREE.DoubleSide,depthWrite:false,toneMapped:false,roughness:.24,metalness:.12,clearcoat:1});
@@ -354,12 +354,13 @@ let habitatSeed=24681357;const habitatRand=()=>{habitatSeed=(habitatSeed*1664525
 // Each region has its own real tree species and a subtle ground tint.
 const habitatBiomes=[
  {name:'Boreal Birch Forest',label:'غابة البتولا الشمالية',file:'birch-tree.glb',angle:-Math.PI/2,count:20,color:0x9dbd9b,height:42},
- {name:'Temperate Oak Forest',label:'غابة البلوط المعتدلة',file:'oak-tree.glb',angle:-Math.PI/2+Math.PI*2/7,count:22,color:0x648b50,height:48},
- {name:'Cherry Blossom Grove',label:'بستان أزهار الكرز',file:'cherry-blossom-tree.glb',angle:-Math.PI/2+Math.PI*4/7,count:16,color:0xc98eaa,height:43},
- {name:'Apple Orchard',label:'بستان التفاح',file:'apple-tree.glb',angle:-Math.PI/2+Math.PI*6/7,count:18,color:0x9da95b,height:38},
- {name:'Tropical Baobab Savanna',label:'سافانا أشجار الباوباب',file:'baobab-tree.glb',angle:-Math.PI/2+Math.PI*8/7,count:12,color:0xb99a5b,height:54},
- {name:'Dry Deadwood Zone',label:'منطقة الأشجار الجافة',file:'dead-tree.glb',angle:-Math.PI/2+Math.PI*10/7,count:13,color:0x887b68,height:46},
- {name:'Autumn Woodland',label:'غابة الخريف',file:'autumn-tree.glb',angle:-Math.PI/2+Math.PI*12/7,count:20,color:0xb87942,height:44}
+ {name:'Temperate Oak Forest',label:'غابة البلوط المعتدلة',file:'oak-tree.glb',angle:-Math.PI/2+Math.PI*2/8,count:22,color:0x648b50,height:48},
+ {name:'Cherry Blossom Grove',label:'بستان أزهار الكرز',file:'cherry-blossom-tree.glb',angle:-Math.PI/2+Math.PI*4/8,count:16,color:0xc98eaa,height:43},
+ {name:'Apple Orchard',label:'بستان التفاح',file:'apple-tree.glb',angle:-Math.PI/2+Math.PI*6/8,count:18,color:0x9da95b,height:38},
+ {name:'Tropical Baobab Savanna',label:'سافانا أشجار الباوباب',file:'baobab-tree.glb',angle:-Math.PI/2+Math.PI*8/8,count:12,color:0xb99a5b,height:54},
+ {name:'Dry Deadwood Zone',label:'منطقة الأشجار الجافة',file:'dead-tree.glb',angle:-Math.PI/2+Math.PI*10/8,count:13,color:0x887b68,height:46},
+ {name:'Autumn Woodland',label:'غابة الخريف',file:'autumn-tree.glb',angle:-Math.PI/2+Math.PI*12/8,count:20,color:0xb87942,height:44},
+ {name:'Saharan Desert Garden',label:'المنطقة الصحراوية',file:'barrel-cactus.glb',angle:-Math.PI/2+Math.PI*14/8,count:18,color:0xc9a66b,height:38}
 ];
 const biomeWidth=Math.PI*2/habitatBiomes.length,biomeFloorMaterials=[];
 for(let bi=0;bi<habitatBiomes.length;bi++){
@@ -395,6 +396,31 @@ await Promise.all(habitatBiomes.map(async(biome,bi)=>{
   }
  }catch(error){console.warn('Could not load biome tree model '+biome.file,error);}
 }));
+// Additional desert species share the eighth sandy sector, with distinct natural heights.
+const desertPlantSpecs=[
+ {file:'prickly-pear.glb',count:22,height:27},
+ {file:'tumbleweed.glb',count:18,height:18},
+ {file:'palm-tree.glb',count:12,height:112}
+];
+const desertAngle=-Math.PI/2+Math.PI*14/8,desertHalf=(Math.PI*2/8)*.39;
+await Promise.all(desertPlantSpecs.map(async(spec)=>{
+ try{
+  const asset=await forestLoader.loadAsync('./models/'+spec.file),source=asset.scene;
+  source.updateMatrixWorld(true);
+  const bounds=new THREE.Box3().setFromObject(source),sourceSize=bounds.getSize(new THREE.Vector3());
+  const sourceHeight=Math.max(sourceSize.y,.001);
+  for(let ti=0;ti<spec.count;ti++){
+   const plant=source.clone(true),angle=desertAngle+(habitatRand()-.5)*2*desertHalf;
+   const radius=760+Math.sqrt(habitatRand())*(habitatRadius-980);
+   const scale=(spec.height*(.72+habitatRand()*.52))/sourceHeight;
+   plant.scale.setScalar(scale);
+   plant.position.set(Math.cos(angle)*radius,-bounds.min.y*scale,Math.sin(angle)*radius);
+   plant.rotation.y=habitatRand()*Math.PI*2;
+   plant.traverse(node=>{if(node.isMesh){node.castShadow=true;node.receiveShadow=true;}});
+   habitatRoot.add(plant);
+  }
+ }catch(error){console.warn('Could not load desert plant model '+spec.file,error);}
+}));
 // Three cultivated fields with visible crop rows.
 const soilMat=new THREE.MeshStandardMaterial({color:0x72583a,roughness:1}),cropMat=new THREE.MeshStandardMaterial({color:0x7eb64e,roughness:.9});
 for(let field=0;field<3;field++){const fg=new THREE.Group();fg.position.set(-390+field*125,.015,-300);fg.rotation.y=(field-1)*.12;habitatRoot.add(fg);const soil=new THREE.Mesh(new THREE.BoxGeometry(88,.18,118),soilMat);soil.position.y=.02;fg.add(soil);for(let row=0;row<7;row++){for(let col=0;col<12;col++){const crop=new THREE.Mesh(new THREE.ConeGeometry(.72,3.4,5),cropMat);crop.position.set(-36+col*6,.18,-49+row*15);crop.rotation.z=(habitatRand()-.5)*.18;fg.add(crop);}}}
@@ -402,7 +428,7 @@ for(let field=0;field<3;field++){const fg=new THREE.Group();fg.position.set(-390
 const moduleMat=new THREE.MeshStandardMaterial({color:0xd8e4df,metalness:.28,roughness:.42}),glassMat=new THREE.MeshPhysicalMaterial({color:0x79cde4,transparent:true,opacity:.34,roughness:.12,metalness:.12,clearcoat:1});
 function addHabitatModule(x,z,labelColor){const g=new THREE.Group();g.position.set(x,0,z);const body=new THREE.Mesh(new THREE.CylinderGeometry(18,20,15,12),moduleMat);body.position.y=7.5;body.castShadow=true;g.add(body);const roof=new THREE.Mesh(new THREE.SphereGeometry(18,16,8,0,Math.PI*2,0,Math.PI/2),glassMat);roof.position.y=15;g.add(roof);const band=new THREE.Mesh(new THREE.TorusGeometry(18,.65,8,48),new THREE.MeshBasicMaterial({color:labelColor,toneMapped:false}));band.rotation.x=Math.PI/2;band.position.y=8;g.add(band);habitatRoot.add(g);}
 addHabitatModule(-190,190,0x62d9ef);addHabitatModule(180,-190,0x8de49b);addHabitatModule(-210,-185,0xe6c46d);
-const habitatSun=new THREE.PointLight(0xffd59a,1.1,2800,1.6);habitatSun.position.set(-260,720,-180);habitatRoot.add(habitatSun);
+const habitatSun=new THREE.PointLight(0xffd59a,1.1,3200,1.6);habitatSun.position.set(-260,720,-180);habitatRoot.add(habitatSun);
 
 // A buildable launch vehicle is assembled at the protected base after collecting 12 energy crystals.
 const launchVehicle=new THREE.Group();launchVehicle.position.set(38,baseLevel+16,0);scene.add(launchVehicle);launchVehicle.visible=false;
