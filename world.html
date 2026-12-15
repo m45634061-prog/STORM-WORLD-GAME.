@@ -24,7 +24,7 @@ import {createTempestasStarfield} from './js/planet/Starfield.js';
 const $=id=>document.getElementById(id),KEY='storm-world-tempestas-clock-v2',SIZE_X=1000000,SIZE_Z=500000,HALF_X=SIZE_X/2,HALF_Z=SIZE_Z/2;
 addEventListener('error',e=>{$('error').style.display='block';$('error').textContent='خطأ في عالم السطح: '+e.message;});
 addEventListener('unhandledrejection',e=>{$('error').style.display='block';$('error').textContent='تعذّر تحميل مكوّن: '+(e.reason?.message||e.reason);});
-const renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance',logarithmicDepthBuffer:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.35));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;renderer.shadowMap.enabled=false;document.body.appendChild(renderer.domElement);
+const renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance',logarithmicDepthBuffer:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.15));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;renderer.shadowMap.enabled=false;document.body.appendChild(renderer.domElement);
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x302538);scene.fog=new THREE.FogExp2(0x49303e,.000009);
 const camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,1,1300000);
 
@@ -280,7 +280,7 @@ function smoothRange(a,b,v){const t=THREE.MathUtils.clamp((v-a)/(b-a),0,1);retur
 function hash(x,z){const n=Math.sin(x*127.1+z*311.7+19.19)*43758.5453;return n-Math.floor(n);}
 function noise(x,z){const ix=Math.floor(x),iz=Math.floor(z),fx=x-ix,fz=z-iz,sx=fx*fx*(3-2*fx),sz=fz*fz*(3-2*fz),a=hash(ix,iz),b=hash(ix+1,iz),c=hash(ix,iz+1),d=hash(ix+1,iz+1);return THREE.MathUtils.lerp(THREE.MathUtils.lerp(a,b,sx),THREE.MathUtils.lerp(c,d,sx),sz);}
 function heightAt(x,z){const [land,green,plateau]=sampleGeography(x,z),macro=(noise(x*.000045+31,z*.000045-17)-.5)*520,regional=(noise(x*.00022-9,z*.00022+14)-.5)*145,detail=(noise(x*.00095+72,z*.00095+4)-.5)*28,ridges=Math.pow(1-Math.abs(noise(x*.00011-21,z*.00011+39)*2-1),3)*95,continentalHeight=THREE.MathUtils.clamp(45+macro+regional+detail+ridges+plateau*145,12,1150),coast=smoothRange(.08,.92,land),oceanHeight=-58+(noise(x*.00008,z*.00008)-.5)*8;return THREE.MathUtils.lerp(oceanHeight,continentalHeight,coast);}
-const habitatRadius=2600,habitatBaseHeight=heightAt(0,0),segX=512,segZ=256,pos=[],col=[],uv=[],idx=[];
+const habitatRadius=2600,habitatBaseHeight=heightAt(0,0),segX=384,segZ=192,pos=[],col=[],uv=[],idx=[];
 for(let iz=0;iz<=segZ;iz++){const z=-HALF_Z+SIZE_Z*iz/segZ;for(let ix=0;ix<=segX;ix++){const x=-HALF_X+SIZE_X*ix/segX,y=Math.hypot(x,z)<habitatRadius?habitatBaseHeight:heightAt(x,z),[land,green,plateau]=sampleGeography(x,z),variation=noise(x*.0007+12,z*.0007-8),ocean=new THREE.Color(0x183b4b).lerp(new THREE.Color(0x285566),variation*.65),continent=new THREE.Color(0x66503b).lerp(new THREE.Color(0x4e7655),green*.88).lerp(new THREE.Color(0x817f72),plateau*.82),elevation=THREE.MathUtils.clamp((y-120)/950,0,.72);continent.lerp(new THREE.Color(0xaaa9a2),elevation);const c=ocean.lerp(continent,smoothRange(.08,.92,land));pos.push(x,y,z);col.push(c.r,c.g,c.b);uv.push(x/48,z/48);}}
 for(let z=0;z<segZ;z++)for(let x=0;x<segX;x++){const a=z*(segX+1)+x,b=a+1,c=a+segX+1,d=c+1;const cx=-HALF_X+SIZE_X*(x+.5)/segX,cz=-HALF_Z+SIZE_Z*(z+.5)/segZ;if(Math.hypot(cx,cz)<habitatRadius)continue;idx.push(a,c,b,b,c,d);}
 const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(col,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.setIndex(idx);geo.computeVertexNormals();
@@ -434,7 +434,7 @@ function sampleInnerTerrain(x,z){
  return {height,moisture,color};
 }
 // A clipped grid gives the dome a real, smoothly blended height field instead of flat sector discs.
-const innerSegments=216,innerPositions=[],innerColors=[],innerIndices=[];
+const innerSegments=176,innerPositions=[],innerColors=[],innerIndices=[];
 for(let iz=0;iz<=innerSegments;iz++)for(let ix=0;ix<=innerSegments;ix++){
  const x=-habitatRadius+2*habitatRadius*ix/innerSegments,z=-habitatRadius+2*habitatRadius*iz/innerSegments;
  const t=sampleInnerTerrain(x,z);innerPositions.push(x,t.height,z);innerColors.push(t.color.r,t.color.g,t.color.b);
@@ -591,9 +591,19 @@ const launchFlameMaterial=new THREE.MeshBasicMaterial({color:0x69eaff,transparen
 const rockGeo=new THREE.DodecahedronGeometry(1,0),rockMat=new THREE.MeshStandardMaterial({color:0x62514d,roughness:1,flatShading:true}),rocks=new THREE.InstancedMesh(rockGeo,rockMat,650),dummy=new THREE.Object3D();let seed=481516;const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
 for(let i=0;i<650;i++){const x=(rand()-.5)*(SIZE_X-400),z=(rand()-.5)*(SIZE_Z-400),s=2+rand()*15;dummy.position.set(x,heightAt(x,z)+s*.25,z);dummy.scale.set(s*(.7+rand()),s*(.45+rand()),s*(.7+rand()));dummy.rotation.set(rand()*1.4,rand()*Math.PI,rand()*1.4);dummy.updateMatrix();rocks.setMatrixAt(i,dummy.matrix);}scene.add(rocks);
 // Exact same HYG catalogue vectors and constellation geometry as the orbital scene; no coordinate edits.
-const sky=new THREE.Group();scene.add(sky);const skyStats=await createTempestasStarfield(THREE,sky,TEMPESTAS_4_CONFIG);sky.traverse(o=>{if(o.material)(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.fog=false);});
+const sky=new THREE.Group();scene.add(sky);let skyStats=null,skyLoading=false;
 let constellationsVisible=false;
-$('constellationsToggle').addEventListener('click',()=>{constellationsVisible=!constellationsVisible;const button=$('constellationsToggle');button.classList.toggle('active',constellationsVisible);button.setAttribute('aria-pressed',String(constellationsVisible));button.textContent=constellationsVisible?'✨ إخفاء الكوكبات':'✨ إظهار الكوكبات';skyStats.updateConstellationVisibility(camera,constellationsVisible);skyStats.constellationGroup.visible=constellationsVisible;});
+// Load the heavy star catalogue only when the player asks to view constellations.
+$('constellationsToggle').addEventListener('click',async()=>{
+ const button=$('constellationsToggle');
+ if(!skyStats){
+  if(skyLoading)return;skyLoading=true;button.disabled=true;button.textContent='⏳ جاري تحميل الكوكبات...';
+  try{skyStats=await createTempestasStarfield(THREE,sky,TEMPESTAS_4_CONFIG);sky.traverse(o=>{if(o.material)(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.fog=false);});}
+  catch(error){console.warn('Constellation catalogue failed to load',error);button.textContent='تعذّر تحميل الكوكبات';skyLoading=false;button.disabled=false;return;}
+  skyLoading=false;button.disabled=false;
+ }
+ constellationsVisible=!constellationsVisible;button.classList.toggle('active',constellationsVisible);button.setAttribute('aria-pressed',String(constellationsVisible));button.textContent=constellationsVisible?'✨ إخفاء الكوكبات':'✨ إظهار الكوكبات';skyStats.updateConstellationVisibility(camera,constellationsVisible);skyStats.constellationGroup.visible=constellationsVisible;
+});
 const sunDisc=new THREE.Mesh(new THREE.SphereGeometry(2100,32,24),new THREE.MeshBasicMaterial({color:0xffd18a,toneMapped:false}));
 function createAcidMoonTexture(){
  const canvas=document.createElement('canvas');canvas.width=512;canvas.height=256;
