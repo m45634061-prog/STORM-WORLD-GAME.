@@ -294,7 +294,7 @@ const ground=new THREE.Mesh(geo,groundMaterial);ground.receiveShadow=true;scene.
 // Build ocean polygons by clipping the actual terrain triangles at sea level.
 // This follows every coastline instead of laying one giant rectangular plane over the world.
 const OCEAN_WATER_LEVEL=-52;
-function appendClippedWaterTriangle(vertices,level,outPositions,outIndices){
+function appendClippedWaterTriangle(vertices,level,outPositions,outIndices,outDepths,waterLevel=level){
  let polygon=vertices;
  const clipped=[];
  for(let i=0;i<polygon.length;i++){
@@ -304,33 +304,80 @@ function appendClippedWaterTriangle(vertices,level,outPositions,outIndices){
  }
  if(clipped.length<3)return;
  const start=outPositions.length/3;
- for(const v of clipped)outPositions.push(v.x,level+.045,v.z);
+ for(const v of clipped){outPositions.push(v.x,waterLevel+.045,v.z);outDepths.push(Math.max(0,waterLevel-v.h));}
  for(let i=1;i<clipped.length-1;i++)outIndices.push(start,start+i,start+i+1);
 }
-const oceanPositions=[],oceanIndices=[];
+const oceanPositions=[],oceanIndices=[],oceanDepths=[];
 for(let i=0;i<idx.length;i+=3){
  const tri=[];
  for(let j=0;j<3;j++){const p=idx[i+j]*3;tri.push({x:pos[p],h:pos[p+1],z:pos[p+2]});}
- appendClippedWaterTriangle(tri,OCEAN_WATER_LEVEL,oceanPositions,oceanIndices);
+ appendClippedWaterTriangle(tri,OCEAN_WATER_LEVEL,oceanPositions,oceanIndices,oceanDepths,OCEAN_WATER_LEVEL);
 }
 const oceanGeometry=new THREE.BufferGeometry();oceanGeometry.setAttribute('position',new THREE.Float32BufferAttribute(oceanPositions,3));oceanGeometry.setIndex(oceanIndices);oceanGeometry.computeVertexNormals();
-// Animated water shared by oceans and lakes: gentle multi-scale waves, distance tint,
-// Fresnel sheen and moving sunlight glints. Displacement is shader-only to keep it lightweight.
-const waterUniforms={time:{value:0},sunDirection:{value:new THREE.Vector3(0,1,0)}};
-function makeWaterMaterial(color,roughness){
- const material=new THREE.MeshPhysicalMaterial({color,roughness,metalness:.04,clearcoat:1,clearcoatRoughness:.08,side:THREE.DoubleSide});
- material.onBeforeCompile=(shader)=>{
-  shader.uniforms.uWaterTime=waterUniforms.time;
-  shader.uniforms.uWaterSunDirection=waterUniforms.sunDirection;
-  shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vWaterWorldPosition;\nuniform float uWaterTime;');
-  shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nfloat waterWaveA=sin(transformed.x*0.0028+transformed.z*0.0017+uWaterTime*0.72);\nfloat waterWaveB=sin(transformed.z*0.0041-transformed.x*0.0013+uWaterTime*0.48);\nfloat waterWaveC=sin((transformed.x+transformed.z)*0.007+uWaterTime*1.05);\ntransformed.y+=(waterWaveA*0.42+waterWaveB*0.22+waterWaveC*0.10);\nvWaterWorldPosition=(modelMatrix*vec4(transformed,1.0)).xyz;');
-  shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vWaterWorldPosition;\nuniform float uWaterTime;\nuniform vec3 uWaterSunDirection;');
-  shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>','#include <opaque_fragment>\nvec3 waterViewDir=normalize(cameraPosition-vWaterWorldPosition);\nvec3 waterNormal=normalize(cross(dFdx(vWaterWorldPosition),dFdy(vWaterWorldPosition)));\nwaterNormal=faceforward(waterNormal,-waterViewDir,waterNormal);\nfloat waterFresnel=pow(1.0-max(dot(waterNormal,waterViewDir),0.0),3.0);\nfloat waterDistance=length(cameraPosition-vWaterWorldPosition);\nfloat waterDark=smoothstep(90.0,1500.0,waterDistance)*0.48;\nvec3 waterDeepTint=vec3(0.018,0.075,0.105);\nvec3 waterBase=mix(outgoingLight,waterDeepTint,waterDark);\nvec3 waterReflectDir=reflect(-normalize(uWaterSunDirection),waterNormal);\nfloat waterGlint=pow(max(dot(waterReflectDir,waterViewDir),0.0),96.0);\nfloat waterSparkle=pow(max(dot(waterReflectDir,waterViewDir),0.0),18.0)*0.10;\nfloat waterRipple=0.5+0.5*sin(vWaterWorldPosition.x*0.018+vWaterWorldPosition.z*0.013+uWaterTime*1.7);\nwaterBase=mix(waterBase,vec3(0.48,0.72,0.78),waterFresnel*0.30);\nwaterBase+=vec3(1.0,0.94,0.78)*(waterGlint*1.35+waterSparkle*waterRipple);\noutgoingLight=waterBase;');
- };
- material.customProgramCacheKey=()=> 'storm-animated-water-v1';
+// Dedicated lightweight ShaderMaterial: visible animated waves, shoreline-to-depth gradient and sun glints.
+const waterMaterials=[];
+function makeWaterMaterial(shallowHex,deepHex){
+ const material=new THREE.ShaderMaterial({
+  transparent:true,depthWrite:false,side:THREE.DoubleSide,
+  uniforms:{uTime:{value:0},uCamera:{value:new THREE.Vector3()},uSunDir:{value:new THREE.Vector3(0,1,0)},uShallow:{value:new THREE.Color(shallowHex)},uDeep:{value:new THREE.Color(deepHex)}},
+  vertexShader:`
+   attribute float aDepth;
+   uniform float uTime;
+   varying float vDepth;
+   varying vec3 vWorldPos;
+   varying vec3 vNormal;
+   void main(){
+    vDepth=aDepth;
+    vec3 p=position;
+    float shore=clamp(aDepth*0.55,0.0,1.0);
+    float w1=sin(p.x*0.035+p.z*0.019+uTime*1.25)*0.24;
+    float w2=cos(p.z*0.043-p.x*0.014+uTime*0.92)*0.19;
+    float w3=sin((p.x+p.z)*0.061-uTime*1.55)*0.075;
+    p.y+=(w1+w2+w3)*shore;
+    float dx=cos(p.x*0.035+p.z*0.019+uTime*1.25)*0.0084+sin((p.x+p.z)*0.061-uTime*1.55)*0.0046;
+    float dz=cos(p.z*0.043-p.x*0.014+uTime*0.92)*0.0082+sin((p.x+p.z)*0.061-uTime*1.55)*0.0046;
+    vNormal=normalize(vec3(-dx,1.0,-dz));
+    vec4 world=modelMatrix*vec4(p,1.0);
+    vWorldPos=world.xyz;
+    gl_Position=projectionMatrix*viewMatrix*world;
+   }`,
+  fragmentShader:`
+   uniform vec3 uCamera;
+   uniform vec3 uSunDir;
+   uniform vec3 uShallow;
+   uniform vec3 uDeep;
+   varying float vDepth;
+   varying vec3 vWorldPos;
+   varying vec3 vNormal;
+   void main(){
+    vec3 N=normalize(vNormal);
+    vec3 V=normalize(uCamera-vWorldPos);
+    float depthFactor=smoothstep(0.0,5.5,vDepth);
+    float distanceFactor=smoothstep(100.0,1700.0,length(uCamera-vWorldPos));
+    vec3 base=mix(uShallow,uDeep,max(depthFactor,distanceFactor*0.82));
+    float fresnel=pow(1.0-max(dot(N,V),0.0),3.0);
+    vec3 H=normalize(normalize(uSunDir)+V);
+    float spec=pow(max(dot(N,H),0.0),100.0);
+    float broad=pow(max(dot(N,H),0.0),22.0)*0.16;
+    float moving=0.72+0.28*sin(vWorldPos.x*0.018+vWorldPos.z*0.013);
+    vec3 color=base+vec3(1.0,0.96,0.82)*(spec*1.8+broad*moving);
+    color=mix(color,uShallow, fresnel*0.28);
+    float alpha=mix(0.78,0.98,depthFactor);
+    gl_FragColor=vec4(color,alpha);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+   }`
+ });
+ waterMaterials.push(material);
  return material;
 }
-const oceanMaterial=makeWaterMaterial(0x28798d,.2);
+const oceanDepthAttribute=new THREE.Float32BufferAttribute(oceanDepths,1);
+const oceanGeometry=new THREE.BufferGeometry();
+oceanGeometry.setAttribute('position',new THREE.Float32BufferAttribute(oceanPositions,3));
+oceanGeometry.setAttribute('aDepth',oceanDepthAttribute);
+oceanGeometry.setIndex(oceanIndices);
+oceanGeometry.computeVertexNormals();
+const oceanMaterial=makeWaterMaterial(0x58b9c8,0x03182b);
 const oceanSurface=new THREE.Mesh(oceanGeometry,oceanMaterial);oceanSurface.receiveShadow=true;scene.add(oceanSurface);
 // Sample the exact triangle surface rendered by the terrain mesh, so player collision
 // cannot fall below the interpolated ground between widely spaced terrain vertices.
@@ -404,18 +451,18 @@ innerGeometry.setIndex(innerIndices);innerGeometry.computeVertexNormals();
 const habitatGround=new THREE.Mesh(innerGeometry,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.98,metalness:0}));
 habitatGround.receiveShadow=true;habitatRoot.add(habitatGround);
 // Clip each lake triangle against the terrain's actual low basin boundary.
-const INNER_WATER_LEVEL=-1.15,innerWaterPositions=[],innerWaterIndices=[];
+const INNER_WATER_LEVEL=-1.15,innerWaterPositions=[],innerWaterIndices=[],innerWaterDepths=[];
 for(let iz=0;iz<innerSegments;iz++)for(let ix=0;ix<innerSegments;ix++){
  const x0=-habitatRadius+2*habitatRadius*ix/innerSegments,z0=-habitatRadius+2*habitatRadius*iz/innerSegments;
  const x1=-habitatRadius+2*habitatRadius*(ix+1)/innerSegments,z1=-habitatRadius+2*habitatRadius*(iz+1)/innerSegments;
  if(Math.hypot((x0+x1)*.5,(z0+z1)*.5)>=habitatRadius-8)continue;
  const p00={x:x0,z:z0,h:sampleInnerTerrain(x0,z0).height},p10={x:x1,z:z0,h:sampleInnerTerrain(x1,z0).height};
  const p01={x:x0,z:z1,h:sampleInnerTerrain(x0,z1).height},p11={x:x1,z:z1,h:sampleInnerTerrain(x1,z1).height};
- appendClippedWaterTriangle([p00,p01,p10],-1.5,innerWaterPositions,innerWaterIndices);
- appendClippedWaterTriangle([p10,p01,p11],-1.5,innerWaterPositions,innerWaterIndices);
+ appendClippedWaterTriangle([p00,p01,p10],-1.5,innerWaterPositions,innerWaterIndices,innerWaterDepths,INNER_WATER_LEVEL);
+ appendClippedWaterTriangle([p10,p01,p11],-1.5,innerWaterPositions,innerWaterIndices,innerWaterDepths,INNER_WATER_LEVEL);
 }
-const innerWaterGeometry=new THREE.BufferGeometry();innerWaterGeometry.setAttribute('position',new THREE.Float32BufferAttribute(innerWaterPositions,3));innerWaterGeometry.setIndex(innerWaterIndices);innerWaterGeometry.computeVertexNormals();
-const innerWaterMaterial=makeWaterMaterial(0x39899a,.17);
+const innerWaterGeometry=new THREE.BufferGeometry();innerWaterGeometry.setAttribute('position',new THREE.Float32BufferAttribute(innerWaterPositions,3));innerWaterGeometry.setAttribute('aDepth',new THREE.Float32BufferAttribute(innerWaterDepths,1));innerWaterGeometry.setIndex(innerWaterIndices);innerWaterGeometry.computeVertexNormals();
+const innerWaterMaterial=makeWaterMaterial(0x68c8d1,0x041b2c);
 const innerLakes=new THREE.Mesh(innerWaterGeometry,innerWaterMaterial);innerLakes.receiveShadow=true;innerLakes.renderOrder=1;habitatRoot.add(innerLakes);
 function innerTerrainHeightAt(x,z){
  const gx=THREE.MathUtils.clamp((x+habitatRadius)/(2*habitatRadius)*innerSegments,0,innerSegments-1e-6);
@@ -672,7 +719,7 @@ document.addEventListener('mousemove',e=>{if(document.pointerLockElement!==rende
 document.addEventListener('keydown',e=>{if(['KeyW','KeyA','KeyS','KeyD','KeyB','Space','ShiftLeft','ShiftRight','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();if(e.code==='KeyB'&&!e.repeat){buildMode=!buildMode;buildGhost.visible=buildMode;$('buildHelp').textContent=buildMode?'1 منصة · 2 جدار · 3 برج · انقر للتثبيت':'1 منصة · 2 جدار · 3 برج · انقر للتثبيت';$('hint').textContent=buildMode?'وضع البناء: وجّه المؤشر وانقر للتثبيت':'تم إغلاق وضع البناء';}if(buildMode&&['Digit1','Digit2','Digit3'].includes(e.code)){buildType=Number(e.code.slice(5));const shapes=[new THREE.BoxGeometry(12,1,12),new THREE.BoxGeometry(12,6,1),new THREE.CylinderGeometry(1.5,2.2,12,8)];buildGhost.geometry.dispose();buildGhost.geometry=shapes[buildType-1];}keys.add(e.code);});
 document.addEventListener('keyup',e=>keys.delete(e.code));
 $('rocket').addEventListener('click',()=>{if(launchState)return;$('rocket').disabled=true;$('rocket').textContent='🚀 الصاروخ يغادر الغلاف الجوي...';launchVehicle.visible=true;launchFlame.visible=true;launchState={elapsed:0,startY:launchVehicle.position.y,baseFog:scene.fog.density};if(document.pointerLockElement===renderer.domElement)document.exitPointerLock();});
-function animate(){requestAnimationFrame(animate);const dt=Math.min(timer.getDelta(),.05),state=clock.update(dt);const storm=weather.update(dt,state);waterUniforms.time.value=clock.elapsed;waterUniforms.sunDirection.value.copy(sunDir);
+function animate(){requestAnimationFrame(animate);const dt=Math.min(timer.getDelta(),.05),state=clock.update(dt);const storm=weather.update(dt,state);for(const wm of waterMaterials){wm.uniforms.uTime.value=clock.elapsed;wm.uniforms.uCamera.value.copy(camera.position);}
 const grassShader=grassMaterial.userData.grassShader;if(grassShader)grassShader.uniforms.uGrassTime.value=clock.elapsed;if(Math.hypot(astronaut.position.x-grassCenterX,astronaut.position.z-grassCenterZ)>130)refreshGrass(astronaut.position.x,astronaut.position.z);
 if(Math.hypot(astronaut.position.x-clutterCenterX,astronaut.position.z-clutterCenterZ)>82)refreshGroundClutter(astronaut.position.x,astronaut.position.z);
 updateWindAnimation(clock.elapsed);
@@ -697,7 +744,7 @@ const daySeconds=TEMPESTAS_4_CONFIG.timeModel.gameplayDayMinutes*60,monthSeconds
 // Drive surface lighting from the planetary clock: 12:00 is full daylight.
 // The former orbital-vector remap could show darkness while the clock displayed daytime.
 const solarPhase=(state.hour-6)*(Math.PI/12);
-sunDir.set(Math.cos(solarPhase),Math.sin(solarPhase),0).normalize();
+sunDir.set(Math.cos(solarPhase),Math.sin(solarPhase),0).normalize();for(const wm of waterMaterials)wm.uniforms.uSunDir.value.copy(sunDir);
 const daylight=THREE.MathUtils.smoothstep(state.hour,5.5,7.0)*(1-THREE.MathUtils.smoothstep(state.hour,17.0,18.5)),nightMix=1-daylight;
 
 scene.background.copy(atmosphereColors.nightSky).lerp(atmosphereColors.daySky,daylight);
