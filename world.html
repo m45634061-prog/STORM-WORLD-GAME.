@@ -477,10 +477,39 @@ const lakeColors=[],lakeShallow=new THREE.Color(0x8de7ed),lakeDeep=new THREE.Col
 for(const depth of innerWaterDepths){const t=THREE.MathUtils.smoothstep(depth,.15,7.5),c=lakeShallow.clone().lerp(lakeDeep,t);lakeColors.push(c.r,c.g,c.b);}
 innerWaterGeometry.setAttribute('color',new THREE.Float32BufferAttribute(lakeColors,3));
 innerWaterGeometry.setIndex(innerWaterIndices);innerWaterGeometry.computeVertexNormals();
-const innerWaterMaterial=new THREE.MeshPhysicalMaterial({
- color:0xffffff,vertexColors:true,transparent:true,opacity:.62,
- roughness:.075,metalness:0,clearcoat:1,clearcoatRoughness:.035,
- reflectivity:.55,side:THREE.DoubleSide,depthWrite:false
+const innerWaterMaterial=new THREE.ShaderMaterial({
+ uniforms:{uTime:{value:0}},
+ vertexShader:`
+  varying vec2 vUv;
+  varying vec3 vLakeColor;
+  void main(){
+   vUv=uv;
+   vLakeColor=color;
+   gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);
+  }
+ `,
+ fragmentShader:`
+  uniform float uTime;
+  varying vec2 vUv;
+  varying vec3 vLakeColor;
+  float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453123);}
+  float noise(vec2 p){
+   vec2 i=floor(p),f=fract(p),u=f*f*(3.0-2.0*f);
+   return mix(mix(hash(i),hash(i+vec2(1.0,0.0)),u.x),
+              mix(hash(i+vec2(0.0,1.0)),hash(i+vec2(1.0,1.0)),u.x),u.y);
+  }
+  void main(){
+   vec2 p=vUv*45.0;
+   float n1=noise(p+vec2(uTime*.30,uTime*.20));
+   float n2=noise(p*1.5-vec2(uTime*.20,uTime*.40));
+   float pattern=(n1+n2)*.5;
+   float foam=smoothstep(.48,.50,pattern)-smoothstep(.51,.53,pattern);
+   vec3 livelyBlue=mix(vLakeColor,vec3(.20,.57,.76),.24);
+   vec3 finalColor=mix(livelyBlue,vec3(.86,.94,.98),foam*.88);
+   gl_FragColor=vec4(finalColor,.94);
+  }
+ `,
+ transparent:true,depthWrite:false,side:THREE.DoubleSide
 });
 const innerLakes=new THREE.Mesh(innerWaterGeometry,innerWaterMaterial);
 innerLakes.receiveShadow=true;innerLakes.renderOrder=1;habitatRoot.add(innerLakes);
@@ -750,7 +779,7 @@ document.addEventListener('mousemove',e=>{if(document.pointerLockElement!==rende
 document.addEventListener('keydown',e=>{if(['KeyW','KeyA','KeyS','KeyD','KeyB','Space','ShiftLeft','ShiftRight','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();if(e.code==='KeyB'&&!e.repeat){buildMode=!buildMode;buildGhost.visible=buildMode;$('buildHelp').textContent=buildMode?'1 منصة · 2 جدار · 3 برج · انقر للتثبيت':'1 منصة · 2 جدار · 3 برج · انقر للتثبيت';$('hint').textContent=buildMode?'وضع البناء: وجّه المؤشر وانقر للتثبيت':'تم إغلاق وضع البناء';}if(buildMode&&['Digit1','Digit2','Digit3'].includes(e.code)){buildType=Number(e.code.slice(5));const shapes=[new THREE.BoxGeometry(12,1,12),new THREE.BoxGeometry(12,6,1),new THREE.CylinderGeometry(1.5,2.2,12,8)];buildGhost.geometry.dispose();buildGhost.geometry=shapes[buildType-1];}keys.add(e.code);});
 document.addEventListener('keyup',e=>keys.delete(e.code));
 $('rocket').addEventListener('click',()=>{if(launchState)return;$('rocket').disabled=true;$('rocket').textContent='🚀 الصاروخ يغادر الغلاف الجوي...';launchVehicle.visible=true;launchFlame.visible=true;launchState={elapsed:0,startY:launchVehicle.position.y,baseFog:scene.fog.density};if(document.pointerLockElement===renderer.domElement)document.exitPointerLock();});
-function animate(){requestAnimationFrame(animate);const dt=Math.min(timer.getDelta(),.05),state=clock.update(dt);const storm=weather.update(dt,state);for(const wm of waterMaterials){wm.uniforms.uTime.value=clock.elapsed;if(wm.uniforms.uCamera)wm.uniforms.uCamera.value.copy(camera.position);if(wm.uniforms.uCamPos)wm.uniforms.uCamPos.value.copy(camera.position);}
+function animate(){requestAnimationFrame(animate);const dt=Math.min(timer.getDelta(),.05),state=clock.update(dt);const storm=weather.update(dt,state);innerWaterMaterial.uniforms.uTime.value=clock.elapsed;for(const wm of waterMaterials){wm.uniforms.uTime.value=clock.elapsed;if(wm.uniforms.uCamera)wm.uniforms.uCamera.value.copy(camera.position);if(wm.uniforms.uCamPos)wm.uniforms.uCamPos.value.copy(camera.position);}
 const grassShader=grassMaterial.userData.grassShader;if(grassShader)grassShader.uniforms.uGrassTime.value=clock.elapsed;if(Math.hypot(astronaut.position.x-grassCenterX,astronaut.position.z-grassCenterZ)>130)refreshGrass(astronaut.position.x,astronaut.position.z);
 if(Math.hypot(astronaut.position.x-clutterCenterX,astronaut.position.z-clutterCenterZ)>82)refreshGroundClutter(astronaut.position.x,astronaut.position.z);
 updateWindAnimation(clock.elapsed);
