@@ -280,7 +280,7 @@ function smoothRange(a,b,v){const t=THREE.MathUtils.clamp((v-a)/(b-a),0,1);retur
 function hash(x,z){const n=Math.sin(x*127.1+z*311.7+19.19)*43758.5453;return n-Math.floor(n);}
 function noise(x,z){const ix=Math.floor(x),iz=Math.floor(z),fx=x-ix,fz=z-iz,sx=fx*fx*(3-2*fx),sz=fz*fz*(3-2*fz),a=hash(ix,iz),b=hash(ix+1,iz),c=hash(ix,iz+1),d=hash(ix+1,iz+1);return THREE.MathUtils.lerp(THREE.MathUtils.lerp(a,b,sx),THREE.MathUtils.lerp(c,d,sx),sz);}
 function heightAt(x,z){const [land,green,plateau]=sampleGeography(x,z),macro=(noise(x*.000045+31,z*.000045-17)-.5)*520,regional=(noise(x*.00022-9,z*.00022+14)-.5)*145,detail=(noise(x*.00095+72,z*.00095+4)-.5)*28,ridges=Math.pow(1-Math.abs(noise(x*.00011-21,z*.00011+39)*2-1),3)*95,continentalHeight=THREE.MathUtils.clamp(45+macro+regional+detail+ridges+plateau*145,12,1150),coast=smoothRange(.08,.92,land),oceanHeight=-58+(noise(x*.00008,z*.00008)-.5)*8;return THREE.MathUtils.lerp(oceanHeight,continentalHeight,coast);}
-const habitatRadius=2600,habitatBaseHeight=heightAt(0,0),segX=768,segZ=384,pos=[],col=[],uv=[],idx=[];
+const habitatRadius=2600,habitatBaseHeight=heightAt(0,0),segX=512,segZ=256,pos=[],col=[],uv=[],idx=[];
 for(let iz=0;iz<=segZ;iz++){const z=-HALF_Z+SIZE_Z*iz/segZ;for(let ix=0;ix<=segX;ix++){const x=-HALF_X+SIZE_X*ix/segX,y=Math.hypot(x,z)<habitatRadius?habitatBaseHeight:heightAt(x,z),[land,green,plateau]=sampleGeography(x,z),variation=noise(x*.0007+12,z*.0007-8),ocean=new THREE.Color(0x183b4b).lerp(new THREE.Color(0x285566),variation*.65),continent=new THREE.Color(0x66503b).lerp(new THREE.Color(0x4e7655),green*.88).lerp(new THREE.Color(0x817f72),plateau*.82),elevation=THREE.MathUtils.clamp((y-120)/950,0,.72);continent.lerp(new THREE.Color(0xaaa9a2),elevation);const c=ocean.lerp(continent,smoothRange(.08,.92,land));pos.push(x,y,z);col.push(c.r,c.g,c.b);uv.push(x/48,z/48);}}
 for(let z=0;z<segZ;z++)for(let x=0;x<segX;x++){const a=z*(segX+1)+x,b=a+1,c=a+segX+1,d=c+1;const cx=-HALF_X+SIZE_X*(x+.5)/segX,cz=-HALF_Z+SIZE_Z*(z+.5)/segZ;if(Math.hypot(cx,cz)<habitatRadius)continue;idx.push(a,c,b,b,c,d);}
 const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(col,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.setIndex(idx);geo.computeVertexNormals();
@@ -514,7 +514,7 @@ const alonFrame=new THREE.Mesh(new THREE.SphereGeometry(habitatRadius*1.002,6,24
 // Existing uploaded tree assets are reused, but placement is now selected per local soil and moisture.
 const forestLoader=new GLTFLoader(),innerTreeModels={},animatedPlants=[],floraModelInfo={};
 const innerTreeFiles=['birch-tree.glb','oak-tree.glb','cherry-blossom-tree.glb','apple-tree.glb','baobab-tree.glb','dead-tree.glb','autumn-tree.glb','barrel-cactus.glb','prickly-pear.glb','palm-tree.glb','tumbleweed.glb'];
-await Promise.all(innerTreeFiles.map(async file=>{try{const asset=await forestLoader.loadAsync('./models/'+file);innerTreeModels[file]=asset.scene;}catch(error){console.warn('Could not load flora model '+file,error);}}));
+Promise.all(innerTreeFiles.map(async file=>{try{const asset=await forestLoader.loadAsync('./models/'+file);innerTreeModels[file]=asset.scene;}catch(error){console.warn('Could not load flora model '+file,error);}})).then(()=>{
 let floraSeed=91357;const floraRandom=()=>{floraSeed=(floraSeed*1664525+1013904223)>>>0;return floraSeed/4294967296;};
 // Broad climate bands create coherent ecological regions instead of mixing unrelated species.
 const floraChoices={
@@ -532,7 +532,7 @@ function forestSpeciesAt(x,z,moisture){
  if(patch<.82)return 'autumn-tree.glb';
  return 'oak-tree.glb';
 }
-for(let attempt=0,placed=0;attempt<14500&&placed<780;attempt++){
+for(let attempt=0,placed=0;attempt<7500&&placed<420;attempt++){
  const angle=floraRandom()*Math.PI*2,radius=190+Math.pow(floraRandom(),1.12)*(habitatRadius-260),x=Math.cos(angle)*radius,z=Math.sin(angle)*radius;
  const terrain=sampleInnerTerrain(x,z);
  if(terrain.height<0||terrain.height>42)continue;
@@ -558,11 +558,11 @@ for(let attempt=0,placed=0;attempt<14500&&placed<780;attempt++){
  const targetHeight=file.includes('palm')?24:file.includes('tumbleweed')?4.5:isMountain?18:isDesert?10:14;
  const scale=targetHeight*(.78+floraRandom()*.42)/height;
  model.scale.setScalar(scale);model.position.y=-info.minY*scale;
- model.traverse(node=>{if(node.isMesh){node.castShadow=true;node.receiveShadow=true;}});
+ model.traverse(node=>{if(node.isMesh){node.castShadow=false;node.receiveShadow=false;}});
  plant.add(model);plant.position.set(x,terrain.height,z);plant.rotation.y=floraRandom()*Math.PI*2;
  plant.userData.windOffset=floraRandom()*10;plant.userData.windStiffness=file.includes('tumbleweed')?.12:file.includes('dead-tree')||file.includes('palm')?.018:.045;plant.userData.isTumbleweed=file.includes('tumbleweed');
  habitatRoot.add(plant);animatedPlants.push(plant);placed++;
-}
+}).catch(error=>console.warn('Flora background loading failed',error));
 let lastWindUpdate=-1;
 function updateWindAnimation(time){
  // Update wind at 15 Hz and skip plants outside the nearby visual area.
