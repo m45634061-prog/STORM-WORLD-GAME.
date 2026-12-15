@@ -600,7 +600,7 @@ function refreshGroundClutter(cx,cz){
    const shade=.78+clutterRandom()*.34;clutterColor.setRGB(.39*shade,.35*shade,.20*shade);dryShrubField.setColorAt(shrubCount,clutterColor);shrubCount++;
   }
  }
- clutterRockField.count=rockCount;clutterShrubField.count=shrubCount;
+ clutterRockField.count=rockCount;dryShrubField.count=shrubCount;
  clutterRockField.instanceMatrix.needsUpdate=true;dryShrubField.instanceMatrix.needsUpdate=true;
  if(clutterRockField.instanceColor)clutterRockField.instanceColor.needsUpdate=true;
  if(dryShrubField.instanceColor)dryShrubField.instanceColor.needsUpdate=true;
