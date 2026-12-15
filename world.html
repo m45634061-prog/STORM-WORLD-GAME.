@@ -357,7 +357,7 @@ let habitatSeed=24681357;const habitatRand=()=>{habitatSeed=(habitatSeed*1664525
 const canopyGeo=new THREE.SphereGeometry(1,16,12),pineGeo=new THREE.ConeGeometry(1,1,16),branchGeo=new THREE.CylinderGeometry(.16,.34,1,8);
 function addTreeBranch(group,a,b,radius,material){const d=new THREE.Vector3().subVectors(b,a),mesh=new THREE.Mesh(new THREE.CylinderGeometry(radius*.48,radius,d.length(),7),material);mesh.position.copy(a).add(b).multiplyScalar(.5);mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());mesh.castShadow=true;group.add(mesh);}
 function makeHabitatTree(kind,scale,tint){
- const g=new THREE.Group(),tall=(kind===1?10:kind===3?8:6.2+habitatRand()*2.4),trunkMat=kind===1?barkLightMat:treeTrunkMat;
+ const g=new THREE.Group(),tall=(kind===1?22:kind===3?18:14+habitatRand()*5),trunkMat=kind===1?barkLightMat:treeTrunkMat;
  const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.34*scale,.82*scale,tall*scale,11),trunkMat);trunk.position.y=tall*scale/2;trunk.castShadow=true;g.add(trunk);
  const mat=leafMats[tint%leafMats.length],highlight=leafHighlightMats[tint%leafHighlightMats.length];
  if(kind===2){
@@ -378,7 +378,7 @@ function makeHabitatTree(kind,scale,tint){
  if(habitatRand()>.82){const blossom=blossomMats[Math.floor(habitatRand()*blossomMats.length)];for(let j=0;j<4;j++){const flower=new THREE.Mesh(new THREE.SphereGeometry(.34*scale,9,7),blossom);flower.position.set((habitatRand()-.5)*5*scale,(tall+1+habitatRand()*2)*scale,(habitatRand()-.5)*5*scale);g.add(flower);}}
  return g;
 }
-for(let i=0;i<92;i++){const a=habitatRand()*Math.PI*2,r=125+Math.sqrt(habitatRand())*835,x=Math.cos(a)*r,z=Math.sin(a)*r;if(Math.hypot(x-355,z-265)<165||Math.hypot(x,z)<95)continue;const kind=Math.floor(habitatRand()*5),scale=.82+habitatRand()*.82,tree=makeHabitatTree(kind,scale,Math.floor(habitatRand()*leafMats.length));tree.position.set(x,0,z);tree.rotation.y=habitatRand()*Math.PI*2;habitatRoot.add(tree);}
+for(let i=0;i<92;i++){const a=habitatRand()*Math.PI*2,r=125+Math.sqrt(habitatRand())*835,x=Math.cos(a)*r,z=Math.sin(a)*r;if(Math.hypot(x-355,z-265)<165||Math.hypot(x,z)<95)continue;const kind=Math.floor(habitatRand()*5),scale=.95+habitatRand()*.4,tree=makeHabitatTree(kind,scale,Math.floor(habitatRand()*leafMats.length));tree.position.set(x,0,z);tree.rotation.y=habitatRand()*Math.PI*2;habitatRoot.add(tree);}
 // Three cultivated fields with visible crop rows.
 const soilMat=new THREE.MeshStandardMaterial({color:0x72583a,roughness:1}),cropMat=new THREE.MeshStandardMaterial({color:0x7eb64e,roughness:.9});
 for(let field=0;field<3;field++){const fg=new THREE.Group();fg.position.set(-390+field*125,.015,-300);fg.rotation.y=(field-1)*.12;habitatRoot.add(fg);const soil=new THREE.Mesh(new THREE.BoxGeometry(88,.18,118),soilMat);soil.position.y=.02;fg.add(soil);for(let row=0;row<7;row++){for(let col=0;col<12;col++){const crop=new THREE.Mesh(new THREE.ConeGeometry(.72,3.4,5),cropMat);crop.position.set(-36+col*6,.18,-49+row*15);crop.rotation.z=(habitatRand()-.5)*.18;fg.add(crop);}}}
