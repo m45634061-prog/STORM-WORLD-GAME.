@@ -296,7 +296,7 @@ function updateMinecraftMap(){
  for(let py=0;py<h;py++)for(let ix=0;ix<w;ix++){
   const right=((ix+.5)/w*2-1)*half,forward=(1-(py+.5)/h*2)*half;
   const wx=px+right*cs+forward*sn,wz=pz-right*sn+forward*cs;
-  const [land,green,plateau]=sampleGeography(wx,wz),elevation=heightAt(wx,wz),variation=noise(wx*.0007+12,wz*.0007-8);
+  const gu=THREE.MathUtils.clamp((wx+HALF_X)/SIZE_X,0,1),gv=THREE.MathUtils.clamp((wz+HALF_Z)/SIZE_Z,0,1),gpx=Math.min(geographyPixels.width-1,Math.floor(gu*geographyPixels.width)),gpy=Math.min(geographyPixels.height-1,Math.floor(gv*geographyPixels.height)),gi=(gpy*geographyPixels.width+gpx)*4,gd=geographyPixels.data,land=gd[gi]/255,green=gd[gi+1]/255,plateau=gd[gi+2]/255,elevation=heightAt(wx,wz),variation=noise(wx*.0007+12,wz*.0007-8);
   const coast=smoothRange(.08,.92,land),mountain=THREE.MathUtils.clamp((elevation-120)/950,0,.72),oceanT=variation*.65,greenT=green*.88,plateauT=plateau*.82,k=(py*w+ix)*4;
   const or=mix(24,40,oceanT),og=mix(59,85,oceanT),ob=mix(75,102,oceanT);
   let cr=mix(119,78,greenT),cg=mix(102,118,greenT),cb=mix(76,85,greenT);
