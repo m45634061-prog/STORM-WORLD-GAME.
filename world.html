@@ -292,7 +292,9 @@ function surfaceHeightAt(x,z){
   return tx+tz<=1 ? ya*(1-tx-tz)+yb*tx+yc*tz : yb*(1-tz)+yc*(1-tx)+yd*(tx+tz-1);
 }
 // First protected settlement: a transparent yellow hemispherical storm shield.
-const shieldRadius=1250,baseLevel=surfaceHeightAt(0,0),shieldRoot=new THREE.Group();shieldRoot.position.set(0,baseLevel,0);scene.add(shieldRoot);\nconst spawnPadRadius=52,spawnPadTop=baseLevel+1.2;\nfunction worldFloorAt(x,z){return Math.hypot(x,z)<spawnPadRadius-1?Math.max(surfaceHeightAt(x,z),spawnPadTop):surfaceHeightAt(x,z);}
+const shieldRadius=1250,baseLevel=surfaceHeightAt(0,0),shieldRoot=new THREE.Group();shieldRoot.position.set(0,baseLevel,0);scene.add(shieldRoot);
+const spawnPadRadius=52,spawnPadTop=baseLevel+1.2;
+function worldFloorAt(x,z){return Math.hypot(x,z)<spawnPadRadius-1?Math.max(surfaceHeightAt(x,z),spawnPadTop):surfaceHeightAt(x,z);}
 const shieldMaterial=new THREE.MeshBasicMaterial({color:0xffd34e,transparent:true,opacity:.065,side:THREE.DoubleSide,depthWrite:false,toneMapped:false});
 const shield=new THREE.Mesh(new THREE.SphereGeometry(shieldRadius,64,32,0,Math.PI*2,0,Math.PI/2),shieldMaterial);shield.renderOrder=2;shieldRoot.add(shield);
 const shieldWire=new THREE.Mesh(new THREE.SphereGeometry(shieldRadius*1.002,32,16,0,Math.PI*2,0,Math.PI/2),new THREE.MeshBasicMaterial({color:0xffdf73,wireframe:true,transparent:true,opacity:.12,depthWrite:false,toneMapped:false}));shieldWire.renderOrder=3;shieldRoot.add(shieldWire);
