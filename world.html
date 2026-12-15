@@ -470,10 +470,12 @@ function createCrystalWaterNormalMap(){
  const size=256,canvas=document.createElement('canvas');canvas.width=canvas.height=size;
  const ctx=canvas.getContext('2d'),img=ctx.createImageData(size,size),data=img.data;
  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
-  const u=x/size*Math.PI*16,v=y/size*Math.PI*16;
-  const dx=Math.cos(u)*Math.sin(v*1.5)+Math.cos((u+v)*2)*.5;
-  const dy=Math.sin(u*1.5)*Math.cos(v)+Math.sin((u-v)*2)*.5;
-  const i=(y*size+x)*4;data[i]=Math.round(128+dx*18);data[i+1]=Math.round(128+dy*18);data[i+2]=255;data[i+3]=255;
+  const u=x/size*Math.PI*2,v=y/size*Math.PI*2;
+  const wx=u+.62*Math.sin(3*v+Math.sin(2*u))+.24*Math.sin(5*u+2*v);
+  const wy=v+.58*Math.sin(3*u-Math.sin(2*v))+.22*Math.cos(2*u+5*v);
+  const dx=Math.cos(wx*2.1+Math.sin(wy*1.3))*.72+Math.cos(wx*4.3-wy*1.7)*.28+Math.sin(wx+wy*2.4)*.2;
+  const dy=Math.cos(wy*2.0+Math.sin(wx*1.4))*.72+Math.sin(wy*4.1+wx*1.8)*.28+Math.cos(wy+wx*2.2)*.2;
+  const i=(y*size+x)*4;data[i]=Math.round(128+dx*25);data[i+1]=Math.round(128+dy*25);data[i+2]=255;data[i+3]=255;
  }
  ctx.putImageData(img,0,0);
  const tex=new THREE.CanvasTexture(canvas);tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.repeat.set(1.6,1.6);tex.colorSpace=THREE.NoColorSpace;tex.needsUpdate=true;return tex;
@@ -494,6 +496,16 @@ const innerWaterMaterial=new THREE.MeshPhysicalMaterial({
  normalMap:crystalWaterNormal,normalScale:new THREE.Vector2(2.5,2.5),
  side:THREE.DoubleSide,depthWrite:false
 });
+innerWaterMaterial.onBeforeCompile=(shader)=>{
+ shader.uniforms.uLakeTime={value:0};
+ shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying float vLakeDepth;\nvarying vec2 vLakeCoord;\nattribute float aDepth;');
+ shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvLakeDepth=aDepth;\nvLakeCoord=position.xz;');
+ shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nuniform float uLakeTime;\nvarying float vLakeDepth;\nvarying vec2 vLakeCoord;');
+ shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment', '#include <color_fragment');
+ shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\nfloat lakeEdgeMask=1.0-smoothstep(0.0,2.8,vLakeDepth);\nfloat lakeEdgeWave=sin(vLakeDepth*5.2-uLakeTime*2.7+sin(vLakeCoord.x*0.13+vLakeCoord.y*0.09+uLakeTime*0.65));\nfloat lakeEdgeFoam=smoothstep(0.68,0.94,lakeEdgeWave)*lakeEdgeMask;\ndiffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.78,0.95,1.0),lakeEdgeFoam*0.48);');
+ innerWaterMaterial.userData.lakeShader=shader;
+};
+innerWaterMaterial.customProgramCacheKey=()=> 'storm-lake-edge-ripples-v1';
 const innerLakes=new THREE.Mesh(innerWaterGeometry,innerWaterMaterial);
 innerLakes.receiveShadow=true;innerLakes.renderOrder=1;habitatRoot.add(innerLakes);
 function innerTerrainHeightAt(x,z){
@@ -779,7 +791,7 @@ document.addEventListener('mousemove',e=>{if(document.pointerLockElement!==rende
 document.addEventListener('keydown',e=>{if(['KeyW','KeyA','KeyS','KeyD','KeyB','Space','ShiftLeft','ShiftRight','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();if(e.code==='KeyB'&&!e.repeat){buildMode=!buildMode;buildGhost.visible=buildMode;$('buildHelp').textContent=buildMode?'1 منصة · 2 جدار · 3 برج · انقر للتثبيت':'1 منصة · 2 جدار · 3 برج · انقر للتثبيت';$('hint').textContent=buildMode?'وضع البناء: وجّه المؤشر وانقر للتثبيت':'تم إغلاق وضع البناء';}if(buildMode&&['Digit1','Digit2','Digit3'].includes(e.code)){buildType=Number(e.code.slice(5));const shapes=[new THREE.BoxGeometry(12,1,12),new THREE.BoxGeometry(12,6,1),new THREE.CylinderGeometry(1.5,2.2,12,8)];buildGhost.geometry.dispose();buildGhost.geometry=shapes[buildType-1];}keys.add(e.code);});
 document.addEventListener('keyup',e=>keys.delete(e.code));
 $('rocket').addEventListener('click',()=>{if(launchState)return;$('rocket').disabled=true;$('rocket').textContent='🚀 الصاروخ يغادر الغلاف الجوي...';launchVehicle.visible=true;launchFlame.visible=true;launchState={elapsed:0,startY:launchVehicle.position.y,baseFog:scene.fog.density};if(document.pointerLockElement===renderer.domElement)document.exitPointerLock();});
-function animate(){requestAnimationFrame(animate);const dt=Math.min(timer.getDelta(),.05),state=clock.update(dt);const storm=weather.update(dt,state);for(const wm of waterMaterials){wm.uniforms.uTime.value=clock.elapsed;if(wm.uniforms.uCamera)wm.uniforms.uCamera.value.copy(camera.position);if(wm.uniforms.uCamPos)wm.uniforms.uCamPos.value.copy(camera.position);}crystalWaterNormal.offset.x=(clock.elapsed*.24)%1;crystalWaterNormal.offset.y=(clock.elapsed*.18)%1;
+function animate(){requestAnimationFrame(animate);const dt=Math.min(timer.getDelta(),.05),state=clock.update(dt);const storm=weather.update(dt,state);for(const wm of waterMaterials){wm.uniforms.uTime.value=clock.elapsed;if(wm.uniforms.uCamera)wm.uniforms.uCamera.value.copy(camera.position);if(wm.uniforms.uCamPos)wm.uniforms.uCamPos.value.copy(camera.position);}crystalWaterNormal.offset.x=(clock.elapsed*.24)%1;crystalWaterNormal.offset.y=(clock.elapsed*.18)%1;const lakeShader=innerWaterMaterial.userData.lakeShader;if(lakeShader)lakeShader.uniforms.uLakeTime.value=clock.elapsed;
 const grassShader=grassMaterial.userData.grassShader;if(grassShader)grassShader.uniforms.uGrassTime.value=clock.elapsed;if(Math.hypot(astronaut.position.x-grassCenterX,astronaut.position.z-grassCenterZ)>130)refreshGrass(astronaut.position.x,astronaut.position.z);
 if(Math.hypot(astronaut.position.x-clutterCenterX,astronaut.position.z-clutterCenterZ)>82)refreshGroundClutter(astronaut.position.x,astronaut.position.z);
 updateWindAnimation(clock.elapsed);
