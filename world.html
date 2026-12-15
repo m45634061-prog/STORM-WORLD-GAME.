@@ -23,7 +23,7 @@ import {createTempestasStarfield} from './js/planet/Starfield.js';
 const $=id=>document.getElementById(id),KEY='storm-world-tempestas-clock-v1',SIZE_X=1000000,SIZE_Z=500000,HALF_X=SIZE_X/2,HALF_Z=SIZE_Z/2;
 addEventListener('error',e=>{$('error').style.display='block';$('error').textContent='خطأ في عالم السطح: '+e.message;});
 addEventListener('unhandledrejection',e=>{$('error').style.display='block';$('error').textContent='تعذّر تحميل مكوّن: '+(e.reason?.message||e.reason);});
-const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.8));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;document.body.appendChild(renderer.domElement);
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;document.body.appendChild(renderer.domElement);
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x302538);scene.fog=new THREE.FogExp2(0x49303e,.000009);
 const camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,.1,1300000);
 const ambient=new THREE.HemisphereLight(0xc4d5e5,0x3a302e,1.15);scene.add(ambient);
@@ -280,7 +280,7 @@ const segX=2048,segZ=1024,pos=[],col=[],idx=[];
 for(let iz=0;iz<=segZ;iz++){const z=-HALF_Z+SIZE_Z*iz/segZ;for(let ix=0;ix<=segX;ix++){const x=-HALF_X+SIZE_X*ix/segX,y=heightAt(x,z),[land,green,plateau]=sampleGeography(x,z),variation=noise(x*.0007+12,z*.0007-8),ocean=new THREE.Color(0x183b4b).lerp(new THREE.Color(0x285566),variation*.65),continent=new THREE.Color(0x77664c).lerp(new THREE.Color(0x4e7655),green*.88).lerp(new THREE.Color(0x9a9a91),plateau*.82),elevation=THREE.MathUtils.clamp((y-120)/950,0,.72);continent.lerp(new THREE.Color(0xaaa9a2),elevation);const c=ocean.lerp(continent,smoothRange(.08,.92,land));pos.push(x,y,z);col.push(c.r,c.g,c.b);}}
 for(let z=0;z<segZ;z++)for(let x=0;x<segX;x++){const a=z*(segX+1)+x,b=a+1,c=a+segX+1,d=c+1;idx.push(a,c,b,b,c,d);}
 const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(col,3));geo.setIndex(idx);geo.computeVertexNormals();
-const ground=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.96,metalness:.05}));scene.add(ground);
+const ground=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.96,metalness:.05}));ground.receiveShadow=true;scene.add(ground);
 // Sample the exact triangle surface rendered by the terrain mesh, so player collision
 // cannot fall below the interpolated ground between widely spaced terrain vertices.
 function surfaceHeightAt(x,z){
@@ -292,12 +292,39 @@ function surfaceHeightAt(x,z){
   return tx+tz<=1 ? ya*(1-tx-tz)+yb*tx+yc*tz : yb*(1-tz)+yc*(1-tx)+yd*(tx+tz-1);
 }
 // First protected settlement: a transparent yellow hemispherical storm shield.
-const shieldRadius=1250,baseLevel=surfaceHeightAt(0,0),shieldRoot=new THREE.Group();shieldRoot.position.set(0,baseLevel,0);scene.add(shieldRoot);
-const shieldMaterial=new THREE.MeshBasicMaterial({color:0xffd34e,transparent:true,opacity:.075,side:THREE.DoubleSide,depthWrite:false,toneMapped:false});
+const shieldRadius=1250,baseLevel=surfaceHeightAt(0,0),shieldRoot=new THREE.Group();shieldRoot.position.set(0,baseLevel,0);scene.add(shieldRoot);\nconst spawnPadRadius=52,spawnPadTop=baseLevel+1.2;\nfunction worldFloorAt(x,z){return Math.hypot(x,z)<spawnPadRadius-1?Math.max(surfaceHeightAt(x,z),spawnPadTop):surfaceHeightAt(x,z);}
+const shieldMaterial=new THREE.MeshBasicMaterial({color:0xffd34e,transparent:true,opacity:.065,side:THREE.DoubleSide,depthWrite:false,toneMapped:false});
 const shield=new THREE.Mesh(new THREE.SphereGeometry(shieldRadius,64,32,0,Math.PI*2,0,Math.PI/2),shieldMaterial);shield.renderOrder=2;shieldRoot.add(shield);
 const shieldWire=new THREE.Mesh(new THREE.SphereGeometry(shieldRadius*1.002,32,16,0,Math.PI*2,0,Math.PI/2),new THREE.MeshBasicMaterial({color:0xffdf73,wireframe:true,transparent:true,opacity:.12,depthWrite:false,toneMapped:false}));shieldWire.renderOrder=3;shieldRoot.add(shieldWire);
 const baseCore=new THREE.Mesh(new THREE.CylinderGeometry(12,17,3,32),new THREE.MeshStandardMaterial({color:0x293b3c,metalness:.7,roughness:.3,emissive:0x8c6a1b,emissiveIntensity:.25}));baseCore.position.set(0,baseLevel+1.5,0);scene.add(baseCore);
-const baseRing=new THREE.Mesh(new THREE.TorusGeometry(22,.8,8,64),new THREE.MeshBasicMaterial({color:0xffd34e,transparent:true,opacity:.8}));baseRing.rotation.x=Math.PI/2;baseRing.position.set(0,baseLevel+2.5,0);scene.add(baseRing);
+const baseRing=new THREE.Mesh(new THREE.TorusGeometry(22,.8,8,64),new THREE.MeshBasicMaterial({color:0xffd34e,transparent:true,opacity:.8,toneMapped:false}));baseRing.rotation.x=Math.PI/2;baseRing.position.set(0,baseLevel+2.5,0);scene.add(baseRing);
+// Detailed landing plaza: a solid, level surface prevents the spawn point sinking into uneven terrain.
+const padMaterial=new THREE.MeshStandardMaterial({color:0x303d42,metalness:.72,roughness:.32});
+const spawnPad=new THREE.Mesh(new THREE.CylinderGeometry(spawnPadRadius,spawnPadRadius+4,2.4,96),padMaterial);spawnPad.position.set(0,baseLevel,0);spawnPad.receiveShadow=true;spawnPad.castShadow=true;scene.add(spawnPad);
+const padTopRing=new THREE.Mesh(new THREE.TorusGeometry(spawnPadRadius-2,.9,10,96),new THREE.MeshBasicMaterial({color:0xffd34e,transparent:true,opacity:.9,toneMapped:false}));padTopRing.rotation.x=Math.PI/2;padTopRing.position.y=spawnPadTop;scene.add(padTopRing);
+for(const radius of [31,43]){const ring=new THREE.Mesh(new THREE.TorusGeometry(radius,.22,6,96),new THREE.MeshBasicMaterial({color:0x65d9ee,transparent:true,opacity:.62,toneMapped:false}));ring.rotation.x=Math.PI/2;ring.position.y=spawnPadTop+.035;scene.add(ring);}
+const padMarkings=new THREE.Group();scene.add(padMarkings);
+for(let i=0;i<12;i++){const a=i*Math.PI/6,mark=new THREE.Mesh(new THREE.BoxGeometry(7,.12,.65),new THREE.MeshBasicMaterial({color:i%3===0?0xffd34e:0x8ab9c4,transparent:true,opacity:.8}));mark.position.set(Math.cos(a)*37,spawnPadTop+.08,Math.sin(a)*37);mark.rotation.y=-a;padMarkings.add(mark);}
+// Eight shield pylons form the visible energy anchors around the human settlement.
+const shieldPylons=[],pylonMaterial=new THREE.MeshStandardMaterial({color:0x39484b,metalness:.82,roughness:.24});
+for(let i=0;i<8;i++){const a=i*Math.PI/4,x=Math.cos(a)*170,z=Math.sin(a)*170,y=surfaceHeightAt(x,z),pylon=new THREE.Group();pylon.position.set(x,y,z);scene.add(pylon);
+const foot=new THREE.Mesh(new THREE.CylinderGeometry(8,11,3,12),pylonMaterial);foot.position.y=1.5;pylon.add(foot);
+const shaft=new THREE.Mesh(new THREE.CylinderGeometry(2.2,4,25,10),pylonMaterial);shaft.position.y=15;pylon.add(shaft);
+const crown=new THREE.Mesh(new THREE.OctahedronGeometry(5,1),new THREE.MeshStandardMaterial({color:0xffd34e,emissive:0xb77a12,emissiveIntensity:1.15,metalness:.35,roughness:.18}));crown.position.y=29;pylon.add(crown);
+const halo=new THREE.Mesh(new THREE.TorusGeometry(7,.45,8,24),new THREE.MeshBasicMaterial({color:0xffdf73,transparent:true,opacity:.8,toneMapped:false}));halo.rotation.x=Math.PI/2;halo.position.y=29;pylon.add(halo);
+const lamp=new THREE.PointLight(0xffcf54,2.2,95,2);lamp.position.y=30;pylon.add(lamp);shieldPylons.push({group:pylon,crown,lamp,phase:i*.7});
+pylon.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
+}
+// Four compact habitat modules make the protected landing zone read as a real human outpost.
+const habitatMaterial=new THREE.MeshStandardMaterial({color:0x52636a,metalness:.58,roughness:.38});
+for(let i=0;i<4;i++){const a=i*Math.PI/2+Math.PI/4,x=Math.cos(a)*245,z=Math.sin(a)*245,y=surfaceHeightAt(x,z),hab=new THREE.Group();hab.position.set(x,y,z);hab.rotation.y=-a;scene.add(hab);
+const body=new THREE.Mesh(new THREE.BoxGeometry(38,18,28),habitatMaterial);body.position.y=9;body.castShadow=true;body.receiveShadow=true;hab.add(body);
+const roof=new THREE.Mesh(new THREE.BoxGeometry(40,2,30),new THREE.MeshStandardMaterial({color:0x28383e,metalness:.7,roughness:.3}));roof.position.y=19;hab.add(roof);
+const windowMat=new THREE.MeshStandardMaterial({color:0x63d8e9,emissive:0x14566a,emissiveIntensity:.75,metalness:.4,roughness:.16});
+for(const side of [-1,1]){const win=new THREE.Mesh(new THREE.BoxGeometry(8,5,.5),windowMat);win.position.set(side*10,11,-14.3);hab.add(win);}
+const antenna=new THREE.Mesh(new THREE.CylinderGeometry(.25,.4,12,8),pylonMaterial);antenna.position.set(15,25,0);hab.add(antenna);
+const beacon=new THREE.PointLight(0x68dff0,.8,75,2);beacon.position.set(15,27,0);hab.add(beacon);
+}
 // A buildable launch vehicle is assembled at the protected base after collecting 12 energy crystals.
 const launchVehicle=new THREE.Group();launchVehicle.position.set(38,baseLevel+16,0);scene.add(launchVehicle);launchVehicle.visible=false;
 const rocketHull=new THREE.Mesh(new THREE.CylinderGeometry(2.2,3.1,22,14),new THREE.MeshStandardMaterial({color:0xd5dde4,metalness:.72,roughness:.26}));launchVehicle.add(rocketHull);
@@ -325,7 +352,7 @@ const helmet=new THREE.Mesh(new THREE.SphereGeometry(.36,20,16),dark);helmet.pos
 const visor=new THREE.Mesh(new THREE.SphereGeometry(.27,16,12),new THREE.MeshStandardMaterial({color:0x397b91,metalness:.6,roughness:.16,emissive:0x08212b}));visor.scale.set(1,.78,.55);visor.position.set(0,2,-.22);astronaut.add(visor);
 for(const side of [-1,1]){const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.14,.55,4,8),suit);leg.position.set(side*.19,.43,0);astronaut.add(leg);const boot=new THREE.Mesh(new THREE.BoxGeometry(.3,.16,.42),dark);boot.position.set(side*.19,.12,-.06);astronaut.add(boot);const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.12,.54,4,8),suit);arm.position.set(side*.49,1.25,0);arm.rotation.z=side*.12;astronaut.add(arm);const shoulder=new THREE.Mesh(new THREE.SphereGeometry(.15,10,8),gold);shoulder.position.set(side*.48,1.58,0);astronaut.add(shoulder);}
 const keys=new Set();let yaw=0,pitch=.18,vy=0,onGround=true;const windVelocity=new THREE.Vector3(),windDirection=new THREE.Vector3(.72,0,.69).normalize();let playerHealth=100,lifeBank=3,damageAccumulator=0,gameOver=false;
-function placePlayerAtSpawn(){astronaut.position.set(0,surfaceHeightAt(0,0)+.16,0);vy=0;onGround=true;windVelocity.set(0,0,0);}
+function placePlayerAtSpawn(){astronaut.position.set(0,worldFloorAt(0,0)+.16,0);vy=0;onGround=true;windVelocity.set(0,0,0);}
 placePlayerAtSpawn();
 // Local dust field follows the explorer and intensifies with the planetary storm.
 const dustCount=1500,dustPositions=new Float32Array(dustCount*3),dustMaterial=new THREE.PointsMaterial({color:0xc9a58b,size:5,transparent:true,opacity:0,depthWrite:false,sizeAttenuation:true});
@@ -344,7 +371,7 @@ if(buildMode){buildRaycaster.setFromCamera(buildCenter,camera);const hit=buildRa
 const speed=keys.has('ShiftLeft')||keys.has('ShiftRight')?145:72;forward.set(-Math.sin(yaw),0,-Math.cos(yaw));right.set(Math.cos(yaw),0,-Math.sin(yaw));move.set(0,0,0);if(keys.has('KeyW')||keys.has('ArrowUp'))move.add(forward);if(keys.has('KeyS')||keys.has('ArrowDown'))move.sub(forward);if(keys.has('KeyD')||keys.has('ArrowRight'))move.add(right);if(keys.has('KeyA')||keys.has('ArrowLeft'))move.sub(right);
 if(!gameOver&&move.lengthSq()){move.normalize().multiplyScalar(speed*dt);astronaut.position.x+=move.x;astronaut.position.z+=move.z;astronaut.rotation.y=yaw;}
 astronaut.position.x=THREE.MathUtils.clamp(astronaut.position.x,-HALF_X+30,HALF_X-30);astronaut.position.z=THREE.MathUtils.clamp(astronaut.position.z,-HALF_Z+30,HALF_Z-30);
-if(!gameOver&&keys.has('Space')&&onGround){vy=13;onGround=false;}vy-=24*dt;astronaut.position.y+=vy*dt;const floor=surfaceHeightAt(astronaut.position.x,astronaut.position.z)+.08;if(astronaut.position.y<=floor){astronaut.position.y=floor;vy=0;onGround=true;}
+if(!gameOver&&keys.has('Space')&&onGround){vy=13;onGround=false;}vy-=24*dt;astronaut.position.y+=vy*dt;const floor=worldFloorAt(astronaut.position.x,astronaut.position.z)+.08;if(astronaut.position.y<=floor){astronaut.position.y=floor;vy=0;onGround=true;}
 target.set(astronaut.position.x,astronaut.position.y+1.55,astronaut.position.z);desired.copy(target).add(new THREE.Vector3(-Math.sin(yaw)*8,3.4+pitch*3,-Math.cos(yaw)*8));camera.position.lerp(desired,1-Math.exp(-dt*6));camera.lookAt(target);
 if(launchState){launchState.elapsed+=dt;const t=launchState.elapsed;launchVehicle.position.y=launchState.startY+34*t+42*t*t;launchVehicle.rotation.y+=dt*.22;launchFlame.scale.setScalar(.9+Math.random()*.35);scene.fog.density=Math.min(.0011,launchState.baseFog+t*.00022);const chase=new THREE.Vector3(launchVehicle.position.x,launchVehicle.position.y-55,launchVehicle.position.z+125);camera.position.lerp(chase,1-Math.exp(-dt*2.8));camera.lookAt(launchVehicle.position.x,launchVehicle.position.y+8,launchVehicle.position.z);if(t>=5){try{localStorage.setItem(KEY,JSON.stringify({elapsed:clock.elapsed,savedAt:Date.now()}));localStorage.setItem('storm-world-launch-v1',JSON.stringify({elapsed:clock.elapsed,energy:energyCrystals,player:{x:astronaut.position.x,z:astronaut.position.z,yaw}}));}catch(e){}location.href='./tempestas-4.html?launch=1';launchState=null;}}
 // Match the actual orbital scene: the planet spins once per gameplay day and its moon follows the same tilted lunarOrbit.
@@ -366,16 +393,16 @@ sunDisc.position.copy(camera.position).addScaledVector(sunDir,85000);sunLight.po
 const planetMoon=new THREE.Vector3(1.65+.18*Math.cos(state.lunarPhase*Math.PI*2),0,0).applyAxisAngle(new THREE.Vector3(0,0,1),THREE.MathUtils.degToRad(7.2)).applyAxisAngle(up,lunarAngle).applyAxisAngle(up,-planetSpin);
 moonDir.set(planetMoon.z,planetMoon.x,planetMoon.y).normalize();moonDisc.position.copy(camera.position).addScaledVector(moonDir,52000);sky.position.copy(camera.position);
 const stormPower=THREE.MathUtils.clamp(storm.stormIntensity||0,0,1);scene.fog.density=THREE.MathUtils.lerp(.00062,.00044,daylight)+stormPower*.00010;const outsideShield=Math.hypot(astronaut.position.x,astronaut.position.z)>shieldRadius-8,protectedByShield=!outsideShield;
-shieldMaterial.opacity=.055+stormPower*.035;shieldWire.material.opacity=.10+stormPower*.16;shieldMaterial.color.set(protectedByShield?0xffd34e:0xff8a45);
+const shieldPulse=.5+.5*Math.sin(clock.elapsed*2.1);shieldMaterial.opacity=.045+stormPower*.025+shieldPulse*.012;shieldWire.material.opacity=.075+stormPower*.12+shieldPulse*.035;shieldMaterial.color.set(protectedByShield?0xffd34e:0xff8a45);shieldPylons.forEach(p=>{p.crown.material.emissiveIntensity=.65+shieldPulse*.8+stormPower*.45;p.lamp.intensity=1.3+shieldPulse*1.6;});
 if(outsideShield&&stormPower>.02){windVelocity.addScaledVector(windDirection,stormPower*24*dt);windVelocity.clampLength(0,38);damageAccumulator+=dt*stormPower;if(damageAccumulator>=1){playerHealth=Math.max(0,playerHealth-4);damageAccumulator=0;}}else{windVelocity.multiplyScalar(Math.exp(-dt*(protectedByShield?5:1.2)));damageAccumulator=0;}
 if(playerHealth<=0&&!gameOver){lifeBank=Math.max(0,lifeBank-1);windVelocity.set(0,0,0);if(lifeBank===0){gameOver=true;keys.clear();$('gameOver').style.display='grid';}else{playerHealth=100;placePlayerAtSpawn();$('hint').textContent='أُعيد إحياؤك في القاعدة · بقي '+lifeBank+' من مخزون الحياة';}}
 $('healthReadout').textContent=Math.round(playerHealth)+'%';$('lifeReadout').textContent=String(lifeBank);
 astronaut.position.addScaledVector(windVelocity,dt);astronaut.position.x=THREE.MathUtils.clamp(astronaut.position.x,-HALF_X+30,HALF_X-30);astronaut.position.z=THREE.MathUtils.clamp(astronaut.position.z,-HALF_Z+30,HALF_Z-30);
-const postWindFloor=surfaceHeightAt(astronaut.position.x,astronaut.position.z)+.16;if(onGround||astronaut.position.y<postWindFloor){astronaut.position.y=postWindFloor;vy=0;onGround=true;}
+const postWindFloor=worldFloorAt(astronaut.position.x,astronaut.position.z)+.16;if(onGround||astronaut.position.y<postWindFloor){astronaut.position.y=postWindFloor;vy=0;onGround=true;}
 dust.position.copy(camera.position);dustMaterial.opacity=stormPower*(protectedByShield?.10:.42);const dustAttr=dustGeometry.attributes.position;for(let i=0;i<dustCount;i++){let x=dustPositions[i*3],y=dustPositions[i*3+1],z=dustPositions[i*3+2];x-=windDirection.x*(18+stormPower*150)*dt;y+=Math.sin(clock.elapsed+i*.17)*stormPower*2*dt;z-=windDirection.z*(18+stormPower*150)*dt;if(x< -2100)x=2100;if(z< -2100)z=2100;if(x>2100)x=-2100;if(z>2100)z=-2100;dustPositions[i*3]=x;dustPositions[i*3+1]=y;dustPositions[i*3+2]=z;}dustAttr.needsUpdate=true;
 lightningCooldown-=dt;if(stormPower>.28&&lightningCooldown<=0){lightningFlash=.12+Math.random()*.12;lightningCooldown=3+Math.random()*8;}if(lightningFlash>0){lightningFlash-=dt;lightning.position.copy(camera.position).add(new THREE.Vector3(120,380,-240));lightning.intensity=lightningFlash>0?Math.max(0,stormPower*18*(lightningFlash/.18)):0;}else lightning.intensity=0;
 $('shieldState').textContent=protectedByShield?'الدرع: محمي':'الدرع: خارج النطاق';$('shieldState').className=protectedByShield?'safe':'danger';$('windReadout').textContent=Math.round(stormPower*100)+'%';
-scene.fog.density=.000008+stormPower*.000018;ambient.intensity=1.25-(storm.stormDarkness||0)*.65;sunLight.intensity=2.2*state.daylight+.18;
+renderer.toneMappingExposure=THREE.MathUtils.lerp(.82,1.16,daylight);
 const hh=String(Math.floor(state.hour)).padStart(2,'0'),mm=String(Math.floor((state.hour%1)*60)).padStart(2,'0');$('readout').textContent='الوقت '+hh+':'+mm+' · '+state.seasonName+' · العاصفة '+Math.round((storm.stormIntensity||0)*100)+'%';renderer.render(scene,camera);}
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
 $('loading').style.display='none';animate();
