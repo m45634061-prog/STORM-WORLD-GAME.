@@ -513,10 +513,12 @@ const grassBladeGeometry=new THREE.BufferGeometry();
   // Three narrow, gently curved blades per tuft; crossed planes keep the clump visible from every angle.
   for(let blade=0;blade<3;blade++){
     const angle=blade*Math.PI/3,cs=Math.cos(angle),sn=Math.sin(angle),base=positions.length/3;
+    // Broad, soft grass blades with a curved body and a tiny blunt tip.
     const rows=[
-      [-.052,0,0,.052,0,0],
-      [.012,.48,.018,.064,.48,.018],
-      [.060,1,.045,.060,1,.045]
+      [-.090,0,0,.090,0,0],
+      [-.118,.27,.014,.118,.27,.014],
+      [-.086,.56,.050,.086,.56,.050],
+      [-.024,.78,.092,.024,.78,.092]
     ];
     for(const row of rows){
       for(let side=0;side<2;side++){
@@ -524,8 +526,10 @@ const grassBladeGeometry=new THREE.BufferGeometry();
         positions.push(x*cs-z*sn,y,x*sn+z*cs);
       }
     }
-    indices.push(base,base+1,base+2,base+1,base+3,base+2);
-    indices.push(base+2,base+3,base+4,base+3,base+5,base+4);
+    for(let segment=0;segment<rows.length-1;segment++){
+      const a=base+segment*2,b=a+2;
+      indices.push(a,a+1,b,a+1,b+1,b);
+    }
   }
   grassBladeGeometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
   grassBladeGeometry.setIndex(indices);
