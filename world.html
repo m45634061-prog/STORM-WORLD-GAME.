@@ -353,21 +353,28 @@ let habitatSeed=24681357;const habitatRand=()=>{habitatSeed=(habitatSeed*1664525
 // Seven ecological regions arranged around the expanded habitat.
 // Each region has its own real tree species and a subtle ground tint.
 const habitatBiomes=[
- {name:'Boreal Birch Forest',file:'birch-tree.glb',angle:-Math.PI/2,count:20,color:0x9dbd9b,height:42},
- {name:'Temperate Oak Forest',file:'oak-tree.glb',angle:-Math.PI/2+Math.PI*2/7,count:22,color:0x648b50,height:48},
- {name:'Cherry Blossom Grove',file:'cherry-blossom-tree.glb',angle:-Math.PI/2+Math.PI*4/7,count:16,color:0xc98eaa,height:43},
- {name:'Apple Orchard',file:'apple-tree.glb',angle:-Math.PI/2+Math.PI*6/7,count:18,color:0x9da95b,height:38},
- {name:'Tropical Baobab Savanna',file:'baobab-tree.glb',angle:-Math.PI/2+Math.PI*8/7,count:12,color:0xb99a5b,height:54},
- {name:'Dry Deadwood Zone',file:'dead-tree.glb',angle:-Math.PI/2+Math.PI*10/7,count:13,color:0x887b68,height:46},
- {name:'Autumn Woodland',file:'autumn-tree.glb',angle:-Math.PI/2+Math.PI*12/7,count:20,color:0xb87942,height:44}
+ {name:'Boreal Birch Forest',label:'غابة البتولا الشمالية',file:'birch-tree.glb',angle:-Math.PI/2,count:20,color:0x9dbd9b,height:42},
+ {name:'Temperate Oak Forest',label:'غابة البلوط المعتدلة',file:'oak-tree.glb',angle:-Math.PI/2+Math.PI*2/7,count:22,color:0x648b50,height:48},
+ {name:'Cherry Blossom Grove',label:'بستان أزهار الكرز',file:'cherry-blossom-tree.glb',angle:-Math.PI/2+Math.PI*4/7,count:16,color:0xc98eaa,height:43},
+ {name:'Apple Orchard',label:'بستان التفاح',file:'apple-tree.glb',angle:-Math.PI/2+Math.PI*6/7,count:18,color:0x9da95b,height:38},
+ {name:'Tropical Baobab Savanna',label:'سافانا أشجار الباوباب',file:'baobab-tree.glb',angle:-Math.PI/2+Math.PI*8/7,count:12,color:0xb99a5b,height:54},
+ {name:'Dry Deadwood Zone',label:'منطقة الأشجار الجافة',file:'dead-tree.glb',angle:-Math.PI/2+Math.PI*10/7,count:13,color:0x887b68,height:46},
+ {name:'Autumn Woodland',label:'غابة الخريف',file:'autumn-tree.glb',angle:-Math.PI/2+Math.PI*12/7,count:20,color:0xb87942,height:44}
 ];
 const biomeWidth=Math.PI*2/habitatBiomes.length,biomeFloorMaterials=[];
 for(let bi=0;bi<habitatBiomes.length;bi++){
  const biome=habitatBiomes[bi],start=-(biome.angle+biomeWidth/2),patch=new THREE.Mesh(
   new THREE.CircleGeometry(habitatRadius-90,72,start,biomeWidth),
-  new THREE.MeshStandardMaterial({color:biome.color,roughness:1,transparent:true,opacity:.105,depthWrite:false,side:THREE.DoubleSide})
+  new THREE.MeshStandardMaterial({color:biome.color,roughness:1,transparent:true,opacity:.16,depthWrite:false,side:THREE.DoubleSide})
  );
  patch.rotation.x=-Math.PI/2;patch.position.y=.018;patch.renderOrder=1;habitatRoot.add(patch);biomeFloorMaterials.push(patch.material);
+ const signCanvas=document.createElement('canvas');signCanvas.width=512;signCanvas.height=128;
+ const signCtx=signCanvas.getContext('2d');signCtx.fillStyle='rgba(8,22,18,.78)';signCtx.strokeStyle='#d8edc4';signCtx.lineWidth=5;
+ signCtx.beginPath();signCtx.roundRect(8,8,496,112,20);signCtx.fill();signCtx.stroke();
+ signCtx.fillStyle='#f4f4df';signCtx.font='bold 38px Arial';signCtx.textAlign='center';signCtx.textBaseline='middle';signCtx.fillText(biome.label,256,66);
+ const signTexture=new THREE.CanvasTexture(signCanvas);signTexture.colorSpace=THREE.SRGBColorSpace;
+ const sign=new THREE.Sprite(new THREE.SpriteMaterial({map:signTexture,transparent:true,depthWrite:false}));
+ sign.position.set(Math.cos(biome.angle)*1180,52,Math.sin(biome.angle)*1180);sign.scale.set(250,62,1);habitatRoot.add(sign);
 }
 const forestLoader=new GLTFLoader();
 await Promise.all(habitatBiomes.map(async(biome,bi)=>{
