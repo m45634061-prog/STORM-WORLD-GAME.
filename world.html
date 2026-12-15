@@ -314,7 +314,23 @@ for(let i=0;i<idx.length;i+=3){
  appendClippedWaterTriangle(tri,OCEAN_WATER_LEVEL,oceanPositions,oceanIndices);
 }
 const oceanGeometry=new THREE.BufferGeometry();oceanGeometry.setAttribute('position',new THREE.Float32BufferAttribute(oceanPositions,3));oceanGeometry.setIndex(oceanIndices);oceanGeometry.computeVertexNormals();
-const oceanMaterial=new THREE.MeshPhysicalMaterial({color:0x28798d,roughness:.2,metalness:.08,clearcoat:.9,clearcoatRoughness:.16,side:THREE.DoubleSide});
+// Animated water shared by oceans and lakes: gentle multi-scale waves, distance tint,
+// Fresnel sheen and moving sunlight glints. Displacement is shader-only to keep it lightweight.
+const waterUniforms={time:{value:0},sunDirection:{value:new THREE.Vector3(0,1,0)}};
+function makeWaterMaterial(color,roughness){
+ const material=new THREE.MeshPhysicalMaterial({color,roughness,metalness:.04,clearcoat:1,clearcoatRoughness:.08,side:THREE.DoubleSide});
+ material.onBeforeCompile=(shader)=>{
+  shader.uniforms.uWaterTime=waterUniforms.time;
+  shader.uniforms.uWaterSunDirection=waterUniforms.sunDirection;
+  shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vWaterWorldPosition;\nuniform float uWaterTime;');
+  shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nfloat waterWaveA=sin(transformed.x*0.0028+transformed.z*0.0017+uWaterTime*0.72);\nfloat waterWaveB=sin(transformed.z*0.0041-transformed.x*0.0013+uWaterTime*0.48);\nfloat waterWaveC=sin((transformed.x+transformed.z)*0.007+uWaterTime*1.05);\ntransformed.y+=(waterWaveA*0.42+waterWaveB*0.22+waterWaveC*0.10);\nvWaterWorldPosition=(modelMatrix*vec4(transformed,1.0)).xyz;');
+  shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vWaterWorldPosition;\nuniform float uWaterTime;\nuniform vec3 uWaterSunDirection;');
+  shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>','#include <opaque_fragment>\nvec3 waterViewDir=normalize(cameraPosition-vWaterWorldPosition);\nvec3 waterNormal=normalize(cross(dFdx(vWaterWorldPosition),dFdy(vWaterWorldPosition)));\nwaterNormal=faceforward(waterNormal,-waterViewDir,waterNormal);\nfloat waterFresnel=pow(1.0-max(dot(waterNormal,waterViewDir),0.0),3.0);\nfloat waterDistance=length(cameraPosition-vWaterWorldPosition);\nfloat waterDark=smoothstep(90.0,1500.0,waterDistance)*0.48;\nvec3 waterDeepTint=vec3(0.018,0.075,0.105);\nvec3 waterBase=mix(outgoingLight,waterDeepTint,waterDark);\nvec3 waterReflectDir=reflect(-normalize(uWaterSunDirection),waterNormal);\nfloat waterGlint=pow(max(dot(waterReflectDir,waterViewDir),0.0),96.0);\nfloat waterSparkle=pow(max(dot(waterReflectDir,waterViewDir),0.0),18.0)*0.10;\nfloat waterRipple=0.5+0.5*sin(vWaterWorldPosition.x*0.018+vWaterWorldPosition.z*0.013+uWaterTime*1.7);\nwaterBase=mix(waterBase,vec3(0.48,0.72,0.78),waterFresnel*0.30);\nwaterBase+=vec3(1.0,0.94,0.78)*(waterGlint*1.35+waterSparkle*waterRipple);\noutgoingLight=waterBase;');
+ };
+ material.customProgramCacheKey=()=> 'storm-animated-water-v1';
+ return material;
+}
+const oceanMaterial=makeWaterMaterial(0x28798d,.2);
 const oceanSurface=new THREE.Mesh(oceanGeometry,oceanMaterial);oceanSurface.receiveShadow=true;scene.add(oceanSurface);
 // Sample the exact triangle surface rendered by the terrain mesh, so player collision
 // cannot fall below the interpolated ground between widely spaced terrain vertices.
@@ -399,7 +415,7 @@ for(let iz=0;iz<innerSegments;iz++)for(let ix=0;ix<innerSegments;ix++){
  appendClippedWaterTriangle([p10,p01,p11],-1.5,innerWaterPositions,innerWaterIndices);
 }
 const innerWaterGeometry=new THREE.BufferGeometry();innerWaterGeometry.setAttribute('position',new THREE.Float32BufferAttribute(innerWaterPositions,3));innerWaterGeometry.setIndex(innerWaterIndices);innerWaterGeometry.computeVertexNormals();
-const innerWaterMaterial=new THREE.MeshPhysicalMaterial({color:0x39899a,roughness:.17,metalness:.05,clearcoat:1,clearcoatRoughness:.1,side:THREE.DoubleSide});
+const innerWaterMaterial=makeWaterMaterial(0x39899a,.17);
 const innerLakes=new THREE.Mesh(innerWaterGeometry,innerWaterMaterial);innerLakes.receiveShadow=true;innerLakes.renderOrder=1;habitatRoot.add(innerLakes);
 function innerTerrainHeightAt(x,z){
  const gx=THREE.MathUtils.clamp((x+habitatRadius)/(2*habitatRadius)*innerSegments,0,innerSegments-1e-6);
@@ -656,7 +672,7 @@ document.addEventListener('mousemove',e=>{if(document.pointerLockElement!==rende
 document.addEventListener('keydown',e=>{if(['KeyW','KeyA','KeyS','KeyD','KeyB','Space','ShiftLeft','ShiftRight','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();if(e.code==='KeyB'&&!e.repeat){buildMode=!buildMode;buildGhost.visible=buildMode;$('buildHelp').textContent=buildMode?'1 منصة · 2 جدار · 3 برج · انقر للتثبيت':'1 منصة · 2 جدار · 3 برج · انقر للتثبيت';$('hint').textContent=buildMode?'وضع البناء: وجّه المؤشر وانقر للتثبيت':'تم إغلاق وضع البناء';}if(buildMode&&['Digit1','Digit2','Digit3'].includes(e.code)){buildType=Number(e.code.slice(5));const shapes=[new THREE.BoxGeometry(12,1,12),new THREE.BoxGeometry(12,6,1),new THREE.CylinderGeometry(1.5,2.2,12,8)];buildGhost.geometry.dispose();buildGhost.geometry=shapes[buildType-1];}keys.add(e.code);});
 document.addEventListener('keyup',e=>keys.delete(e.code));
 $('rocket').addEventListener('click',()=>{if(launchState)return;$('rocket').disabled=true;$('rocket').textContent='🚀 الصاروخ يغادر الغلاف الجوي...';launchVehicle.visible=true;launchFlame.visible=true;launchState={elapsed:0,startY:launchVehicle.position.y,baseFog:scene.fog.density};if(document.pointerLockElement===renderer.domElement)document.exitPointerLock();});
-function animate(){requestAnimationFrame(animate);const dt=Math.min(timer.getDelta(),.05),state=clock.update(dt);const storm=weather.update(dt,state);
+function animate(){requestAnimationFrame(animate);const dt=Math.min(timer.getDelta(),.05),state=clock.update(dt);const storm=weather.update(dt,state);waterUniforms.time.value=clock.elapsed;waterUniforms.sunDirection.value.copy(sunDir);
 const grassShader=grassMaterial.userData.grassShader;if(grassShader)grassShader.uniforms.uGrassTime.value=clock.elapsed;if(Math.hypot(astronaut.position.x-grassCenterX,astronaut.position.z-grassCenterZ)>130)refreshGrass(astronaut.position.x,astronaut.position.z);
 if(Math.hypot(astronaut.position.x-clutterCenterX,astronaut.position.z-clutterCenterZ)>82)refreshGroundClutter(astronaut.position.x,astronaut.position.z);
 updateWindAnimation(clock.elapsed);
