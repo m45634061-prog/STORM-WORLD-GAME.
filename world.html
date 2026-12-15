@@ -380,13 +380,13 @@ const alonFrame=new THREE.Mesh(new THREE.SphereGeometry(habitatRadius*1.002,6,24
 // All three previously added habitat buildings removed.
 // Existing uploaded tree assets are reused, but placement is now selected per local soil and moisture.
 const forestLoader=new GLTFLoader(),innerTreeModels={},animatedPlants=[],floraModelInfo={};
-const innerTreeFiles=['birch-tree.glb','oak-tree.glb','cherry-blossom-tree.glb','apple-tree.glb','baobab-tree.glb','dead-tree.glb','autumn-tree.glb','barrel-cactus.glb','prickly-pear.glb','palm-tree.glb'];
+const innerTreeFiles=['birch-tree.glb','oak-tree.glb','cherry-blossom-tree.glb','apple-tree.glb','baobab-tree.glb','dead-tree.glb','autumn-tree.glb','barrel-cactus.glb','prickly-pear.glb','palm-tree.glb','tumbleweed.glb'];
 await Promise.all(innerTreeFiles.map(async file=>{try{const asset=await forestLoader.loadAsync('./models/'+file);innerTreeModels[file]=asset.scene;}catch(error){console.warn('Could not load flora model '+file,error);}}));
 let floraSeed=91357;const floraRandom=()=>{floraSeed=(floraSeed*1664525+1013904223)>>>0;return floraSeed/4294967296;};
 // Broad climate bands create coherent ecological regions instead of mixing unrelated species.
 const floraChoices={
  mountain:['dead-tree.glb','birch-tree.glb'],
- desert:['barrel-cactus.glb','prickly-pear.glb'],
+ desert:['barrel-cactus.glb','prickly-pear.glb','tumbleweed.glb','tumbleweed.glb'],
  savanna:['baobab-tree.glb','dead-tree.glb'],
  forest:['oak-tree.glb','birch-tree.glb','autumn-tree.glb']
 };
@@ -422,12 +422,12 @@ for(let attempt=0,placed=0;attempt<14500&&placed<780;attempt++){
  let info=floraModelInfo[file];
  if(!info){source.updateMatrixWorld(true);const bounds=new THREE.Box3().setFromObject(source);info=floraModelInfo[file]={height:Math.max(bounds.max.y-bounds.min.y,.01),minY:bounds.min.y};}
  const plant=new THREE.Group(),model=source.clone(true),height=info.height;
- const targetHeight=file.includes('palm')?24:isMountain?18:isDesert?10:14;
+ const targetHeight=file.includes('palm')?24:file.includes('tumbleweed')?4.5:isMountain?18:isDesert?10:14;
  const scale=targetHeight*(.78+floraRandom()*.42)/height;
  model.scale.setScalar(scale);model.position.y=-info.minY*scale;
  model.traverse(node=>{if(node.isMesh){node.castShadow=true;node.receiveShadow=true;}});
  plant.add(model);plant.position.set(x,terrain.height,z);plant.rotation.y=floraRandom()*Math.PI*2;
- plant.userData.windOffset=floraRandom()*10;plant.userData.windStiffness=file.includes('dead-tree')||file.includes('palm')?.018:.045;
+ plant.userData.windOffset=floraRandom()*10;plant.userData.windStiffness=file.includes('tumbleweed')?.12:file.includes('dead-tree')||file.includes('palm')?.018:.045;plant.userData.isTumbleweed=file.includes('tumbleweed');
  habitatRoot.add(plant);animatedPlants.push(plant);placed++;
 }
 let lastWindUpdate=-1;
