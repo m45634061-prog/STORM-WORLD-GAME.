@@ -20,7 +20,7 @@ import * as THREE from 'three';
 import {PlanetaryClock,PlanetWeatherSystem} from './js/planet/PlanetEnvironment.js';
 import {TEMPESTAS_4_CONFIG} from './js/planet/planet-config.js';
 import {createTempestasStarfield} from './js/planet/Starfield.js';
-const $=id=>document.getElementById(id),KEY='storm-world-tempestas-clock-v1',SIZE_X=1000000,SIZE_Z=500000,HALF_X=SIZE_X/2,HALF_Z=SIZE_Z/2;
+const $=id=>document.getElementById(id),KEY='storm-world-tempestas-clock-v2',SIZE_X=1000000,SIZE_Z=500000,HALF_X=SIZE_X/2,HALF_Z=SIZE_Z/2;
 addEventListener('error',e=>{$('error').style.display='block';$('error').textContent='خطأ في عالم السطح: '+e.message;});
 addEventListener('unhandledrejection',e=>{$('error').style.display='block';$('error').textContent='تعذّر تحميل مكوّن: '+(e.reason?.message||e.reason);});
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;document.body.appendChild(renderer.domElement);
@@ -277,7 +277,7 @@ function smoothRange(a,b,v){const t=THREE.MathUtils.clamp((v-a)/(b-a),0,1);retur
 function hash(x,z){const n=Math.sin(x*127.1+z*311.7+19.19)*43758.5453;return n-Math.floor(n);}
 function noise(x,z){const ix=Math.floor(x),iz=Math.floor(z),fx=x-ix,fz=z-iz,sx=fx*fx*(3-2*fx),sz=fz*fz*(3-2*fz),a=hash(ix,iz),b=hash(ix+1,iz),c=hash(ix,iz+1),d=hash(ix+1,iz+1);return THREE.MathUtils.lerp(THREE.MathUtils.lerp(a,b,sx),THREE.MathUtils.lerp(c,d,sx),sz);}
 function heightAt(x,z){const [land,green,plateau]=sampleGeography(x,z),macro=(noise(x*.000045+31,z*.000045-17)-.5)*520,regional=(noise(x*.00022-9,z*.00022+14)-.5)*145,detail=(noise(x*.00095+72,z*.00095+4)-.5)*28,ridges=Math.pow(1-Math.abs(noise(x*.00011-21,z*.00011+39)*2-1),3)*95,continentalHeight=THREE.MathUtils.clamp(45+macro+regional+detail+ridges+plateau*145,12,1150),coast=smoothRange(.08,.92,land),oceanHeight=-58+(noise(x*.00008,z*.00008)-.5)*8;return THREE.MathUtils.lerp(oceanHeight,continentalHeight,coast);}
-const segX=2048,segZ=1024,pos=[],col=[],idx=[];
+const segX=1024,segZ=512,pos=[],col=[],idx=[];
 for(let iz=0;iz<=segZ;iz++){const z=-HALF_Z+SIZE_Z*iz/segZ;for(let ix=0;ix<=segX;ix++){const x=-HALF_X+SIZE_X*ix/segX,y=heightAt(x,z),[land,green,plateau]=sampleGeography(x,z),variation=noise(x*.0007+12,z*.0007-8),ocean=new THREE.Color(0x183b4b).lerp(new THREE.Color(0x285566),variation*.65),continent=new THREE.Color(0x77664c).lerp(new THREE.Color(0x4e7655),green*.88).lerp(new THREE.Color(0x9a9a91),plateau*.82),elevation=THREE.MathUtils.clamp((y-120)/950,0,.72);continent.lerp(new THREE.Color(0xaaa9a2),elevation);const c=ocean.lerp(continent,smoothRange(.08,.92,land));pos.push(x,y,z);col.push(c.r,c.g,c.b);}}
 for(let z=0;z<segZ;z++)for(let x=0;x<segX;x++){const a=z*(segX+1)+x,b=a+1,c=a+segX+1,d=c+1;idx.push(a,c,b,b,c,d);}
 const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(col,3));geo.setIndex(idx);geo.computeVertexNormals();
@@ -324,11 +324,7 @@ const solarFrame=new THREE.Mesh(new THREE.BoxGeometry(24,.55,10),instrumentMetal
 const solarPanelMat=new THREE.MeshStandardMaterial({color:0x174c69,metalness:.55,roughness:.22,emissive:0x061c2c,emissiveIntensity:.25});
 for(let i=0;i<6;i++){const panel=new THREE.Mesh(new THREE.BoxGeometry(3.65,.12,8.8),solarPanelMat);panel.position.set(-9.2+i*3.68,1.45,0);solarGroup.add(panel);}
 const solarStatus=new THREE.Mesh(new THREE.BoxGeometry(2,.45,1.4),instrumentGlow);solarStatus.position.set(0,1.8,6);solarGroup.add(solarStatus);
-// One short atmospheric sensor mast, deliberately much lower than a tower.
-const weatherSensor=new THREE.Group();weatherSensor.position.set(0,surfaceHeightAt(0,-50),-50);scene.add(weatherSensor);
-const sensorFoot=new THREE.Mesh(new THREE.CylinderGeometry(2.4,3.4,1.2,16),instrumentMetal);sensorFoot.position.y=.6;weatherSensor.add(sensorFoot);
-const sensorStem=new THREE.Mesh(new THREE.CylinderGeometry(.22,.3,4.5,10),instrumentMetal);sensorStem.position.y=3.3;weatherSensor.add(sensorStem);
-const sensorHead=new THREE.Mesh(new THREE.SphereGeometry(1.1,12,10),instrumentGlow);sensorHead.position.y=5.7;weatherSensor.add(sensorHead);
+// Removed the remaining vertical sensor mast inside the protective dome.
 const outpostLight=new THREE.PointLight(0x8adff0,.75,95,2);outpostLight.position.set(0,spawnPadTop+8,0);scene.add(outpostLight);
 // A buildable launch vehicle is assembled at the protected base after collecting 12 energy crystals.
 const launchVehicle=new THREE.Group();launchVehicle.position.set(38,baseLevel+16,0);scene.add(launchVehicle);launchVehicle.visible=false;
@@ -380,18 +376,19 @@ if(!gameOver&&keys.has('Space')&&onGround){vy=13;onGround=false;}vy-=24*dt;astro
 target.set(astronaut.position.x,astronaut.position.y+1.55,astronaut.position.z);desired.copy(target).add(new THREE.Vector3(-Math.sin(yaw)*8,3.4+pitch*3,-Math.cos(yaw)*8));camera.position.lerp(desired,1-Math.exp(-dt*6));camera.lookAt(target);
 if(launchState){launchState.elapsed+=dt;const t=launchState.elapsed;launchVehicle.position.y=launchState.startY+34*t+42*t*t;launchVehicle.rotation.y+=dt*.22;launchFlame.scale.setScalar(.9+Math.random()*.35);scene.fog.density=Math.min(.0011,launchState.baseFog+t*.00022);const chase=new THREE.Vector3(launchVehicle.position.x,launchVehicle.position.y-55,launchVehicle.position.z+125);camera.position.lerp(chase,1-Math.exp(-dt*2.8));camera.lookAt(launchVehicle.position.x,launchVehicle.position.y+8,launchVehicle.position.z);if(t>=5){try{localStorage.setItem(KEY,JSON.stringify({elapsed:clock.elapsed,savedAt:Date.now()}));localStorage.setItem('storm-world-launch-v1',JSON.stringify({elapsed:clock.elapsed,energy:energyCrystals,player:{x:astronaut.position.x,z:astronaut.position.z,yaw}}));}catch(e){}location.href='./tempestas-4.html?launch=1';launchState=null;}}
 // Match the actual orbital scene: the planet spins once per gameplay day and its moon follows the same tilted lunarOrbit.
-const daySeconds=TEMPESTAS_4_CONFIG.timeModel.gameplayDayMinutes*60,monthSeconds=TEMPESTAS_4_CONFIG.timeModel.lunarMonthDays*daySeconds,planetSpin=Math.PI+clock.elapsed*(Math.PI*2/daySeconds),lunarAngle=clock.elapsed*(Math.PI*2/monthSeconds);
-const planetSun=new THREE.Vector3(-1,0,0).applyAxisAngle(up,-planetSpin);
-// Surface-map frame is anchored at the equator: local up = planetary +X, north = +Y, east = +Z.
-sunDir.set(planetSun.z,planetSun.x,planetSun.y).normalize();
-const daylight=THREE.MathUtils.smoothstep(sunDir.y,-.12,.20),nightMix=1-daylight;
+const daySeconds=TEMPESTAS_4_CONFIG.timeModel.gameplayDayMinutes*60,monthSeconds=TEMPESTAS_4_CONFIG.timeModel.lunarMonthDays*daySeconds,lunarAngle=clock.elapsed*(Math.PI*2/monthSeconds);
+// Drive surface lighting from the planetary clock: 12:00 is full daylight.
+// The former orbital-vector remap could show darkness while the clock displayed daytime.
+const solarPhase=(state.hour-6)*(Math.PI/12);
+sunDir.set(Math.cos(solarPhase),Math.sin(solarPhase),0).normalize();
+const daylight=THREE.MathUtils.smoothstep(state.hour,5.5,7.0)*(1-THREE.MathUtils.smoothstep(state.hour,17.0,18.5)),nightMix=1-daylight;
 scene.background.copy(atmosphereColors.nightSky).lerp(atmosphereColors.daySky,daylight);
 scene.fog.color.copy(atmosphereColors.nightFog).lerp(atmosphereColors.dayFog,daylight);
 ambient.color.copy(atmosphereColors.nightAmbient).lerp(atmosphereColors.dayAmbient,daylight);
 ambient.groundColor.copy(atmosphereColors.nightGround).lerp(atmosphereColors.dayGround,daylight);
-ambient.intensity=THREE.MathUtils.lerp(.48,1.12,daylight);
+ambient.intensity=THREE.MathUtils.lerp(.72,1.55,daylight);
 sunLight.color.copy(atmosphereColors.nightSun).lerp(atmosphereColors.daySun,daylight);
-sunLight.intensity=THREE.MathUtils.lerp(.025,2.0,daylight);
+sunLight.intensity=THREE.MathUtils.lerp(.035,2.65,daylight);
 dustMaterial.color.copy(atmosphereColors.nightDust).lerp(atmosphereColors.dayDust,daylight);
 lightning.color.copy(atmosphereColors.nightBolt).lerp(atmosphereColors.dayBolt,daylight);
 sunDisc.position.copy(camera.position).addScaledVector(sunDir,85000);sunLight.position.copy(camera.position).addScaledVector(sunDir,7000);sunLight.target.position.copy(camera.position);
@@ -407,7 +404,7 @@ const postWindFloor=worldFloorAt(astronaut.position.x,astronaut.position.z)+.16;
 dust.position.copy(camera.position);dustMaterial.opacity=stormPower*(protectedByShield?.10:.42);const dustAttr=dustGeometry.attributes.position;for(let i=0;i<dustCount;i++){let x=dustPositions[i*3],y=dustPositions[i*3+1],z=dustPositions[i*3+2];x-=windDirection.x*(18+stormPower*150)*dt;y+=Math.sin(clock.elapsed+i*.17)*stormPower*2*dt;z-=windDirection.z*(18+stormPower*150)*dt;if(x< -2100)x=2100;if(z< -2100)z=2100;if(x>2100)x=-2100;if(z>2100)z=-2100;dustPositions[i*3]=x;dustPositions[i*3+1]=y;dustPositions[i*3+2]=z;}dustAttr.needsUpdate=true;
 lightningCooldown-=dt;if(stormPower>.28&&lightningCooldown<=0){lightningFlash=.12+Math.random()*.12;lightningCooldown=3+Math.random()*8;}if(lightningFlash>0){lightningFlash-=dt;lightning.position.copy(camera.position).add(new THREE.Vector3(120,380,-240));lightning.intensity=lightningFlash>0?Math.max(0,stormPower*18*(lightningFlash/.18)):0;}else lightning.intensity=0;
 $('shieldState').textContent=protectedByShield?'الدرع: محمي':'الدرع: خارج النطاق';$('shieldState').className=protectedByShield?'safe':'danger';$('windReadout').textContent=Math.round(stormPower*100)+'%';
-renderer.toneMappingExposure=THREE.MathUtils.lerp(.82,1.16,daylight);
+renderer.toneMappingExposure=THREE.MathUtils.lerp(1.0,1.28,daylight);
 const hh=String(Math.floor(state.hour)).padStart(2,'0'),mm=String(Math.floor((state.hour%1)*60)).padStart(2,'0');$('readout').textContent='الوقت '+hh+':'+mm+' · '+(daylight>.5?'النهار':'الليل')+' · '+state.seasonName+' · العاصفة '+Math.round((storm.stormIntensity||0)*100)+'%';renderer.render(scene,camera);}
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
 $('loading').style.display='none';animate();
