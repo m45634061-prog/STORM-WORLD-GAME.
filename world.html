@@ -391,8 +391,9 @@ function surfaceHeightAt(x,z){
 }
 // Protected human research outpost: compact, quiet and scientifically grounded.
 const shieldRadius=2800,baseLevel=surfaceHeightAt(0,0),shieldRoot=new THREE.Group();shieldRoot.position.set(0,baseLevel,0);scene.add(shieldRoot);
-function isWaterAt(x,z){return Math.hypot(x,z)>=habitatRadius&&surfaceHeightAt(x,z)<OCEAN_WATER_LEVEL;}
-function worldFloorAt(x,z){const r=Math.hypot(x,z);if(r<habitatRadius)return baseLevel+.16+innerTerrainHeightAt(x,z);const h=surfaceHeightAt(x,z);return h<OCEAN_WATER_LEVEL?OCEAN_WATER_LEVEL-.72:h;}
+const INNER_WATER_LEVEL=-1.15;
+function isWaterAt(x,z){const r=Math.hypot(x,z);return r<habitatRadius?sampleInnerTerrain(x,z).height<INNER_WATER_LEVEL:surfaceHeightAt(x,z)<OCEAN_WATER_LEVEL;}
+function worldFloorAt(x,z){const r=Math.hypot(x,z);if(r<habitatRadius){const h=innerTerrainHeightAt(x,z);return baseLevel+.16+(h<INNER_WATER_LEVEL?INNER_WATER_LEVEL-.72:h);}const h=surfaceHeightAt(x,z);return h<OCEAN_WATER_LEVEL?OCEAN_WATER_LEVEL-.72:h;}
 const shieldMaterial=new THREE.MeshPhysicalMaterial({color:0xffc928,transparent:true,opacity:.115,side:THREE.DoubleSide,depthWrite:false,toneMapped:false,roughness:.24,metalness:.12,clearcoat:1});
 const shield=new THREE.Mesh(new THREE.SphereGeometry(shieldRadius,96,48,0,Math.PI*2,0,Math.PI/2),shieldMaterial);shield.renderOrder=2;shieldRoot.add(shield);
 const shieldWire=new THREE.Mesh(new THREE.SphereGeometry(shieldRadius*1.003,24,36,0,Math.PI*2,0,Math.PI/2),new THREE.MeshBasicMaterial({color:0xffe47b,wireframe:true,transparent:true,opacity:.16,depthWrite:false,toneMapped:false}));shieldWire.renderOrder=3;shieldRoot.add(shieldWire);
@@ -428,6 +429,8 @@ function sampleInnerTerrain(x,z){
  else if(moisture<.35)color.copy(INNER_COLORS.desert).lerp(INNER_COLORS.savanna,moisture/.35);
  else if(moisture<.7)color.copy(INNER_COLORS.savanna).lerp(INNER_COLORS.grass,(moisture-.35)/.35);
  else color.copy(INNER_COLORS.grass);
+ // Static, subtle caustic-like light pattern is baked only into submerged lake-bed vertices.
+ if(height<INNER_WATER_LEVEL){const caustic=Math.sin(x*.035)*Math.cos(z*.035);color.lerp(new THREE.Color(0x9bd9bd),THREE.MathUtils.clamp(.045+caustic*.035,.01,.08));}
  return {height,moisture,color};
 }
 // A clipped grid gives the dome a real, smoothly blended height field instead of flat sector discs.
@@ -449,7 +452,44 @@ innerGeometry.setAttribute('color',new THREE.Float32BufferAttribute(innerColors,
 innerGeometry.setIndex(innerIndices);innerGeometry.computeVertexNormals();
 const habitatGround=new THREE.Mesh(innerGeometry,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.98,metalness:0}));
 habitatGround.receiveShadow=true;habitatRoot.add(habitatGround);
-// No lakes or other water surfaces are generated inside the yellow shell.
+// Calm crystal-clear freshwater lakes, clipped to each natural low basin.
+const innerWaterPositions=[],innerWaterIndices=[],innerWaterDepths=[];
+for(let iz=0;iz<innerSegments;iz++)for(let ix=0;ix<innerSegments;ix++){
+ const x0=-habitatRadius+2*habitatRadius*ix/innerSegments,z0=-habitatRadius+2*habitatRadius*iz/innerSegments;
+ const x1=-habitatRadius+2*habitatRadius*(ix+1)/innerSegments,z1=-habitatRadius+2*habitatRadius*(iz+1)/innerSegments;
+ if(Math.hypot((x0+x1)*.5,(z0+z1)*.5)>=habitatRadius-8)continue;
+ const p00={x:x0,z:z0,h:sampleInnerTerrain(x0,z0).height},p10={x:x1,z:z0,h:sampleInnerTerrain(x1,z0).height};
+ const p01={x:x0,z:z1,h:sampleInnerTerrain(x0,z1).height},p11={x:x1,z:z1,h:sampleInnerTerrain(x1,z1).height};
+ appendClippedWaterTriangle([p00,p01,p10],INNER_WATER_LEVEL,innerWaterPositions,innerWaterIndices,innerWaterDepths,INNER_WATER_LEVEL);
+ appendClippedWaterTriangle([p10,p01,p11],INNER_WATER_LEVEL,innerWaterPositions,innerWaterIndices,innerWaterDepths,INNER_WATER_LEVEL);
+}
+function createCrystalWaterNormalMap(){
+ const size=256,canvas=document.createElement('canvas');canvas.width=canvas.height=size;
+ const ctx=canvas.getContext('2d'),img=ctx.createImageData(size,size),data=img.data;
+ for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+  const u=x/size*Math.PI*16,v=y/size*Math.PI*16;
+  const dx=Math.cos(u)*Math.sin(v*1.5)+Math.cos((u+v)*2)*.5;
+  const dy=Math.sin(u*1.5)*Math.cos(v)+Math.sin((u-v)*2)*.5;
+  const i=(y*size+x)*4;data[i]=Math.round(128+dx*18);data[i+1]=Math.round(128+dy*18);data[i+2]=255;data[i+3]=255;
+ }
+ ctx.putImageData(img,0,0);
+ const tex=new THREE.CanvasTexture(canvas);tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.repeat.set(40,40);tex.colorSpace=THREE.NoColorSpace;tex.needsUpdate=true;return tex;
+}
+const crystalWaterNormal=createCrystalWaterNormalMap();
+const innerWaterGeometry=new THREE.BufferGeometry();
+innerWaterGeometry.setAttribute('position',new THREE.Float32BufferAttribute(innerWaterPositions,3));
+const innerWaterUV=[];
+for(let i=0;i<innerWaterPositions.length;i+=3)innerWaterUV.push(innerWaterPositions[i]/140,innerWaterPositions[i+2]/140);
+innerWaterGeometry.setAttribute('uv',new THREE.Float32BufferAttribute(innerWaterUV,2));
+innerWaterGeometry.setIndex(innerWaterIndices);innerWaterGeometry.computeVertexNormals();
+const innerWaterMaterial=new THREE.MeshPhysicalMaterial({
+ color:0x1ca3ec,transparent:true,opacity:.52,roughness:.08,metalness:.02,
+ ior:1.333,reflectivity:.9,clearcoat:1,clearcoatRoughness:.05,
+ normalMap:crystalWaterNormal,normalScale:new THREE.Vector2(.15,.15),
+ side:THREE.DoubleSide,depthWrite:false
+});
+const innerLakes=new THREE.Mesh(innerWaterGeometry,innerWaterMaterial);
+innerLakes.receiveShadow=true;innerLakes.renderOrder=1;habitatRoot.add(innerLakes);
 function innerTerrainHeightAt(x,z){
  const gx=THREE.MathUtils.clamp((x+habitatRadius)/(2*habitatRadius)*innerSegments,0,innerSegments-1e-6);
  const gz=THREE.MathUtils.clamp((z+habitatRadius)/(2*habitatRadius)*innerSegments,0,innerSegments-1e-6);
