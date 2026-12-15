@@ -287,20 +287,22 @@ const ground=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:tru
 const mapCanvas=$('mapCanvas'),mapCtx=mapCanvas.getContext('2d',{willReadFrequently:true});let mapImage=mapCtx.createImageData(mapCanvas.width,mapCanvas.height);
 let lastMapX=NaN,lastMapZ=NaN,lastMapYaw=NaN,lastMapSpan=NaN;
 function updateMinecraftMap(){
- const expanded=miniMapElement.classList.contains('expanded'),span=expanded?12000:1100,targetSize=expanded?512:196,px=astronaut.position.x,pz=astronaut.position.z;
+ const expanded=miniMapElement.classList.contains('expanded'),span=expanded?12000:1100,targetSize=expanded?1024:256,px=astronaut.position.x,pz=astronaut.position.z;
  if(mapCanvas.width!==targetSize||mapCanvas.height!==targetSize){mapCanvas.width=targetSize;mapCanvas.height=targetSize;mapImage=mapCtx.createImageData(targetSize,targetSize);lastMapSpan=NaN;}
  if(Math.abs(px-lastMapX)<18&&Math.abs(pz-lastMapZ)<18&&Math.abs(yaw-lastMapYaw)<.08&&span===lastMapSpan)return;
  lastMapX=px;lastMapZ=pz;lastMapYaw=yaw;lastMapSpan=span;
- const w=mapCanvas.width,h=mapCanvas.height,cs=Math.cos(yaw),sn=Math.sin(yaw),half=span;
+ const w=mapCanvas.width,h=mapCanvas.height,cs=Math.cos(yaw),sn=Math.sin(yaw),half=span,data=mapImage.data;
+ const mix=(a,b,t)=>a+(b-a)*t;
  for(let py=0;py<h;py++)for(let ix=0;ix<w;ix++){
   const right=((ix+.5)/w*2-1)*half,forward=(1-(py+.5)/h*2)*half;
   const wx=px+right*cs+forward*sn,wz=pz-right*sn+forward*cs;
   const [land,green,plateau]=sampleGeography(wx,wz),elevation=heightAt(wx,wz),variation=noise(wx*.0007+12,wz*.0007-8);
-  const ocean=new THREE.Color(0x183b4b).lerp(new THREE.Color(0x285566),variation*.65);
-  const continent=new THREE.Color(0x77664c).lerp(new THREE.Color(0x4e7655),green*.88).lerp(new THREE.Color(0x9a9a91),plateau*.82);
-  continent.lerp(new THREE.Color(0xaaa9a2),THREE.MathUtils.clamp((elevation-120)/950,0,.72));
-  const c=ocean.lerp(continent,smoothRange(.08,.92,land)),k=(py*w+ix)*4;
-  mapImage.data[k]=Math.round(THREE.MathUtils.clamp(c.r,0,1)*255);mapImage.data[k+1]=Math.round(THREE.MathUtils.clamp(c.g,0,1)*255);mapImage.data[k+2]=Math.round(THREE.MathUtils.clamp(c.b,0,1)*255);mapImage.data[k+3]=255;
+  const coast=smoothRange(.08,.92,land),mountain=THREE.MathUtils.clamp((elevation-120)/950,0,.72),oceanT=variation*.65,greenT=green*.88,plateauT=plateau*.82,k=(py*w+ix)*4;
+  const or=mix(24,40,oceanT),og=mix(59,85,oceanT),ob=mix(75,102,oceanT);
+  let cr=mix(119,78,greenT),cg=mix(102,118,greenT),cb=mix(76,85,greenT);
+  cr=mix(cr,154,plateauT);cg=mix(cg,154,plateauT);cb=mix(cb,145,plateauT);
+  cr=mix(cr,170,mountain);cg=mix(cg,169,mountain);cb=mix(cb,162,mountain);
+  data[k]=Math.round(mix(or,cr,coast));data[k+1]=Math.round(mix(og,cg,coast));data[k+2]=Math.round(mix(ob,cb,coast));data[k+3]=255;
  }
  mapCtx.putImageData(mapImage,0,0);
 }
