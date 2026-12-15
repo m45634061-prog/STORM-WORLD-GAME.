@@ -464,93 +464,15 @@ for(let iz=0;iz<innerSegments;iz++)for(let ix=0;ix<innerSegments;ix++){
 }
 
 function makeLakeWaterMaterial(){
- const material=new THREE.ShaderMaterial({
-  transparent:true,depthWrite:false,side:THREE.DoubleSide,
-  uniforms:{
-   uTime:{value:0},uCamPos:{value:new THREE.Vector3()},
-   uSunDir:{value:new THREE.Vector3(0,.25,-1).normalize()},
-   uShallowColor:{value:new THREE.Color(0x1b6b88)},
-   uDeepColor:{value:new THREE.Color(0x031124)},
-   uSunColor:{value:new THREE.Color(0xffffff)}
-  },
-  vertexShader:`
-   attribute float aDepth;
-   uniform float uTime;
-   varying float vDepth;
-   varying vec3 vWorldPos;
-   void main(){
-    vDepth=aDepth;
-    vec3 p=position;
-    float shoreDamp=smoothstep(0.0,1.8,aDepth);
-    // Broad rolling waves sized for the actual lake mesh resolution.
-    float phase1=p.x*.026+p.z*.012+uTime*1.15;
-    float phase2=p.z*.021-p.x*.009-uTime*.88;
-    float phase3=(p.x+p.z)*.014+uTime*.62;
-    // Stronger layered displacement makes the surface visibly roll from the third-person camera.
-    float ripple1=sin(p.x*.082+p.z*.047+uTime*2.35)*.10;
-    float ripple2=cos(p.z*.067-p.x*.039-uTime*1.85)*.08;
-    float wave=sin(phase1)*.78+cos(phase2)*.52+sin(phase3)*.30+ripple1+ripple2;
-    p.y+=wave*shoreDamp;
-    vec4 worldPosition=modelMatrix*vec4(p,1.0);
-    vWorldPos=worldPosition.xyz;
-    gl_Position=projectionMatrix*viewMatrix*worldPosition;
-   }`,
-  fragmentShader:`
-   uniform float uTime;
-   uniform vec3 uCamPos;
-   uniform vec3 uSunDir;
-   uniform vec3 uShallowColor;
-   uniform vec3 uDeepColor;
-   uniform vec3 uSunColor;
-   varying float vDepth;
-   varying vec3 vWorldPos;
-   vec3 getMicroNormal(vec2 p,float t){
-    // Analytic slopes of travelling wave trains create visibly moving reflections.
-    float a=p.x*.026+p.y*.012+t*1.15;
-    float b=p.y*.021-p.x*.009-t*.88;
-    float d=(p.x+p.y)*.014+t*.62;
-    float dx=cos(a)*.34*.026-sin(b)*.24*(-.009)+cos(d)*.16*.014;
-    float dz=cos(a)*.34*.012-sin(b)*.24*.021+cos(d)*.16*.014;
-    // Smaller ripples drift over the broad swells.
-    float r1=p.x*.105+p.y*.071+t*2.1;
-    float r2=p.y*.092-p.x*.064-t*1.7;
-    dx+=cos(r1)*.035*.105-sin(r2)*.028*(-.064);
-    dz+=cos(r1)*.035*.071-sin(r2)*.028*.092;
-    return normalize(vec3(-dx*2.8,1.0,-dz*2.8));
-   }
-   void main(){
-    vec3 normal=getMicroNormal(vWorldPos.xz,uTime);
-    vec3 viewDir=normalize(uCamPos-vWorldPos);
-    float depthFactor=clamp(vDepth/3.5,0.0,1.0);
-    vec3 baseColor=mix(uShallowColor,uDeepColor,depthFactor);
-    vec3 halfDir=normalize(normalize(uSunDir)+viewDir);
-    float ndh=max(dot(normal,halfDir),0.0);
-    float sparkle=pow(ndh,35.0)*.45+pow(ndh,280.0)*3.5;
-    vec3 sunGlint=uSunColor*sparkle;
-    float fresnel=pow(1.0-max(dot(viewDir,normal),0.0),3.5);
-    vec3 skyRefl=vec3(.4,.7,.95)*fresnel*.55;
-    float foamNoise=sin(vWorldPos.x*.085+uTime*1.9)*cos(vWorldPos.z*.072-uTime*1.55)
-                   +.45*sin((vWorldPos.x-vWorldPos.z)*.14+uTime*2.35);
-    float shoreBand=1.0-smoothstep(.12,1.05,vDepth+foamNoise*.42);
-    float foamFlicker=.62+.38*sin(vWorldPos.x*.16+vWorldPos.z*.11+uTime*3.2);
-    vec3 foamColor=vec3(.82,.94,1.0)*shoreBand*foamFlicker*.72;
-    // Animated reflected wave ribbons remain visible in cloudy light and at dusk.
-    float travelA=sin(vWorldPos.x*.052+vWorldPos.z*.031+uTime*1.65);
-    float travelB=cos(vWorldPos.z*.061-vWorldPos.x*.024-uTime*1.28);
-    float waveRibbons=pow(max(0.0,travelA*.5+travelB*.5),5.0);
-    float shimmer=.5+.5*sin(vWorldPos.x*.11-vWorldPos.z*.073+uTime*2.8);
-    vec3 movingReflection=vec3(.16,.48,.62)*(waveRibbons*.22+shimmer*.045)*smoothstep(0.0,1.2,vDepth);
-    vec3 finalColor=baseColor+sunGlint+skyRefl+foamColor+movingReflection;
-    float alpha=mix(.75,.98,depthFactor);
-    gl_FragColor=vec4(finalColor,alpha);
-    #include <tonemapping_fragment>
-    #include <colorspace_fragment>
-   }`
+ // Lakes use a calm, uniform transparent blue surface; no waves, foam or animated reflections.
+ return new THREE.MeshBasicMaterial({
+  color:0x168bd2,
+  transparent:true,
+  opacity:0.72,
+  depthWrite:false,
+  side:THREE.DoubleSide
  });
- waterMaterials.push(material);
- return material;
 }
-
 const innerWaterGeometry=new THREE.BufferGeometry();innerWaterGeometry.setAttribute('position',new THREE.Float32BufferAttribute(innerWaterPositions,3));innerWaterGeometry.setAttribute('aDepth',new THREE.Float32BufferAttribute(innerWaterDepths,1));innerWaterGeometry.setIndex(innerWaterIndices);innerWaterGeometry.computeVertexNormals();
 const innerWaterMaterial=makeLakeWaterMaterial();
 const innerLakes=new THREE.Mesh(innerWaterGeometry,innerWaterMaterial);innerLakes.receiveShadow=true;innerLakes.renderOrder=1;habitatRoot.add(innerLakes);
