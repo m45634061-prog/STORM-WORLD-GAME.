@@ -291,11 +291,31 @@ for(let py=0;py<128;py++)for(let px=0;px<128;px++){const n=128+10*Math.sin(px*.3
 soilCtx.putImageData(soilPixels,0,0);const soilBump=new THREE.CanvasTexture(soilCanvas);soilBump.wrapS=soilBump.wrapT=THREE.RepeatWrapping;soilBump.generateMipmaps=true;soilBump.minFilter=THREE.LinearMipmapLinearFilter;soilBump.magFilter=THREE.LinearFilter;
 const groundMaterial=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.98,metalness:0,bumpMap:soilBump,bumpScale:.42});
 const ground=new THREE.Mesh(geo,groundMaterial);ground.receiveShadow=true;scene.add(ground);
-// Real ocean surface sits just above the generated seabed.
+// Build ocean polygons by clipping the actual terrain triangles at sea level.
+// This follows every coastline instead of laying one giant rectangular plane over the world.
 const OCEAN_WATER_LEVEL=-52;
-const oceanGeometry=new THREE.PlaneGeometry(SIZE_X,SIZE_Z,96,48);oceanGeometry.rotateX(-Math.PI/2);
-const oceanMaterial=new THREE.MeshPhysicalMaterial({color:0x28798d,roughness:.2,metalness:.08,clearcoat:.9,clearcoatRoughness:.16});
-const oceanSurface=new THREE.Mesh(oceanGeometry,oceanMaterial);oceanSurface.position.y=OCEAN_WATER_LEVEL;oceanSurface.receiveShadow=true;scene.add(oceanSurface);
+function appendClippedWaterTriangle(vertices,level,outPositions,outIndices){
+ let polygon=vertices;
+ const clipped=[];
+ for(let i=0;i<polygon.length;i++){
+  const current=polygon[i],next=polygon[(i+1)%polygon.length],currentIn=current.h<=level,nextIn=next.h<=level;
+  if(currentIn)clipped.push(current);
+  if(currentIn!==nextIn){const t=(level-current.h)/(next.h-current.h);clipped.push({x:THREE.MathUtils.lerp(current.x,next.x,t),z:THREE.MathUtils.lerp(current.z,next.z,t),h:level});}
+ }
+ if(clipped.length<3)return;
+ const start=outPositions.length/3;
+ for(const v of clipped)outPositions.push(v.x,level+.045,v.z);
+ for(let i=1;i<clipped.length-1;i++)outIndices.push(start,start+i,start+i+1);
+}
+const oceanPositions=[],oceanIndices=[];
+for(let i=0;i<idx.length;i+=3){
+ const tri=[];
+ for(let j=0;j<3;j++){const p=idx[i+j]*3;tri.push({x:pos[p],h:pos[p+1],z:pos[p+2]});}
+ appendClippedWaterTriangle(tri,OCEAN_WATER_LEVEL,oceanPositions,oceanIndices);
+}
+const oceanGeometry=new THREE.BufferGeometry();oceanGeometry.setAttribute('position',new THREE.Float32BufferAttribute(oceanPositions,3));oceanGeometry.setIndex(oceanIndices);oceanGeometry.computeVertexNormals();
+const oceanMaterial=new THREE.MeshPhysicalMaterial({color:0x28798d,roughness:.2,metalness:.08,clearcoat:.9,clearcoatRoughness:.16,side:THREE.DoubleSide});
+const oceanSurface=new THREE.Mesh(oceanGeometry,oceanMaterial);oceanSurface.receiveShadow=true;scene.add(oceanSurface);
 // Sample the exact triangle surface rendered by the terrain mesh, so player collision
 // cannot fall below the interpolated ground between widely spaced terrain vertices.
 function surfaceHeightAt(x,z){
@@ -367,16 +387,16 @@ innerGeometry.setAttribute('color',new THREE.Float32BufferAttribute(innerColors,
 innerGeometry.setIndex(innerIndices);innerGeometry.computeVertexNormals();
 const habitatGround=new THREE.Mesh(innerGeometry,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.98,metalness:0}));
 habitatGround.receiveShadow=true;habitatRoot.add(habitatGround);
-// Lakes are rendered as a separate water surface above the low-lying lake beds.
+// Clip each lake triangle against the terrain's actual low basin boundary.
 const INNER_WATER_LEVEL=-1.15,innerWaterPositions=[],innerWaterIndices=[];
 for(let iz=0;iz<innerSegments;iz++)for(let ix=0;ix<innerSegments;ix++){
  const x0=-habitatRadius+2*habitatRadius*ix/innerSegments,z0=-habitatRadius+2*habitatRadius*iz/innerSegments;
  const x1=-habitatRadius+2*habitatRadius*(ix+1)/innerSegments,z1=-habitatRadius+2*habitatRadius*(iz+1)/innerSegments;
- const cx=(x0+x1)*.5,cz=(z0+z1)*.5;
- if(Math.hypot(cx,cz)>=habitatRadius-8||sampleInnerTerrain(cx,cz).height>=-1.5)continue;
- const k=innerWaterPositions.length/3;
- innerWaterPositions.push(x0,INNER_WATER_LEVEL,z0,x1,INNER_WATER_LEVEL,z0,x0,INNER_WATER_LEVEL,z1,x1,INNER_WATER_LEVEL,z1);
- innerWaterIndices.push(k,k+2,k+1,k+1,k+2,k+3);
+ if(Math.hypot((x0+x1)*.5,(z0+z1)*.5)>=habitatRadius-8)continue;
+ const p00={x:x0,z:z0,h:sampleInnerTerrain(x0,z0).height},p10={x:x1,z:z0,h:sampleInnerTerrain(x1,z0).height};
+ const p01={x:x0,z:z1,h:sampleInnerTerrain(x0,z1).height},p11={x:x1,z:z1,h:sampleInnerTerrain(x1,z1).height};
+ appendClippedWaterTriangle([p00,p01,p10],-1.5,innerWaterPositions,innerWaterIndices);
+ appendClippedWaterTriangle([p10,p01,p11],-1.5,innerWaterPositions,innerWaterIndices);
 }
 const innerWaterGeometry=new THREE.BufferGeometry();innerWaterGeometry.setAttribute('position',new THREE.Float32BufferAttribute(innerWaterPositions,3));innerWaterGeometry.setIndex(innerWaterIndices);innerWaterGeometry.computeVertexNormals();
 const innerWaterMaterial=new THREE.MeshPhysicalMaterial({color:0x39899a,roughness:.17,metalness:.05,clearcoat:1,clearcoatRoughness:.1,side:THREE.DoubleSide});
