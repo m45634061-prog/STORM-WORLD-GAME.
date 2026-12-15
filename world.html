@@ -26,7 +26,7 @@ addEventListener('unhandledrejection',e=>{$('error').style.display='block';$('er
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance',logarithmicDepthBuffer:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;document.body.appendChild(renderer.domElement);
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x302538);scene.fog=new THREE.FogExp2(0x49303e,.000009);
 const camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,1,1300000);
-const miniMapSize=196,miniMapCamera=new THREE.OrthographicCamera(-1100,1100,1100,-1100,1,30000);miniMapCamera.up.set(0,0,-1);miniMapCamera.lookAt(0,-1,0);
+const miniMapSize=196,miniMapCamera=new THREE.OrthographicCamera(-1100,1100,1100,-1100,.1,50000);miniMapCamera.up.set(0,0,-1);miniMapCamera.lookAt(0,-1,0);
 const ambient=new THREE.HemisphereLight(0xc4d5e5,0x3a302e,1.15);scene.add(ambient);
 const sunLight=new THREE.DirectionalLight(0xffd3a0,2.1);sunLight.castShadow=true;sunLight.shadow.mapSize.set(1024,1024);Object.assign(sunLight.shadow.camera,{left:-2600,right:2600,top:2600,bottom:-2600,near:1,far:16000});sunLight.shadow.bias=-.00015;scene.add(sunLight);scene.add(sunLight.target);
 const moonLight=new THREE.DirectionalLight(0xb9c9ff,.65);moonLight.castShadow=false;scene.add(moonLight);scene.add(moonLight.target);
@@ -283,12 +283,7 @@ for(let iz=0;iz<=segZ;iz++){const z=-HALF_Z+SIZE_Z*iz/segZ;for(let ix=0;ix<=segX
 for(let z=0;z<segZ;z++)for(let x=0;x<segX;x++){const a=z*(segX+1)+x,b=a+1,c=a+segX+1,d=c+1;idx.push(a,c,b,b,c,d);}
 const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(col,3));geo.setIndex(idx);geo.computeVertexNormals();
 const ground=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.96,metalness:.05}));ground.receiveShadow=true;scene.add(ground);
-// Bright GPS-style map surface: distinct ocean, coastal, lowland, highland and summit colors.
-const mapGeo=geo.clone(),mapColors=[],mapPosition=mapGeo.attributes.position;
-const gpsOcean=new THREE.Color(0x174b78),gpsShallow=new THREE.Color(0x35a9bd),gpsLowland=new THREE.Color(0x62ad55),gpsHighland=new THREE.Color(0xb9a36a),gpsSummit=new THREE.Color(0xe5e8df);
-for(let i=0;i<mapPosition.count;i++){const x=mapPosition.getX(i),elevation=mapPosition.getY(i),z=mapPosition.getZ(i),[land]=sampleGeography(x,z);let color;if(land<.18)color=gpsOcean;else if(land<.82)color=gpsOcean.clone().lerp(gpsShallow,smoothRange(.18,.82,land));else if(elevation<180)color=gpsLowland;else if(elevation<650)color=gpsLowland.clone().lerp(gpsHighland,(elevation-180)/470);else color=gpsHighland.clone().lerp(gpsSummit,THREE.MathUtils.clamp((elevation-650)/500,0,1));mapPosition.setY(i,2);mapColors.push(color.r,color.g,color.b);}
-mapGeo.setAttribute('color',new THREE.Float32BufferAttribute(mapColors,3));
-const mapGround=new THREE.Mesh(mapGeo,new THREE.MeshBasicMaterial({vertexColors:true,toneMapped:false}));mapGround.visible=false;scene.add(mapGround);
+// The minimap renders the original world scene from a vertical satellite camera.
 // Sample the exact triangle surface rendered by the terrain mesh, so player collision
 // cannot fall below the interpolated ground between widely spaced terrain vertices.
 function surfaceHeightAt(x,z){
@@ -419,9 +414,9 @@ renderer.toneMappingExposure=THREE.MathUtils.lerp(1.0,1.28,daylight);
 const hh=String(Math.floor(state.hour)).padStart(2,'0'),mm=String(Math.floor((state.hour%1)*60)).padStart(2,'0');$('readout').textContent='الوقت '+hh+':'+mm+' · '+(daylight>.5?'النهار':'الليل')+' · '+state.seasonName+' · العاصفة '+Math.round((storm.stormIntensity||0)*100)+'%';renderer.render(scene,camera);
 const mapElement=$('miniMap'),mapRect=mapElement.getBoundingClientRect(),mapX=mapRect.left,mapY=innerHeight-mapRect.bottom,mapW=mapRect.width,mapH=mapRect.height;
 const mapSpan=miniMapElement.classList.contains('expanded')?12000:1100,mapAspect=mapW/Math.max(1,mapH);miniMapCamera.left=-mapSpan*mapAspect;miniMapCamera.right=mapSpan*mapAspect;miniMapCamera.top=mapSpan;miniMapCamera.bottom=-mapSpan;miniMapCamera.up.set(-Math.sin(yaw),0,-Math.cos(yaw));miniMapCamera.position.set(astronaut.position.x,astronaut.position.y+12000,astronaut.position.z);miniMapCamera.lookAt(astronaut.position.x,0,astronaut.position.z);miniMapCamera.updateProjectionMatrix();
-const skyWasVisible=sky.visible,dustWasVisible=dust.visible,sunWasVisible=sunDisc.visible,moonWasVisible=moonDisc.visible,groundWasVisible=ground.visible,mapGroundWasVisible=mapGround.visible,rocksWasVisible=rocks.visible,oldFog=scene.fog;sky.visible=false;dust.visible=false;sunDisc.visible=false;moonDisc.visible=false;ground.visible=true;mapGround.visible=false;rocks.visible=rocksWasVisible;scene.fog=null;
+const skyWasVisible=sky.visible,dustWasVisible=dust.visible,sunWasVisible=sunDisc.visible,moonWasVisible=moonDisc.visible,astronautWasVisible=astronaut.visible,oldFog=scene.fog;sky.visible=false;dust.visible=false;sunDisc.visible=false;moonDisc.visible=false;astronaut.visible=false;scene.fog=null;
 renderer.clearDepth();renderer.setScissorTest(true);renderer.setViewport(mapX,mapY,mapW,mapH);renderer.setScissor(mapX,mapY,mapW,mapH);renderer.render(scene,miniMapCamera);renderer.setScissorTest(false);renderer.setViewport(0,0,innerWidth,innerHeight);
-sky.visible=skyWasVisible;dust.visible=dustWasVisible;sunDisc.visible=sunWasVisible;moonDisc.visible=moonWasVisible;ground.visible=groundWasVisible;mapGround.visible=mapGroundWasVisible;rocks.visible=rocksWasVisible;scene.fog=oldFog;
+sky.visible=skyWasVisible;dust.visible=dustWasVisible;sunDisc.visible=sunWasVisible;moonDisc.visible=moonWasVisible;astronaut.visible=astronautWasVisible;scene.fog=oldFog;
 $('mapPlayer').style.transform='translate(-50%,-50%) rotate(0rad)';}
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
 $('loading').style.display='none';animate();
