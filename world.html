@@ -415,7 +415,7 @@ miniMapCamera.position.set(astronaut.position.x,astronaut.position.y+12000,astro
 const skyWasVisible=sky.visible,dustWasVisible=dust.visible,sunWasVisible=sunDisc.visible,moonWasVisible=moonDisc.visible;sky.visible=false;dust.visible=false;sunDisc.visible=false;moonDisc.visible=false;
 renderer.clearDepth();renderer.setScissorTest(true);renderer.setViewport(mapX,mapY,mapW,mapH);renderer.setScissor(mapX,mapY,mapW,mapH);renderer.render(scene,miniMapCamera);renderer.setScissorTest(false);renderer.setViewport(0,0,innerWidth,innerHeight);
 sky.visible=skyWasVisible;dust.visible=dustWasVisible;sunDisc.visible=sunWasVisible;moonDisc.visible=moonWasVisible;
-$('mapPlayer').style.transform='translate(-50%,-50%) rotate('+yaw+'rad)';}}
+$('mapPlayer').style.transform='translate(-50%,-50%) rotate('+yaw+'rad)';}
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
 $('loading').style.display='none';animate();
 </script></body></html>
