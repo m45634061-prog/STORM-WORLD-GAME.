@@ -421,6 +421,81 @@ for(let field=0;field<3;field++){const fg=new THREE.Group();fg.position.set(-390
 const moduleMat=new THREE.MeshStandardMaterial({color:0xd8e4df,metalness:.28,roughness:.42}),glassMat=new THREE.MeshPhysicalMaterial({color:0x79cde4,transparent:true,opacity:.34,roughness:.12,metalness:.12,clearcoat:1});
 function addHabitatModule(x,z,labelColor){const g=new THREE.Group();g.position.set(x,0,z);const body=new THREE.Mesh(new THREE.CylinderGeometry(18,20,15,12),moduleMat);body.position.y=7.5;body.castShadow=true;g.add(body);const roof=new THREE.Mesh(new THREE.SphereGeometry(18,16,8,0,Math.PI*2,0,Math.PI/2),glassMat);roof.position.y=15;g.add(roof);const band=new THREE.Mesh(new THREE.TorusGeometry(18,.65,8,48),new THREE.MeshBasicMaterial({color:labelColor,toneMapped:false}));band.rotation.x=Math.PI/2;band.position.y=8;g.add(band);habitatRoot.add(g);}
 addHabitatModule(-190,190,0x62d9ef);addHabitatModule(180,-190,0x8de49b);addHabitatModule(-210,-185,0xe6c46d);
+// A small pedestrian network turns the habitat into a place to explore, not an empty lawn.
+const habitatPathSegments=[];
+const pathBaseMat=new THREE.MeshStandardMaterial({color:0x655b4b,roughness:1});
+const pathTopMat=new THREE.MeshStandardMaterial({color:0xb9a98b,roughness:.96});
+function addHabitatPath(points,width){
+ const curve=new THREE.CatmullRomCurve3(points.map(([x,z])=>new THREE.Vector3(x,.075,z)),false,'centripetal');
+ const samples=curve.getPoints(72),vertices=[],indices=[];
+ for(let i=0;i<samples.length;i++){
+  const p=samples[i],t=curve.getTangent(i/(samples.length-1)),nx=-t.z,nz=t.x;
+  vertices.push(p.x+nx*width*.5,p.y,p.z+nz*width*.5,p.x-nx*width*.5,p.y,p.z-nz*width*.5);
+  if(i<samples.length-1){const a=i*2,b=a+1,c=a+2,d=a+3;indices.push(a,b,c,b,d,c);}
+ }
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));g.setIndex(indices);g.computeVertexNormals();
+ const mesh=new THREE.Mesh(g,pathTopMat);mesh.material=pathTopMat;mesh.receiveShadow=true;mesh.castShadow=false;habitatRoot.add(mesh);
+ const edgeVertices=[];
+ for(let i=0;i<samples.length;i++){const p=samples[i],t=curve.getTangent(i/(samples.length-1)),nx=-t.z,nz=t.x;edgeVertices.push(p.x+nx*(width*.5+.9),.045,p.z+nz*(width*.5+.9),p.x-nx*(width*.5+.9),.045,p.z-nz*(width*.5+.9));}
+ const eg=new THREE.BufferGeometry();eg.setAttribute('position',new THREE.Float32BufferAttribute(edgeVertices,3));eg.setIndex(indices);eg.computeVertexNormals();
+ const edge=new THREE.Mesh(eg,pathBaseMat);edge.receiveShadow=true;habitatRoot.add(edge);
+ habitatPathSegments.push(samples.map(p=>[p.x,p.z]));
+}
+const pathRoutes=[
+ [[0,0],[70,35],[140,82],[210,137],[275,190],[250,205]],
+ [[-32,32],[-78,82],[-120,126],[-158,160],[-190,190]],
+ [[32,-32],[78,-78],[118,-120],[150,-155],[180,-190]],
+ [[-35,-30],[-88,-78],[-132,-120],[-172,-158],[-210,-185]]
+];
+for(const route of pathRoutes){addHabitatPath(route,10);}
+// Path-distance test keeps grass and flower beds off the paved walkways.
+function isNearHabitatPath(x,z,margin=8){
+ for(const line of habitatPathSegments)for(let i=1;i<line.length;i++){
+  const a=line[i-1],b=line[i],dx=b[0]-a[0],dz=b[1]-a[1],den=dx*dx+dz*dz||1;
+  const t=THREE.MathUtils.clamp(((x-a[0])*dx+(z-a[1])*dz)/den,0,1);
+  if(Math.hypot(x-a[0]-dx*t,z-a[1]-dz*t)<margin)return true;
+ }
+ return false;
+}
+// Warm low path lights make the settlement readable after sunset.
+const lampMetal=new THREE.MeshStandardMaterial({color:0x34444a,metalness:.72,roughness:.3});
+const lampGlow=new THREE.MeshStandardMaterial({color:0xffd58a,emissive:0xffa83d,emissiveIntensity:1.7,roughness:.25});
+function addPathLamp(x,z){
+ const lamp=new THREE.Group();lamp.position.set(x,.08,z);habitatRoot.add(lamp);
+ const base=new THREE.Mesh(new THREE.CylinderGeometry(2.1,2.6,1.1,10),lampMetal);base.position.y=.55;lamp.add(base);
+ const pole=new THREE.Mesh(new THREE.CylinderGeometry(.48,.72,12,8),lampMetal);pole.position.y=6.5;lamp.add(pole);
+ const cap=new THREE.Mesh(new THREE.SphereGeometry(1.8,12,10),lampGlow);cap.position.y=13;lamp.add(cap);
+ const light=new THREE.PointLight(0xffc879,.48,95,2);light.position.y=13;lamp.add(light);
+}
+for(const p of [[75,38],[145,86],[215,140],[275,192],[-82,83],[-150,153],[82,-82],[145,-150],[-90,-80],[-165,-150]])addPathLamp(p[0],p[1]);
+// Rest stops beside the freshwater pond.
+const benchWood=new THREE.MeshStandardMaterial({color:0x795338,roughness:.82});
+const benchMetal=new THREE.MeshStandardMaterial({color:0x394b50,metalness:.65,roughness:.4});
+function addBench(x,z,rotation=0){
+ const g=new THREE.Group();g.position.set(x,.08,z);g.rotation.y=rotation;habitatRoot.add(g);
+ const seat=new THREE.Mesh(new THREE.BoxGeometry(19,1.5,5),benchWood);seat.position.y=5;g.add(seat);
+ const back=new THREE.Mesh(new THREE.BoxGeometry(19,5,1.4),benchWood);back.position.set(0,7.8,-2);g.add(back);
+ for(const side of [-1,1]){const leg=new THREE.Mesh(new THREE.BoxGeometry(1.3,5,3.8),benchMetal);leg.position.set(side*7,2.5,0);g.add(leg);}
+}
+addBench(220,300,Math.PI*.22);addBench(355,125,Math.PI/2);addBench(490,270,-Math.PI*.25);
+// Wildflower beds add color between the trees and the paths.
+const flowerStemGeo=new THREE.CylinderGeometry(.12,.17,1.5,5);
+const flowerHeadGeo=new THREE.SphereGeometry(.82,8,6);
+const stemMat=new THREE.MeshStandardMaterial({color:0x3d7c38,roughness:1});
+const flowerMat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.8,emissive:0x241024,emissiveIntensity:.08});
+const flowerCount=190,flowerStems=new THREE.InstancedMesh(flowerStemGeo,stemMat,flowerCount),flowerHeads=new THREE.InstancedMesh(flowerHeadGeo,flowerMat,flowerCount);
+const flowerDummy=new THREE.Object3D(),flowerTint=new THREE.Color();
+let flowerPlaced=0;
+for(let attempt=0;attempt<flowerCount*12&&flowerPlaced<flowerCount;attempt++){
+ const angle=habitatRand()*Math.PI*2,radius=300+Math.sqrt(habitatRand())*2050,x=Math.cos(angle)*radius,z=Math.sin(angle)*radius;
+ let da=Math.atan2(z,x)-desertAngle;da=Math.atan2(Math.sin(da),Math.cos(da));
+ if(Math.abs(da)<biomeWidth*.53||isNearHabitatPath(x,z,24)||Math.hypot(x-355,z-265)<150)continue;
+ const y=.08,rot=habitatRand()*Math.PI*2;
+ flowerDummy.position.set(x,y+.75,z);flowerDummy.rotation.set(0,rot,0);flowerDummy.scale.setScalar(.7+habitatRand()*.7);flowerDummy.updateMatrix();flowerStems.setMatrixAt(flowerPlaced,flowerDummy.matrix);
+ flowerDummy.position.y=y+1.65;flowerDummy.scale.setScalar(.7+habitatRand()*.7);flowerDummy.updateMatrix();flowerHeads.setMatrixAt(flowerPlaced,flowerDummy.matrix);
+ flowerTint.setHSL(.72+habitatRand()*.25,.62,.66);flowerHeads.setColorAt(flowerPlaced,flowerTint);flowerPlaced++;
+}
+flowerStems.count=flowerPlaced;flowerHeads.count=flowerPlaced;flowerStems.instanceMatrix.needsUpdate=true;flowerHeads.instanceMatrix.needsUpdate=true;if(flowerHeads.instanceColor)flowerHeads.instanceColor.needsUpdate=true;
 const habitatSun=new THREE.PointLight(0xffd59a,1.1,3200,1.6);habitatSun.position.set(-260,720,-180);habitatRoot.add(habitatSun);
 
 // A buildable launch vehicle is assembled at the protected base after collecting 12 energy crystals.
@@ -453,11 +528,13 @@ placePlayerAtSpawn();
 // A living grass layer streams around the explorer, keeping the distant planetary terrain lightweight.
 const grassBladeGeometry=new THREE.BufferGeometry();
 grassBladeGeometry.setAttribute('position',new THREE.Float32BufferAttribute([
-  -.12,0,0, .12,0,0, .025,1,0,
-  0,0,-.12, 0,0,.12, 0,1,.025
+  -.10,0,0, .10,0,0, .018,1,0,
+  0,0,-.10, 0,0,.10, 0,1,.018
 ],3));
+grassBladeGeometry.setAttribute('color',new THREE.Float32BufferAttribute([1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],3));
 grassBladeGeometry.computeVertexNormals();
-const grassMaterial=new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,side:THREE.DoubleSide,roughness:1,metalness:0});
+// Basic material prevents the grass from going black in shadow-heavy planetary lighting.
+const grassMaterial=new THREE.MeshBasicMaterial({color:0xffffff,vertexColors:true,side:THREE.DoubleSide});
 grassMaterial.onBeforeCompile=shader=>{
   shader.uniforms.uGrassTime={value:0};
   grassMaterial.userData.grassShader=shader;
@@ -476,20 +553,25 @@ const grassRandom=()=>{grassSeed=(grassSeed*1664525+1013904223)>>>0;return grass
 function refreshGrass(cx,cz){
   grassSeed=(Math.floor(cx)*73856093 ^ Math.floor(cz)*19349663 ^ 93751)>>>0;
   let placed=0,attempts=0;
-  while(placed<grassCapacity&&attempts<grassCapacity*5){
+  while(placed<grassCapacity&&attempts<grassCapacity*7){
     attempts++;
-    const angle=grassRandom()*Math.PI*2,radius=Math.sqrt(grassRandom())*190;
-    const x=cx+Math.cos(angle)*radius,z=cz+Math.sin(angle)*radius;
-    const [land]=sampleGeography(x,z);
+    const angle=grassRandom()*Math.PI*2,radius=Math.sqrt(grassRandom())*155;
+    const x=cx+Math.cos(angle)*radius,z=cz+Math.sin(angle)*radius,r=Math.hypot(x,z);
+    const [land,green]=sampleGeography(x,z);
     if(land<.58)continue;
+    if(r<habitatRadius-35){
+      let da=Math.atan2(z,x)-desertAngle;da=Math.atan2(Math.sin(da),Math.cos(da));
+      if(r>260&&Math.abs(da)<biomeWidth*.53)continue;
+      if(isNearHabitatPath(x,z,9))continue;
+    }else if(green<.40)continue;
     const y=surfaceHeightAt(x,z);
-    const height=1.35+grassRandom()*2.15;
-    grassDummy.position.set(x,y+.025,z);
+    const height=.48+grassRandom()*.48;
+    grassDummy.position.set(x,y+.018,z);
     grassDummy.rotation.set(0,grassRandom()*Math.PI,0);
-    grassDummy.scale.set(.75+grassRandom()*.8,height,.75+grassRandom()*.8);
+    grassDummy.scale.set(.72+grassRandom()*.5,height,.72+grassRandom()*.5);
     grassDummy.updateMatrix();grassField.setMatrixAt(placed,grassDummy.matrix);
-    const shade=.72+grassRandom()*.48;
-    grassColor.setRGB(.28*shade,.62*shade,.20*shade);
+    const shade=.82+grassRandom()*.28;
+    grassColor.setRGB(.20*shade,.53*shade,.105*shade);
     grassField.setColorAt(placed,grassColor);
     placed++;
   }
