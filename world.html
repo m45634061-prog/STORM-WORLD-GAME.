@@ -287,17 +287,22 @@ const ground=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:tru
 const mapCanvas=$('mapCanvas'),mapCtx=mapCanvas.getContext('2d',{willReadFrequently:true});let mapImage=mapCtx.createImageData(mapCanvas.width,mapCanvas.height);
 let lastMapX=NaN,lastMapZ=NaN,lastMapYaw=NaN,lastMapSpan=NaN,mapZoom=1,mapPanRight=0,mapPanForward=0,waypointMode=false,waypoints=[];
 function updateMinecraftMap(){
- const expanded=miniMapElement.classList.contains('expanded'),baseSpan=expanded?12000:1100,span=baseSpan/mapZoom,targetSize=expanded?1024:256,px=astronaut.position.x,pz=astronaut.position.z,cs0=Math.cos(yaw),sn0=Math.sin(yaw),centerX=px+mapPanRight*cs0+mapPanForward*sn0,centerZ=pz-mapPanRight*sn0+mapPanForward*cs0;
- if(mapCanvas.width!==targetSize||mapCanvas.height!==targetSize){mapCanvas.width=targetSize;mapCanvas.height=targetSize;mapImage=mapCtx.createImageData(targetSize,targetSize);lastMapSpan=NaN;}
- if(Math.abs(centerX-lastMapX)<18&&Math.abs(centerZ-lastMapZ)<18&&Math.abs(yaw-lastMapYaw)<.08&&span===lastMapSpan)return;
- lastMapX=centerX;lastMapZ=centerZ;lastMapYaw=yaw;lastMapSpan=span;
- const w=mapCanvas.width,h=mapCanvas.height,cs=Math.cos(yaw),sn=Math.sin(yaw),half=span,data=mapImage.data;
- const mix=(a,b,t)=>a+(b-a)*t;
+ const expanded=miniMapElement.classList.contains('expanded');
+ const targetWidth=expanded?1024:256,targetHeight=expanded?512:256;
+ if(mapCanvas.width!==targetWidth||mapCanvas.height!==targetHeight){mapCanvas.width=targetWidth;mapCanvas.height=targetHeight;mapImage=mapCtx.createImageData(targetWidth,targetHeight);lastMapSpan=NaN;}
+ const w=mapCanvas.width,h=mapCanvas.height;
+ const halfX=expanded?HALF_X:1100/mapZoom,halfZ=expanded?HALF_Z:1100/mapZoom;
+ const centerX=expanded?0:astronaut.position.x+mapPanRight;
+ const centerZ=expanded?0:astronaut.position.z+mapPanForward;
+ if(Math.abs(centerX-lastMapX)<2&&Math.abs(centerZ-lastMapZ)<2&&lastMapSpan===halfX&&lastMapYaw===Number(expanded))return;
+ lastMapX=centerX;lastMapZ=centerZ;lastMapSpan=halfX;lastMapYaw=Number(expanded);
+ const data=mapImage.data,mix=(a,b,t)=>a+(b-a)*t;
  for(let py=0;py<h;py++)for(let ix=0;ix<w;ix++){
-  const right=((ix+.5)/w*2-1)*half,forward=(1-(py+.5)/h*2)*half;
-  const wx=centerX+right*cs+forward*sn,wz=centerZ-right*sn+forward*cs;
+  const wx=expanded?-HALF_X+(ix+.5)/w*SIZE_X:centerX+((ix+.5)/w*2-1)*halfX;
+  const wz=expanded?HALF_Z-(py+.5)/h*SIZE_Z:centerZ+(1-(py+.5)/h*2)*halfZ;
   const [land,green,plateau]=sampleGeography(wx,wz),elevation=heightAt(wx,wz),variation=noise(wx*.0007+12,wz*.0007-8),fine=noise(wx*.0031+47,wz*.0031-29),micro=noise(wx*.012-8,wz*.012+61);
-  const coast=smoothRange(.08,.92,land),mountain=THREE.MathUtils.clamp((elevation-120)/950,0,.72),oceanT=variation*.65,greenT=green*.88,plateauT=plateau*.82,texture=(fine-.5)*13+(micro-.5)*5,k=(py*w+ix)*4;
+  const coast=smoothRange(.08,.92,land),mountain=THREE.MathUtils.clamp((elevation-120)/950,0,.72),texture=(fine-.5)*10+(micro-.5)*4,k=(py*w+ix)*4;
+  const oceanT=variation*.65,greenT=green*.88,plateauT=plateau*.82;
   const or=mix(24,40,oceanT),og=mix(59,85,oceanT),ob=mix(75,102,oceanT);
   let cr=mix(119,78,greenT),cg=mix(102,118,greenT),cb=mix(76,85,greenT);
   cr=mix(cr,154,plateauT);cg=mix(cg,154,plateauT);cb=mix(cb,145,plateauT);
@@ -305,33 +310,24 @@ function updateMinecraftMap(){
   data[k]=Math.round(THREE.MathUtils.clamp(mix(or,cr,coast)+texture,0,255));data[k+1]=Math.round(THREE.MathUtils.clamp(mix(og,cg,coast)+texture,0,255));data[k+2]=Math.round(THREE.MathUtils.clamp(mix(ob,cb,coast)+texture,0,255));data[k+3]=255;
  }
  mapCtx.putImageData(mapImage,0,0);
- // Cartographic overlays: coastlines, elevation contours and a restrained coordinate grid.
- const worldAt=(ix,py)=>{const right=(ix/w*2-1)*half,forward=(1-py/h*2)*half;return [centerX+right*cs+forward*sn,centerZ-right*sn+forward*cs];};
- mapCtx.save();
- mapCtx.lineWidth=Math.max(1,w/700);
- mapCtx.strokeStyle='rgba(255,224,164,.92)';
- mapCtx.shadowColor='rgba(255,190,105,.75)';mapCtx.shadowBlur=Math.max(2,w/180);
- for(let py=2;py<h;py+=3){mapCtx.beginPath();let drawing=false;for(let ix=1;ix<w;ix+=2){const [wx,wz]=worldAt(ix,py),land=sampleGeography(wx,wz)[0]-.5;if((land>=0)!==drawing){if(drawing)mapCtx.stroke();mapCtx.beginPath();mapCtx.moveTo(ix,py);drawing=true;}else if(drawing)mapCtx.lineTo(ix,py);}if(drawing)mapCtx.stroke();}
- mapCtx.shadowBlur=0;
- const contourLevels=[180,320,500,750];
- for(const level of contourLevels){mapCtx.beginPath();mapCtx.strokeStyle=level>=500?'rgba(235,239,226,.30)':'rgba(32,54,43,.32)';mapCtx.lineWidth=Math.max(.7,w/1400);for(let py=3;py<h;py+=4){let active=false;for(let ix=2;ix<w;ix+=3){const [wx,wz]=worldAt(ix,py),v=heightAt(wx,wz)-level;if((v>=0)!==active){if(active)mapCtx.stroke();mapCtx.beginPath();mapCtx.moveTo(ix,py);active=true;}else if(active)mapCtx.lineTo(ix,py);}if(active)mapCtx.stroke();}}
- mapCtx.strokeStyle='rgba(190,235,224,.13)';mapCtx.lineWidth=1;mapCtx.setLineDash([4,7]);mapCtx.beginPath();for(let i=1;i<4;i++){const p=i*w/4;mapCtx.moveTo(p,0);mapCtx.lineTo(p,h);mapCtx.moveTo(0,p);mapCtx.lineTo(w,p);}mapCtx.stroke();mapCtx.setLineDash([]);
- mapCtx.restore();
- const scaleDistance=Math.pow(10,Math.floor(Math.log10(half*.55))),choices=[1,2,5,10],unit=choices.reduce((best,n)=>n*scaleDistance<=half*.62?n*scaleDistance:best,scaleDistance),scaleWidth=Math.max(24,unit/(2*half)*w),scale=$('mapScale');scale.firstElementChild.style.width=scaleWidth+'px';scale.lastElementChild.textContent=unit>=1000?(unit/1000)+' km':unit+' m';
- // Player field of view, always aligned with the direction the astronaut is facing.
- const cx=w/2,cy=h/2,viewRadius=Math.min(w,h)*.23,viewHalfAngle=Math.PI/5;
- mapCtx.save();mapCtx.fillStyle='rgba(91,244,218,.13)';mapCtx.strokeStyle='rgba(126,255,226,.38)';mapCtx.lineWidth=Math.max(1,w/500);
- mapCtx.beginPath();mapCtx.moveTo(cx,cy);mapCtx.arc(cx,cy,viewRadius,-Math.PI/2-viewHalfAngle,-Math.PI/2+viewHalfAngle);mapCtx.closePath();mapCtx.fill();mapCtx.stroke();
- // POI projection uses the same player-centred, heading-up map transform.
- const plotPOI=(x,z,color,shape,label)=>{const dx=x-centerX,dz=z-centerZ,right=dx*cs-dz*sn,forward=dx*sn+dz*cs,mx=(right/(2*half)+.5)*w,my=(.5-forward/(2*half))*h;if(mx<5||my<5||mx>w-5||my>h-5)return;mapCtx.fillStyle=color;mapCtx.strokeStyle='rgba(4,18,23,.95)';mapCtx.lineWidth=Math.max(1,w/600);mapCtx.beginPath();if(shape==='diamond'){mapCtx.moveTo(mx,my-5);mapCtx.lineTo(mx+5,my);mapCtx.lineTo(mx,my+5);mapCtx.lineTo(mx-5,my);}else if(shape==='square'){mapCtx.rect(mx-4,my-4,8,8);}else{mapCtx.arc(mx,my,4.5,0,Math.PI*2);}mapCtx.closePath();mapCtx.fill();mapCtx.stroke();if(expanded){mapCtx.font='12px Arial';mapCtx.fillStyle='#f3fff9';mapCtx.shadowColor='#001';mapCtx.shadowBlur=3;mapCtx.fillText(label,mx+8,my-7);mapCtx.shadowBlur=0;}};
- for(const node of resourceNodes)plotPOI(node.position.x,node.position.z,'#62ffe2','diamond','بلورة طاقة');
+ const toMap=(x,z)=>expanded?[(x+HALF_X)/SIZE_X*w,(HALF_Z-z)/SIZE_Z*h]:[((x-centerX)/(2*halfX)+.5)*w,(.5-(z-centerZ)/(2*halfZ))*h];
+ mapCtx.save();mapCtx.lineWidth=Math.max(1,w/800);mapCtx.strokeStyle='rgba(255,224,164,.9)';mapCtx.shadowColor='rgba(255,190,105,.55)';mapCtx.shadowBlur=Math.max(1,w/300);
+ const step=expanded?3:4;
+ for(let py=1;py<h;py+=step){mapCtx.beginPath();let drawing=false;for(let ix=1;ix<w;ix+=step){const wx=expanded?-HALF_X+ix/w*SIZE_X:centerX+(ix/w*2-1)*halfX,wz=expanded?HALF_Z-py/h*SIZE_Z:centerZ+(1-py/h*2)*halfZ,land=sampleGeography(wx,wz)[0]-.5;if((land>=0)!==drawing){if(drawing)mapCtx.stroke();mapCtx.beginPath();mapCtx.moveTo(ix,py);drawing=true;}else if(drawing)mapCtx.lineTo(ix,py);}if(drawing)mapCtx.stroke();}
+ mapCtx.shadowBlur=0;mapCtx.strokeStyle='rgba(190,235,224,.14)';mapCtx.lineWidth=1;mapCtx.setLineDash([4,7]);mapCtx.beginPath();for(let i=1;i<4;i++){const x=i*w/4,y=i*h/4;mapCtx.moveTo(x,0);mapCtx.lineTo(x,h);mapCtx.moveTo(0,y);mapCtx.lineTo(w,y);}mapCtx.stroke();mapCtx.setLineDash([]);
+ const plotPOI=(x,z,color,shape,label)=>{const [mx,my]=toMap(x,z);if(mx<4||my<4||mx>w-4||my>h-4)return;mapCtx.fillStyle=color;mapCtx.strokeStyle='rgba(4,18,23,.95)';mapCtx.lineWidth=Math.max(1,w/700);mapCtx.beginPath();if(shape==='diamond'){mapCtx.moveTo(mx,my-5);mapCtx.lineTo(mx+5,my);mapCtx.lineTo(mx,my+5);mapCtx.lineTo(mx-5,my);}else if(shape==='square'){mapCtx.rect(mx-4,my-4,8,8);}else mapCtx.arc(mx,my,4.5,0,Math.PI*2);mapCtx.closePath();mapCtx.fill();mapCtx.stroke();if(expanded){mapCtx.font='12px Arial';mapCtx.fillStyle='#f3fff9';mapCtx.shadowColor='#001';mapCtx.shadowBlur=3;mapCtx.fillText(label,mx+8,my-7);mapCtx.shadowBlur=0;}};
+ for(const node of resourceNodes)plotPOI(node.position.x,node.position.z,'#62ffe2','diamond','بلورة');
  for(const wp of waypoints)plotPOI(wp.x,wp.z,'#ff78d1','circle',wp.label);
- for(let i=0;i<buildings.length;i++)plotPOI(buildings[i].position.x,buildings[i].position.z,'#ffd27a','square','مبنى');
- plotPOI(38,0,'#ff9c70','circle','موقع الصاروخ');
+ for(const building of buildings)plotPOI(building.position.x,building.position.z,'#ffd27a','square','مبنى');
+ plotPOI(38,0,'#ff9c70','circle','الصاروخ');
+ const [playerX,playerY]=toMap(astronaut.position.x,astronaut.position.z);
+ if(playerX>=0&&playerY>=0&&playerX<=w&&playerY<=h){mapCtx.fillStyle='#fff3a6';mapCtx.strokeStyle='#17352f';mapCtx.lineWidth=2;mapCtx.beginPath();mapCtx.arc(playerX,playerY,expanded?7:5,0,Math.PI*2);mapCtx.fill();mapCtx.stroke();
+  const direction=expanded?yaw:yaw;mapCtx.strokeStyle='#fff3a6';mapCtx.lineWidth=2;mapCtx.beginPath();mapCtx.moveTo(playerX,playerY);mapCtx.lineTo(playerX-Math.sin(direction)*(expanded?22:18),playerY-Math.cos(direction)*(expanded?22:18));mapCtx.stroke();}
  mapCtx.restore();
- const playerRight=-mapPanRight,playerForward=-mapPanForward;$('mapPlayer').style.left=(50+playerRight/(2*half)*100)+'%';$('mapPlayer').style.top=(50+playerForward/(2*half)*100)+'%';
- const north=$('mapNorth');north.style.transform='rotate('+(-yaw*180/Math.PI)+'deg)';north.style.transformOrigin='center';
+ const scale=$('mapScale');if(expanded){scale.lastElementChild.textContent='1000 × 500 km';scale.firstElementChild.style.width='70px';}else{const unit=mapZoom>1?Math.round(1100/mapZoom/100)*100:1000;scale.lastElementChild.textContent=unit>=1000?(unit/1000)+' km':unit+' m';scale.firstElementChild.style.width='35px';}
+ $('mapPlayer').style.display='none';$('mapNorth').style.display=expanded?'block':'block';
 }
+
 // The minimap renders the original world scene from a vertical satellite camera.
 // Sample the exact triangle surface rendered by the terrain mesh, so player collision
 // cannot fall below the interpolated ground between widely spaced terrain vertices.
@@ -391,19 +387,20 @@ const sky=new THREE.Group();scene.add(sky);const skyStats=await createTempestasS
 let constellationsVisible=false;
 const miniMapElement=$('miniMap');let mapPointers=new Map(),mapDrag=null,suppressMapClick=false;
 function invalidateMap(){lastMapSpan=NaN;}
-function setMapZoom(value,anchorX=.5,anchorY=.5){const old=mapZoom,next=THREE.MathUtils.clamp(value,.25,6);if(next===old)return;const span=(miniMapElement.classList.contains('expanded')?12000:1100)/old,dx=(anchorX-.5)*2*span,df=(.5-anchorY)*2*span;mapPanRight+=dx*(1-old/next);mapPanForward+=df*(1-old/next);mapZoom=next;invalidateMap();}
-function toggleLargeMap(){miniMapElement.classList.toggle('expanded');mapZoom=1;mapPanRight=0;mapPanForward=0;invalidateMap();}
-function addMapWaypoint(clientX,clientY){const rect=miniMapElement.getBoundingClientRect(),nx=THREE.MathUtils.clamp((clientX-rect.left)/rect.width,0,1),ny=THREE.MathUtils.clamp((clientY-rect.top)/rect.height,0,1),span=(miniMapElement.classList.contains('expanded')?12000:1100)/mapZoom,cs=Math.cos(yaw),sn=Math.sin(yaw),right=(nx*2-1)*span,forward=(1-ny*2)*span,cx=astronaut.position.x+mapPanRight*cs+mapPanForward*sn,cz=astronaut.position.z-mapPanRight*sn+mapPanForward*cs,x=THREE.MathUtils.clamp(cx+right*cs+forward*sn,-HALF_X,HALF_X),z=THREE.MathUtils.clamp(cz-right*sn+forward*cs,-HALF_Z,HALF_Z),y=heightAt(x,z);
+function setMapZoom(value){mapZoom=THREE.MathUtils.clamp(value,.35,5);invalidateMap();}
+function toggleLargeMap(){const opening=!miniMapElement.classList.contains('expanded');miniMapElement.classList.toggle('expanded',opening);mapZoom=1;mapPanRight=0;mapPanForward=0;mapPointers.clear();mapDrag=null;suppressMapClick=false;if(opening&&document.pointerLockElement===renderer.domElement)document.exitPointerLock();invalidateMap();}
+function addMapWaypoint(clientX,clientY){const rect=mapCanvas.getBoundingClientRect(),nx=THREE.MathUtils.clamp((clientX-rect.left)/rect.width,0,1),ny=THREE.MathUtils.clamp((clientY-rect.top)/rect.height,0,1),expanded=miniMapElement.classList.contains('expanded'),x=expanded?-HALF_X+nx*SIZE_X:THREE.MathUtils.clamp(astronaut.position.x+mapPanRight+(nx*2-1)*1100/mapZoom,-HALF_X,HALF_X),z=expanded?HALF_Z-ny*SIZE_Z:THREE.MathUtils.clamp(astronaut.position.z+mapPanForward+(1-ny*2)*1100/mapZoom,-HALF_Z,HALF_Z),y=heightAt(x,z);
  const marker=new THREE.Group(),stem=new THREE.Mesh(new THREE.CylinderGeometry(.7,.9,8,8),new THREE.MeshStandardMaterial({color:0xff72cf,emissive:0x8b185f,emissiveIntensity:.8})),orb=new THREE.Mesh(new THREE.SphereGeometry(2.4,12,10),new THREE.MeshBasicMaterial({color:0xff9bdf}));stem.position.y=4;orb.position.y=9;marker.add(stem,orb);marker.position.set(x,y,z);scene.add(marker);const wp={x,z,label:'نقطة '+(waypoints.length+1),object:marker};waypoints.push(wp);waypointMode=false;$('mapWaypointToggle').classList.remove('active');$('mapWaypointToggle').textContent='📍 نقطة';$('hint').textContent='تم وضع '+wp.label+' على سطح Tempestas-4';invalidateMap();}
-miniMapElement.addEventListener('click',e=>{if(suppressMapClick){suppressMapClick=false;return;}if(e.target.closest('#mapControls'))return;if(waypointMode){addMapWaypoint(e.clientX,e.clientY);return;}toggleLargeMap();});
-$('mapZoomIn').addEventListener('click',e=>{e.stopPropagation();setMapZoom(mapZoom*1.35);});
-$('mapZoomOut').addEventListener('click',e=>{e.stopPropagation();setMapZoom(mapZoom/1.35);});
-$('mapWaypointToggle').addEventListener('click',e=>{e.stopPropagation();waypointMode=!waypointMode;$('mapWaypointToggle').classList.toggle('active',waypointMode);$('mapWaypointToggle').textContent=waypointMode?'انقر لوضعها':'📍 نقطة';$('hint').textContent=waypointMode?'المس الخريطة لوضع نقطة':'تم إلغاء وضع النقطة';});
-miniMapElement.addEventListener('wheel',e=>{e.preventDefault();const r=miniMapElement.getBoundingClientRect();setMapZoom(mapZoom*(e.deltaY<0?1.18:1/1.18),(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height);},{passive:false});
-miniMapElement.addEventListener('pointerdown',e=>{if(e.target.closest('#mapControls'))return;miniMapElement.setPointerCapture(e.pointerId);mapPointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(mapPointers.size===1)mapDrag={x:e.clientX,y:e.clientY,panRight:mapPanRight,panForward:mapPanForward,moved:false};else if(mapPointers.size===2){const p=[...mapPointers.values()];mapDrag={pinch:Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y),zoom:mapZoom};}});
-miniMapElement.addEventListener('pointermove',e=>{if(!mapPointers.has(e.pointerId))return;mapPointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(mapPointers.size===2){const p=[...mapPointers.values()],dist=Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y);if(mapDrag?.pinch)setMapZoom(mapDrag.zoom*dist/mapDrag.pinch);suppressMapClick=true;return;}if(mapPointers.size===1&&mapDrag){const dx=e.clientX-mapDrag.x,dy=e.clientY-mapDrag.y;if(Math.abs(dx)+Math.abs(dy)>5)mapDrag.moved=true;if(mapDrag.moved){const rect=miniMapElement.getBoundingClientRect(),span=(miniMapElement.classList.contains('expanded')?12000:1100)/mapZoom;mapPanRight=mapDrag.panRight-dx/rect.width*2*span;mapPanForward=mapDrag.panForward+dy/rect.height*2*span;invalidateMap();suppressMapClick=true;}}});
-function endMapPointer(e){mapPointers.delete(e.pointerId);if(mapPointers.size===0)mapDrag=null;else if(mapPointers.size===1){const p=[...mapPointers.values()][0];mapDrag={x:p.x,y:p.y,panRight:mapPanRight,panForward:mapPanForward,moved:true};}}
+miniMapElement.addEventListener('click',e=>{e.stopPropagation();if(suppressMapClick){suppressMapClick=false;return;}if(e.target.closest('#mapControls'))return;if(waypointMode){addMapWaypoint(e.clientX,e.clientY);return;}toggleLargeMap();});
+$('mapZoomIn').addEventListener('click',e=>{e.preventDefault();e.stopPropagation();setMapZoom(mapZoom*1.35);});
+$('mapZoomOut').addEventListener('click',e=>{e.preventDefault();e.stopPropagation();setMapZoom(mapZoom/1.35);});
+$('mapWaypointToggle').addEventListener('click',e=>{e.preventDefault();e.stopPropagation();waypointMode=!waypointMode;$('mapWaypointToggle').classList.toggle('active',waypointMode);$('mapWaypointToggle').textContent=waypointMode?'انقر لوضعها':'📍 نقطة';$('hint').textContent=waypointMode?'المس الخريطة لوضع نقطة':'تم إلغاء وضع النقطة';});
+miniMapElement.addEventListener('wheel',e=>{e.preventDefault();e.stopPropagation();setMapZoom(mapZoom*(e.deltaY<0?1.18:1/1.18));},{passive:false});
+miniMapElement.addEventListener('pointerdown',e=>{if(e.target.closest('#mapControls'))return;e.preventDefault();e.stopPropagation();if(document.pointerLockElement===renderer.domElement)document.exitPointerLock();miniMapElement.setPointerCapture(e.pointerId);mapPointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(mapPointers.size===1)mapDrag={x:e.clientX,y:e.clientY,panRight:mapPanRight,panForward:mapPanForward,moved:false};else if(mapPointers.size===2){const p=[...mapPointers.values()];mapDrag={pinch:Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y),zoom:mapZoom};}});
+miniMapElement.addEventListener('pointermove',e=>{if(!mapPointers.has(e.pointerId))return;e.preventDefault();e.stopPropagation();mapPointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(mapPointers.size===2){const p=[...mapPointers.values()],dist=Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y);if(mapDrag?.pinch)setMapZoom(mapDrag.zoom*dist/mapDrag.pinch);suppressMapClick=true;return;}if(mapPointers.size===1&&mapDrag){const dx=e.clientX-mapDrag.x,dy=e.clientY-mapDrag.y;if(Math.abs(dx)+Math.abs(dy)>4)mapDrag.moved=true;if(mapDrag.moved){const rect=miniMapElement.getBoundingClientRect(),span=(miniMapElement.classList.contains('expanded')?HALF_X:1100)/mapZoom;mapPanRight=mapDrag.panRight-dx/rect.width*2*span;mapPanForward=mapDrag.panForward+dy/rect.height*2*span;invalidateMap();suppressMapClick=true;}}},{passive:false});
+function endMapPointer(e){e.stopPropagation();mapPointers.delete(e.pointerId);if(mapPointers.size===0)mapDrag=null;else if(mapPointers.size===1){const p=[...mapPointers.values()][0];mapDrag={x:p.x,y:p.y,panRight:mapPanRight,panForward:mapPanForward,moved:true};}}
 miniMapElement.addEventListener('pointerup',endMapPointer);miniMapElement.addEventListener('pointercancel',endMapPointer);miniMapElement.addEventListener('lostpointercapture',endMapPointer);
+
 document.addEventListener('keydown',e=>{if(e.code==='KeyM'&&!e.repeat){e.preventDefault();toggleLargeMap();}});
  $('constellationsToggle').addEventListener('click',()=>{constellationsVisible=!constellationsVisible;const button=$('constellationsToggle');button.classList.toggle('active',constellationsVisible);button.setAttribute('aria-pressed',String(constellationsVisible));button.textContent=constellationsVisible?'✨ إخفاء الكوكبات':'✨ إظهار الكوكبات';skyStats.updateConstellationVisibility(camera,constellationsVisible);skyStats.constellationGroup.visible=constellationsVisible;});
 const sunDisc=new THREE.Mesh(new THREE.SphereGeometry(2100,32,24),new THREE.MeshBasicMaterial({color:0xffd18a,toneMapped:false})),moonDisc=new THREE.Mesh(new THREE.SphereGeometry(920,32,24),new THREE.MeshBasicMaterial({color:0xe2e8ff,toneMapped:false}));moonDisc.material.fog=false;scene.add(sunDisc,moonDisc);
