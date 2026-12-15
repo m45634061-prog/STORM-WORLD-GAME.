@@ -514,12 +514,15 @@ grassBladeGeometry.computeVertexNormals();
 const grassMaterial=new THREE.MeshBasicMaterial({color:0xffffff,vertexColors:true,side:THREE.DoubleSide});
 grassMaterial.onBeforeCompile=shader=>{
   shader.uniforms.uGrassTime={value:0};
+  shader.uniforms.uGrassDaylight={value:1};
   grassMaterial.userData.grassShader=shader;
   shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nuniform float uGrassTime;');
   shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
   float grassWind = sin(uGrassTime*1.65 + instanceMatrix[3][0]*0.018 + instanceMatrix[3][2]*0.021);
   transformed.x += grassWind * transformed.y * 0.22;
   transformed.z += cos(uGrassTime*1.25 + instanceMatrix[3][0]*0.014) * transformed.y * 0.10;`);
+  shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nuniform float uGrassDaylight;');
+  shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.rgb *= mix(0.16, 1.0, uGrassDaylight);');
 };
 const grassCapacity=1600;
 const grassField=new THREE.InstancedMesh(grassBladeGeometry,grassMaterial,grassCapacity);
@@ -593,7 +596,7 @@ document.addEventListener('keydown',e=>{if(['KeyW','KeyA','KeyS','KeyD','KeyB','
 document.addEventListener('keyup',e=>keys.delete(e.code));
 $('rocket').addEventListener('click',()=>{if(launchState)return;$('rocket').disabled=true;$('rocket').textContent='🚀 الصاروخ يغادر الغلاف الجوي...';launchVehicle.visible=true;launchFlame.visible=true;launchState={elapsed:0,startY:launchVehicle.position.y,baseFog:scene.fog.density};if(document.pointerLockElement===renderer.domElement)document.exitPointerLock();});
 function animate(){requestAnimationFrame(animate);const dt=Math.min(timer.getDelta(),.05),state=clock.update(dt);const storm=weather.update(dt,state);
-const grassShader=grassMaterial.userData.grassShader;if(grassShader)grassShader.uniforms.uGrassTime.value=clock.elapsed;if(Math.hypot(astronaut.position.x-grassCenterX,astronaut.position.z-grassCenterZ)>130)refreshGrass(astronaut.position.x,astronaut.position.z);
+const grassShader=grassMaterial.userData.grassShader;if(grassShader){grassShader.uniforms.uGrassTime.value=clock.elapsed;grassShader.uniforms.uGrassDaylight.value=daylight;}if(Math.hypot(astronaut.position.x-grassCenterX,astronaut.position.z-grassCenterZ)>130)refreshGrass(astronaut.position.x,astronaut.position.z);
 if(Math.hypot(astronaut.position.x-clutterCenterX,astronaut.position.z-clutterCenterZ)>82)refreshGroundClutter(astronaut.position.x,astronaut.position.z);
 updateWindAnimation(clock.elapsed);
 if(Math.floor(clock.elapsed)!==Math.floor(clock.elapsed-dt)){try{localStorage.setItem(KEY,JSON.stringify({elapsed:clock.elapsed,savedAt:Date.now()}));}catch(e){}}
@@ -619,6 +622,7 @@ const daySeconds=TEMPESTAS_4_CONFIG.timeModel.gameplayDayMinutes*60,monthSeconds
 const solarPhase=(state.hour-6)*(Math.PI/12);
 sunDir.set(Math.cos(solarPhase),Math.sin(solarPhase),0).normalize();
 const daylight=THREE.MathUtils.smoothstep(state.hour,5.5,7.0)*(1-THREE.MathUtils.smoothstep(state.hour,17.0,18.5)),nightMix=1-daylight;
+const grassShader=grassMaterial.userData.grassShader;if(grassShader)grassShader.uniforms.uGrassDaylight.value=daylight;
 scene.background.copy(atmosphereColors.nightSky).lerp(atmosphereColors.daySky,daylight);
 scene.fog.color.copy(atmosphereColors.nightFog).lerp(atmosphereColors.dayFog,daylight);
 ambient.color.copy(atmosphereColors.nightAmbient).lerp(atmosphereColors.dayAmbient,daylight);
