@@ -502,27 +502,40 @@ function placePlayerAtSpawn(){astronaut.position.set(0,worldFloorAt(0,0)+.16,0);
 placePlayerAtSpawn();
 // A living grass layer streams around the explorer, keeping the distant planetary terrain lightweight.
 const grassBladeGeometry=new THREE.BufferGeometry();
-grassBladeGeometry.setAttribute('position',new THREE.Float32BufferAttribute([
-  -.10,0,0, .10,0,0, .018,1,0,
-  0,0,-.10, 0,0,.10, 0,.78,.018,
-  -.07,0,-.07, .07,0,.07, -.025,.62,.025,
-  .07,0,-.07, -.07,0,.07, .025,.88,.025
-],3));
-grassBladeGeometry.setAttribute('color',new THREE.Float32BufferAttribute(new Array(36).fill(1),3));
-grassBladeGeometry.computeVertexNormals();
-// Basic material prevents the grass from going black in shadow-heavy planetary lighting.
-const grassMaterial=new THREE.MeshBasicMaterial({color:0xffffff,vertexColors:true,side:THREE.DoubleSide});
+{
+  const positions=[],indices=[];
+  // Three narrow, gently curved blades per tuft; crossed planes keep the clump visible from every angle.
+  for(let blade=0;blade<3;blade++){
+    const angle=blade*Math.PI/3,cs=Math.cos(angle),sn=Math.sin(angle),base=positions.length/3;
+    const rows=[
+      [-.052,0,0,.052,0,0],
+      [.012,.48,.018,.064,.48,.018],
+      [.060,1,.045,.060,1,.045]
+    ];
+    for(const row of rows){
+      for(let side=0;side<2;side++){
+        const x=row[side*3],y=row[side*3+1],z=row[side*3+2];
+        positions.push(x*cs-z*sn,y,x*sn+z*cs);
+      }
+    }
+    indices.push(base,base+1,base+2,base+1,base+3,base+2);
+    indices.push(base+2,base+3,base+4,base+3,base+5,base+4);
+  }
+  grassBladeGeometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  grassBladeGeometry.setIndex(indices);
+  grassBladeGeometry.setAttribute('color',new THREE.Float32BufferAttribute(new Array(positions.length).fill(1),3));
+  grassBladeGeometry.computeVertexNormals();
+}
+// A lit, matte material lets the real day/night lighting darken the grass naturally.
+const grassMaterial=new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:1,metalness:0,side:THREE.DoubleSide});
 grassMaterial.onBeforeCompile=shader=>{
   shader.uniforms.uGrassTime={value:0};
-  shader.uniforms.uGrassDaylight={value:1};
   grassMaterial.userData.grassShader=shader;
-  shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nuniform float uGrassTime;');
+  shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\\nuniform float uGrassTime;');
   shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
-  float grassWind = sin(uGrassTime*1.65 + instanceMatrix[3][0]*0.018 + instanceMatrix[3][2]*0.021);
-  transformed.x += grassWind * transformed.y * 0.22;
-  transformed.z += cos(uGrassTime*1.25 + instanceMatrix[3][0]*0.014) * transformed.y * 0.10;`);
-  shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nuniform float uGrassDaylight;');
-  shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.rgb *= mix(0.16, 1.0, uGrassDaylight);');
+  float grassWind = sin(uGrassTime*0.72 + instanceMatrix[3][0]*0.018 + instanceMatrix[3][2]*0.021);
+  transformed.x += grassWind * transformed.y * 0.055;
+  transformed.z += cos(uGrassTime*0.58 + instanceMatrix[3][0]*0.014) * transformed.y * 0.025;`);
 };
 const grassCapacity=1600;
 const grassField=new THREE.InstancedMesh(grassBladeGeometry,grassMaterial,grassCapacity);
@@ -560,7 +573,7 @@ function refreshGrass(cx,cz){
       biomeColor=[.18+green*.08,.43+green*.20,.10+green*.035];
     }
     const height=biomeHeight*(.72+grassRandom()*.62);
-    const width=.62+grassRandom()*.58;
+    const width=.72+grassRandom()*.48;
     grassDummy.position.set(x,y+.018,z);
     grassDummy.rotation.set(0,grassRandom()*Math.PI,0);
     grassDummy.scale.set(width,height,width);
@@ -596,7 +609,7 @@ document.addEventListener('keydown',e=>{if(['KeyW','KeyA','KeyS','KeyD','KeyB','
 document.addEventListener('keyup',e=>keys.delete(e.code));
 $('rocket').addEventListener('click',()=>{if(launchState)return;$('rocket').disabled=true;$('rocket').textContent='🚀 الصاروخ يغادر الغلاف الجوي...';launchVehicle.visible=true;launchFlame.visible=true;launchState={elapsed:0,startY:launchVehicle.position.y,baseFog:scene.fog.density};if(document.pointerLockElement===renderer.domElement)document.exitPointerLock();});
 function animate(){requestAnimationFrame(animate);const dt=Math.min(timer.getDelta(),.05),state=clock.update(dt);const storm=weather.update(dt,state);
-const grassShader=grassMaterial.userData.grassShader;if(grassShader){grassShader.uniforms.uGrassTime.value=clock.elapsed;grassShader.uniforms.uGrassDaylight.value=daylight;}if(Math.hypot(astronaut.position.x-grassCenterX,astronaut.position.z-grassCenterZ)>130)refreshGrass(astronaut.position.x,astronaut.position.z);
+const grassShader=grassMaterial.userData.grassShader;if(grassShader)grassShader.uniforms.uGrassTime.value=clock.elapsed;if(Math.hypot(astronaut.position.x-grassCenterX,astronaut.position.z-grassCenterZ)>130)refreshGrass(astronaut.position.x,astronaut.position.z);
 if(Math.hypot(astronaut.position.x-clutterCenterX,astronaut.position.z-clutterCenterZ)>82)refreshGroundClutter(astronaut.position.x,astronaut.position.z);
 updateWindAnimation(clock.elapsed);
 if(Math.floor(clock.elapsed)!==Math.floor(clock.elapsed-dt)){try{localStorage.setItem(KEY,JSON.stringify({elapsed:clock.elapsed,savedAt:Date.now()}));}catch(e){}}
@@ -622,7 +635,7 @@ const daySeconds=TEMPESTAS_4_CONFIG.timeModel.gameplayDayMinutes*60,monthSeconds
 const solarPhase=(state.hour-6)*(Math.PI/12);
 sunDir.set(Math.cos(solarPhase),Math.sin(solarPhase),0).normalize();
 const daylight=THREE.MathUtils.smoothstep(state.hour,5.5,7.0)*(1-THREE.MathUtils.smoothstep(state.hour,17.0,18.5)),nightMix=1-daylight;
-const grassShader=grassMaterial.userData.grassShader;if(grassShader)grassShader.uniforms.uGrassDaylight.value=daylight;
+
 scene.background.copy(atmosphereColors.nightSky).lerp(atmosphereColors.daySky,daylight);
 scene.fog.color.copy(atmosphereColors.nightFog).lerp(atmosphereColors.dayFog,daylight);
 ambient.color.copy(atmosphereColors.nightAmbient).lerp(atmosphereColors.dayAmbient,daylight);
