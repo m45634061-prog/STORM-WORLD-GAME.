@@ -302,8 +302,7 @@ function surfaceHeightAt(x,z){
 }
 // Protected human research outpost: compact, quiet and scientifically grounded.
 const shieldRadius=2800,baseLevel=surfaceHeightAt(0,0),shieldRoot=new THREE.Group();shieldRoot.position.set(0,baseLevel,0);scene.add(shieldRoot);
-const spawnPadRadius=34,spawnPadTop=baseLevel+1.15;
-function worldFloorAt(x,z){const r=Math.hypot(x,z);return r<spawnPadRadius-1?Math.max(surfaceHeightAt(x,z),spawnPadTop):r<habitatRadius?baseLevel+.16+innerTerrainHeightAt(x,z):surfaceHeightAt(x,z);}
+function worldFloorAt(x,z){const r=Math.hypot(x,z);return r<habitatRadius?baseLevel+.16+innerTerrainHeightAt(x,z):surfaceHeightAt(x,z);}
 const shieldMaterial=new THREE.MeshPhysicalMaterial({color:0xffc928,transparent:true,opacity:.115,side:THREE.DoubleSide,depthWrite:false,toneMapped:false,roughness:.24,metalness:.12,clearcoat:1});
 const shield=new THREE.Mesh(new THREE.SphereGeometry(shieldRadius,96,48,0,Math.PI*2,0,Math.PI/2),shieldMaterial);shield.renderOrder=2;shieldRoot.add(shield);
 const shieldWire=new THREE.Mesh(new THREE.SphereGeometry(shieldRadius*1.003,24,36,0,Math.PI*2,0,Math.PI/2),new THREE.MeshBasicMaterial({color:0xffe47b,wireframe:true,transparent:true,opacity:.16,depthWrite:false,toneMapped:false}));shieldWire.renderOrder=3;shieldRoot.add(shieldWire);
@@ -330,7 +329,7 @@ const solarPanelMat=new THREE.MeshStandardMaterial({color:0x174c69,metalness:.55
 for(let i=0;i<6;i++){const panel=new THREE.Mesh(new THREE.BoxGeometry(3.65,.12,8.8),solarPanelMat);panel.position.set(-9.2+i*3.68,1.45,0);solarGroup.add(panel);}
 const solarStatus=new THREE.Mesh(new THREE.BoxGeometry(2,.45,1.4),instrumentGlow);solarStatus.position.set(0,1.8,6);solarGroup.add(solarStatus);
 // Removed the remaining vertical sensor mast inside the protective dome.
-const outpostLight=new THREE.PointLight(0x8adff0,.75,95,2);outpostLight.position.set(0,spawnPadTop+8,0);scene.add(outpostLight);
+const outpostLight=new THREE.PointLight(0x8adff0,.75,95,2);outpostLight.position.set(0,baseLevel+9.15,0);scene.add(outpostLight);
 
 // THE YELLOW SHELL: continuous procedural terrain, winding dirt roads and climate-based flora.
 const habitatRoot=new THREE.Group();habitatRoot.position.set(0,baseLevel+.16,0);scene.add(habitatRoot);
