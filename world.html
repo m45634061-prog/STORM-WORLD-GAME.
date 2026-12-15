@@ -431,8 +431,8 @@ const floraChoices={
  savanna:['baobab-tree.glb','dead-tree.glb'],
  forest:['oak-tree.glb','apple-tree.glb','cherry-blossom-tree.glb','birch-tree.glb','autumn-tree.glb']
 };
-for(let attempt=0,placed=0;attempt<1800&&placed<155;attempt++){
- const angle=floraRandom()*Math.PI*2,radius=360+Math.sqrt(floraRandom())*(habitatRadius-480),x=Math.cos(angle)*radius,z=Math.sin(angle)*radius;
+for(let attempt=0,placed=0;attempt<14000&&placed<900;attempt++){
+ const angle=floraRandom()*Math.PI*2,radius=190+Math.sqrt(floraRandom())*(habitatRadius-260),x=Math.cos(angle)*radius,z=Math.sin(angle)*radius;
  const terrain=sampleInnerTerrain(x,z);
  if(terrain.isRoad||terrain.height<0||terrain.height>42)continue;
  const choices=terrain.height>16?floraChoices.mountain:terrain.moisture<.35?floraChoices.desert:terrain.moisture<.65?floraChoices.savanna:floraChoices.forest;
