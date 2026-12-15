@@ -368,6 +368,22 @@ for(let bi=0;bi<habitatBiomes.length;bi++){
  patch.rotation.x=-Math.PI/2;patch.position.y=.018;patch.renderOrder=1;habitatRoot.add(patch);biomeFloorMaterials.push(patch.material);
 }
 const forestLoader=new GLTFLoader();
+// Load the user's replacement lake model at the exact location of the former pond.
+(async()=>{
+ try{
+  const lakeAsset=await forestLoader.loadAsync('./models/duck-pond.glb');
+  const lake=lakeAsset.scene;
+  lake.updateMatrixWorld(true);
+  const lakeBounds=new THREE.Box3().setFromObject(lake),lakeSize=lakeBounds.getSize(new THREE.Vector3()),lakeCenter=lakeBounds.getCenter(new THREE.Vector3());
+  const lakeSpan=Math.max(lakeSize.x,lakeSize.z);
+  if(!Number.isFinite(lakeSpan)||lakeSpan<.001)throw new Error('Lake model has invalid dimensions');
+  const lakeScale=230/lakeSpan;
+  lake.scale.setScalar(lakeScale);
+  lake.position.set(-lakeCenter.x*lakeScale,-lakeBounds.min.y*lakeScale,-lakeCenter.z*lakeScale);
+  lake.traverse(obj=>{if(obj.isMesh){obj.castShadow=true;obj.receiveShadow=true;}});
+  const lakePlacement=new THREE.Group();lakePlacement.position.set(355,.02,265);lakePlacement.add(lake);habitatRoot.add(lakePlacement);
+ }catch(error){console.error('Could not load replacement lake model:',error);}
+})();
 await Promise.all(habitatBiomes.map(async(biome,bi)=>{
  try{
   const asset=await forestLoader.loadAsync('./models/'+biome.file),source=asset.scene;
