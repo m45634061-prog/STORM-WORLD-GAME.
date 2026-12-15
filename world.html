@@ -284,10 +284,11 @@ for(let z=0;z<segZ;z++)for(let x=0;x<segX;x++){const a=z*(segX+1)+x,b=a+1,c=a+se
 const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(col,3));geo.setIndex(idx);geo.computeVertexNormals();
 const ground=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.96,metalness:.05}));ground.receiveShadow=true;scene.add(ground);
 // Minecraft-style top-down map: each square is sampled from the same procedural surface colors as the world.
-const mapCanvas=$('mapCanvas'),mapCtx=mapCanvas.getContext('2d',{willReadFrequently:true}),mapImage=mapCtx.createImageData(mapCanvas.width,mapCanvas.height);
+const mapCanvas=$('mapCanvas'),mapCtx=mapCanvas.getContext('2d',{willReadFrequently:true});let mapImage=mapCtx.createImageData(mapCanvas.width,mapCanvas.height);
 let lastMapX=NaN,lastMapZ=NaN,lastMapYaw=NaN,lastMapSpan=NaN;
 function updateMinecraftMap(){
- const expanded=miniMapElement.classList.contains('expanded'),span=expanded?12000:1100,px=astronaut.position.x,pz=astronaut.position.z;
+ const expanded=miniMapElement.classList.contains('expanded'),span=expanded?12000:1100,targetSize=expanded?512:196,px=astronaut.position.x,pz=astronaut.position.z;
+ if(mapCanvas.width!==targetSize||mapCanvas.height!==targetSize){mapCanvas.width=targetSize;mapCanvas.height=targetSize;mapImage=mapCtx.createImageData(targetSize,targetSize);lastMapSpan=NaN;}
  if(Math.abs(px-lastMapX)<18&&Math.abs(pz-lastMapZ)<18&&Math.abs(yaw-lastMapYaw)<.08&&span===lastMapSpan)return;
  lastMapX=px;lastMapZ=pz;lastMapYaw=yaw;lastMapSpan=span;
  const w=mapCanvas.width,h=mapCanvas.height,cs=Math.cos(yaw),sn=Math.sin(yaw),half=span;
