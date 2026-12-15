@@ -307,11 +307,11 @@ const shieldMaterial=new THREE.MeshPhysicalMaterial({color:0xffc928,transparent:
 const shield=new THREE.Mesh(new THREE.SphereGeometry(shieldRadius,96,48,0,Math.PI*2,0,Math.PI/2),shieldMaterial);shield.renderOrder=2;shieldRoot.add(shield);
 const shieldWire=new THREE.Mesh(new THREE.SphereGeometry(shieldRadius*1.003,24,36,0,Math.PI*2,0,Math.PI/2),new THREE.MeshBasicMaterial({color:0xffe47b,wireframe:true,transparent:true,opacity:.16,depthWrite:false,toneMapped:false}));shieldWire.renderOrder=3;shieldRoot.add(shieldWire);
 // Distinct bright perimeter and twelve curved structural ribs make the yellow shell readable from far away.
-const shellRimMat=new THREE.MeshStandardMaterial({color:0xffc629,metalness:.42,roughness:.28,emissive:0x8a5700,emissiveIntensity:.22});
+const shellRimMat=new THREE.MeshStandardMaterial({color:0xffc629,transparent:true,opacity:1,metalness:.42,roughness:.28,emissive:0x8a5700,emissiveIntensity:.22});
 const shellRim=new THREE.Mesh(new THREE.TorusGeometry(shieldRadius,.95,12,192),shellRimMat);shellRim.rotation.x=Math.PI/2;shellRim.position.y=.35;shieldRoot.add(shellRim);
 const shellRibMat=new THREE.MeshBasicMaterial({color:0xffe58a,transparent:true,opacity:.72,toneMapped:false});
 for(let i=0;i<12;i++){const a=i*Math.PI/6,pts=[];for(let j=0;j<=28;j++){const t=j/28,phi=t*Math.PI/2,r=shieldRadius*Math.sin(phi);pts.push(new THREE.Vector3(Math.cos(a)*r,shieldRadius*Math.cos(phi),Math.sin(a)*r));}const curve=new THREE.CatmullRomCurve3(pts);const rib=new THREE.Mesh(new THREE.TubeGeometry(curve,48,1.05,5,false),shellRibMat);rib.renderOrder=4;shieldRoot.add(rib);}
-const shellCrown=new THREE.Mesh(new THREE.SphereGeometry(10,20,12),new THREE.MeshBasicMaterial({color:0xffe28a,toneMapped:false}));shellCrown.position.y=shieldRadius;shieldRoot.add(shellCrown);
+const shellCrown=new THREE.Mesh(new THREE.SphereGeometry(10,20,12),new THREE.MeshBasicMaterial({color:0xffe28a,transparent:true,opacity:1,toneMapped:false}));shellCrown.position.y=shieldRadius;shieldRoot.add(shellCrown);
 // The circular spawn marker and its markings were removed; spawn coordinates and floor height remain unchanged.
 // All previously placed research-outpost instruments and fixtures removed.
 
@@ -372,6 +372,11 @@ function innerTerrainHeightAt(x,z){
 const alonMaterial=new THREE.MeshPhysicalMaterial({color:0x9bdcff,transparent:true,opacity:.105,roughness:.12,metalness:.08,side:THREE.BackSide,depthWrite:false,clearcoat:1,clearcoatRoughness:.08});
 const alonDome=new THREE.Mesh(new THREE.SphereGeometry(habitatRadius,6,24,0,Math.PI*2,0,Math.PI/2),alonMaterial);alonDome.position.y=0;alonDome.renderOrder=1;habitatRoot.add(alonDome);
 const alonFrame=new THREE.Mesh(new THREE.SphereGeometry(habitatRadius*1.002,6,24,0,Math.PI*2,0,Math.PI/2),new THREE.MeshBasicMaterial({color:0xc6edff,wireframe:true,transparent:true,opacity:.20,depthWrite:false}));alonFrame.position.y=0;alonFrame.renderOrder=2;habitatRoot.add(alonFrame);
+ // Night visibility: keep the shell invisible to distant observers, but reveal it as a nearby safety beacon.
+ const shellVisibilityMaterials=[
+  [shieldMaterial,1],[shieldWire.material,1],[shellRimMat,1],[shellRibMat,.72],
+  [shellCrown.material,1],[alonMaterial,.105],[alonFrame.material,.20]
+ ];
 // All three previously added habitat buildings removed.
 // Existing uploaded tree assets are reused, but placement is now selected per local soil and moisture.
 const forestLoader=new GLTFLoader(),innerTreeModels={},animatedPlants=[],floraModelInfo={};
@@ -653,6 +658,12 @@ helmet.visible=!insideHabitat;visor.visible=!insideHabitat;suit.color.set(inside
 if(insideHabitat){scene.background.copy(atmosphereColors.nightSky).lerp(atmosphereColors.daySky,daylight);scene.fog.color.copy(atmosphereColors.nightFog).lerp(atmosphereColors.dayFog,daylight);scene.fog.density=.0000007;ambient.color.copy(atmosphereColors.nightAmbient).lerp(atmosphereColors.dayAmbient,daylight);ambient.groundColor.copy(atmosphereColors.nightGround).lerp(atmosphereColors.dayGround,daylight);ambient.intensity=THREE.MathUtils.lerp(.72,1.55,daylight);sunLight.color.copy(atmosphereColors.nightSun).lerp(atmosphereColors.daySun,daylight);sunLight.intensity=THREE.MathUtils.lerp(.035,2.45,daylight);habitatSun.intensity=THREE.MathUtils.lerp(.025,1.1,daylight);habitatSun.color.set(0xffd59a).lerp(atmosphereColors.nightAmbient,nightMix);dustMaterial.opacity=0;lightning.intensity=0;}
 const stormPower=THREE.MathUtils.clamp(storm.stormIntensity||0,0,1);scene.fog.density=insideHabitat ? 0.0000007 :THREE.MathUtils.lerp(.00062,.00044,daylight)+stormPower*.00010;const outsideShield=Math.hypot(astronaut.position.x,astronaut.position.z)>shieldRadius-8,protectedByShield=!outsideShield;
 const shieldPulse=.5+.5*Math.sin(clock.elapsed*2.1);shieldMaterial.opacity=.045+stormPower*.025+shieldPulse*.012;shieldWire.material.opacity=.075+stormPower*.12+shieldPulse*.035;shieldMaterial.color.set(protectedByShield?0xffd34e:0xff8a45);
+ // During night the shell fades out for a clear sky; within five metres it lights up as a warning.
+ const shellDistance=Math.abs(Math.hypot(astronaut.position.x,astronaut.position.z)-shieldRadius);
+ const daylightVisibility=THREE.MathUtils.smoothstep(daylight,.08,.7);
+ const proximityVisibility=1-THREE.MathUtils.smoothstep(shellDistance,4.5,5.5);
+ const shellVisibility=Math.max(daylightVisibility,proximityVisibility);
+ for(const [material,baseOpacity] of shellVisibilityMaterials)material.opacity=(material===shieldMaterial?shieldMaterial.opacity:material===shieldWire.material?shieldWire.material.opacity:baseOpacity)*shellVisibility;
 if(outsideShield&&stormPower>.02){windVelocity.addScaledVector(windDirection,stormPower*24*dt);windVelocity.clampLength(0,38);damageAccumulator+=dt*stormPower;if(damageAccumulator>=1){playerHealth=Math.max(0,playerHealth-4);damageAccumulator=0;}}else{if(protectedByShield)windVelocity.set(0,0,0);else windVelocity.multiplyScalar(Math.exp(-dt*1.2));damageAccumulator=0;}
 if(playerHealth<=0&&!gameOver){lifeBank=Math.max(0,lifeBank-1);windVelocity.set(0,0,0);if(lifeBank===0){gameOver=true;keys.clear();$('gameOver').style.display='grid';}else{playerHealth=100;placePlayerAtSpawn();$('hint').textContent='أُعيد إحياؤك في القاعدة · بقي '+lifeBank+' من مخزون الحياة';}}
 $('healthReadout').textContent=Math.round(playerHealth)+'%';$('lifeReadout').textContent=String(lifeBank);
