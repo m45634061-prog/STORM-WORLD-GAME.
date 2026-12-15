@@ -444,8 +444,17 @@ const floraChoices={
  mountain:['dead-tree.glb','birch-tree.glb'],
  desert:['barrel-cactus.glb','prickly-pear.glb'],
  savanna:['baobab-tree.glb','dead-tree.glb'],
- forest:['oak-tree.glb','cherry-blossom-tree.glb','birch-tree.glb','autumn-tree.glb']
+ forest:['oak-tree.glb','birch-tree.glb','autumn-tree.glb']
 };
+// Each forest species occupies a broad, continuous patch rather than alternating tree-by-tree.
+function forestSpeciesAt(x,z,moisture){
+ const patch= noise(x*.0018+71,z*.0018-29);
+ if(moisture>.82&&patch<.22)return 'cherry-blossom-tree.glb';
+ if(moisture>.82&&patch<.40)return 'apple-tree.glb';
+ if(patch<.62)return 'birch-tree.glb';
+ if(patch<.82)return 'autumn-tree.glb';
+ return 'oak-tree.glb';
+}
 for(let attempt=0,placed=0;attempt<14500&&placed<780;attempt++){
  const angle=floraRandom()*Math.PI*2,radius=190+Math.pow(floraRandom(),1.12)*(habitatRadius-260),x=Math.cos(angle)*radius,z=Math.sin(angle)*radius;
  const terrain=sampleInnerTerrain(x,z);
@@ -462,9 +471,8 @@ for(let attempt=0,placed=0;attempt<14500&&placed<780;attempt++){
    isDesert?(oasis?['palm-tree.glb']:floraChoices.desert):
    isSavanna?floraChoices.savanna:floraChoices.forest;
  let file;
- // Fruit and blossom trees are restricted to genuinely moist forest ground.
- if(!isMountain&&isForest&&moisture>.82&&floraRandom()<.10)file='apple-tree.glb';
- else if(!isMountain&&isForest&&moisture>.76&&floraRandom()<.16)file='cherry-blossom-tree.glb';
+ // Forest species are selected by large spatial patches, so each grove has a clear identity.
+ if(!isMountain&&isForest)file=forestSpeciesAt(x,z,moisture);
  else file=choices[Math.floor(floraRandom()*choices.length)];
  const source=innerTreeModels[file];if(!source)continue;
  let info=floraModelInfo[file];
