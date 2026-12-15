@@ -297,7 +297,7 @@ function surfaceHeightAt(x,z){
 // Protected human research outpost: compact, quiet and scientifically grounded.
 const shieldRadius=2800,baseLevel=surfaceHeightAt(0,0),shieldRoot=new THREE.Group();shieldRoot.position.set(0,baseLevel,0);scene.add(shieldRoot);
 const spawnPadRadius=34,spawnPadTop=baseLevel+1.15;
-function worldFloorAt(x,z){const r=Math.hypot(x,z);return r<spawnPadRadius-1?Math.max(surfaceHeightAt(x,z),spawnPadTop):r<habitatRadius?Math.max(surfaceHeightAt(x,z),baseLevel+.16):surfaceHeightAt(x,z);}
+function worldFloorAt(x,z){const r=Math.hypot(x,z);return r<spawnPadRadius-1?Math.max(surfaceHeightAt(x,z),spawnPadTop):r<habitatRadius?baseLevel+.16+innerTerrainHeightAt(x,z):surfaceHeightAt(x,z);}
 const shieldMaterial=new THREE.MeshPhysicalMaterial({color:0xffc928,transparent:true,opacity:.115,side:THREE.DoubleSide,depthWrite:false,toneMapped:false,roughness:.24,metalness:.12,clearcoat:1});
 const shield=new THREE.Mesh(new THREE.SphereGeometry(shieldRadius,96,48,0,Math.PI*2,0,Math.PI/2),shieldMaterial);shield.renderOrder=2;shieldRoot.add(shield);
 const shieldWire=new THREE.Mesh(new THREE.SphereGeometry(shieldRadius*1.003,24,36,0,Math.PI*2,0,Math.PI/2),new THREE.MeshBasicMaterial({color:0xffe47b,wireframe:true,transparent:true,opacity:.16,depthWrite:false,toneMapped:false}));shieldWire.renderOrder=3;shieldRoot.add(shieldWire);
@@ -335,180 +335,126 @@ const solarStatus=new THREE.Mesh(new THREE.BoxGeometry(2,.45,1.4),instrumentGlow
 // Removed the remaining vertical sensor mast inside the protective dome.
 const outpostLight=new THREE.PointLight(0x8adff0,.75,95,2);outpostLight.position.set(0,spawnPadTop+8,0);scene.add(outpostLight);
 
-// THE YELLOW SHELL: a protected Earth-like habitat with an ALON transparent roof.
+// THE YELLOW SHELL: continuous procedural terrain, winding dirt roads and climate-based flora.
 const habitatRoot=new THREE.Group();habitatRoot.position.set(0,baseLevel+.16,0);scene.add(habitatRoot);
-const habitatGround=new THREE.Mesh(new THREE.CircleGeometry(habitatRadius,160),new THREE.MeshStandardMaterial({color:0x397d43,roughness:1,metalness:0}));
-habitatGround.rotation.x=-Math.PI/2;habitatGround.position.y=-.055;habitatGround.receiveShadow=true;habitatRoot.add(habitatGround);
-// Subtle layered grass clearings give the interior a natural, living landscape.
-for(let i=0;i<7;i++){const patch=new THREE.Mesh(new THREE.CircleGeometry(115+i*24,64),new THREE.MeshStandardMaterial({color:i%2?0x4c914b:0x438748,roughness:1,transparent:true,opacity:.22,depthWrite:false}));patch.rotation.x=-Math.PI/2;const a=i*2.399;patch.position.set(Math.cos(a)*360,.012+i*.001,Math.sin(a)*360);habitatRoot.add(patch);}
-// ALON roof: six broad transparent curved sectors with a fine structural lattice.
+const habitatRadius=2600;
+const INNER_COLORS={
+ waterBed:new THREE.Color(0x3a5a6b),grass:new THREE.Color(0x3d7a37),
+ savanna:new THREE.Color(0x9ca348),desert:new THREE.Color(0xd9b36c),
+ rock:new THREE.Color(0x6e6a66),dirtRoad:new THREE.Color(0x7c583a)
+};
+function pseudoNoise(x,z){return (Math.sin(x*.015)*Math.cos(z*.015)+Math.sin((x+z)*.008))*.5;}
+const innerRoadCurve=new THREE.CatmullRomCurve3([
+ new THREE.Vector3(-180,0,-150),new THREE.Vector3(-60,0,-40),
+ new THREE.Vector3(20,0,30),new THREE.Vector3(140,0,120),
+ new THREE.Vector3(200,0,-80)
+],false,'centripetal');
+const innerRoadPoints=innerRoadCurve.getPoints(300);
+function innerRoadDistance(x,z){
+ let best=Infinity;
+ for(let i=1;i<innerRoadPoints.length;i++){
+  const a=innerRoadPoints[i-1],b=innerRoadPoints[i],dx=b.x-a.x,dz=b.z-a.z,den=dx*dx+dz*dz||1;
+  const t=THREE.MathUtils.clamp(((x-a.x)*dx+(z-a.z)*dz)/den,0,1);
+  best=Math.min(best,Math.hypot(x-a.x-dx*t,z-a.z-dz*t));
+ }
+ return best;
+}
+function sampleInnerTerrain(x,z){
+ const n=pseudoNoise(x,z),mountainFactor=THREE.MathUtils.clamp((z+200)/1600,0,1);
+ const height=n*12+Math.pow(mountainFactor,2)*35;
+ const moisture=(Math.cos(x*.01-z*.012)+1)*.5;
+ const color=new THREE.Color();
+ if(height< -1.5)color.copy(INNER_COLORS.waterBed);
+ else if(height>18)color.copy(INNER_COLORS.grass).lerp(INNER_COLORS.rock,THREE.MathUtils.clamp((height-18)/15,0,1));
+ else if(moisture<.35)color.copy(INNER_COLORS.desert).lerp(INNER_COLORS.savanna,moisture/.35);
+ else if(moisture<.7)color.copy(INNER_COLORS.savanna).lerp(INNER_COLORS.grass,(moisture-.35)/.35);
+ else color.copy(INNER_COLORS.grass);
+ const roadDistance=innerRoadDistance(x,z);
+ if(roadDistance<9){const blend=1-THREE.MathUtils.smoothstep(roadDistance,6,9);color.lerp(INNER_COLORS.dirtRoad,blend);}
+ return {height,moisture,color,isRoad:roadDistance<7};
+}
+// A clipped grid gives the dome a real, smoothly blended height field instead of flat sector discs.
+const innerSegments=144,innerPositions=[],innerColors=[],innerIndices=[];
+for(let iz=0;iz<=innerSegments;iz++)for(let ix=0;ix<=innerSegments;ix++){
+ const x=-habitatRadius+2*habitatRadius*ix/innerSegments,z=-habitatRadius+2*habitatRadius*iz/innerSegments;
+ const t=sampleInnerTerrain(x,z);innerPositions.push(x,t.height,z);innerColors.push(t.color.r,t.color.g,t.color.b);
+}
+for(let iz=0;iz<innerSegments;iz++)for(let ix=0;ix<innerSegments;ix++){
+ const a=iz*(innerSegments+1)+ix,b=a+1,c=a+innerSegments+1,d=c+1;
+ const ax=innerPositions[a*3],az=innerPositions[a*3+2],dx=innerPositions[d*3],dz=innerPositions[d*3+2];
+ if(Math.hypot(ax,az)<habitatRadius&&Math.hypot(dx,dz)<habitatRadius)innerIndices.push(a,c,b,b,c,d);
+}
+const innerGeometry=new THREE.BufferGeometry();
+innerGeometry.setAttribute('position',new THREE.Float32BufferAttribute(innerPositions,3));
+innerGeometry.setAttribute('color',new THREE.Float32BufferAttribute(innerColors,3));
+innerGeometry.setIndex(innerIndices);innerGeometry.computeVertexNormals();
+const habitatGround=new THREE.Mesh(innerGeometry,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.98,metalness:0}));
+habitatGround.receiveShadow=true;habitatRoot.add(habitatGround);
+function innerTerrainHeightAt(x,z){
+ const gx=THREE.MathUtils.clamp((x+habitatRadius)/(2*habitatRadius)*innerSegments,0,innerSegments-1e-6);
+ const gz=THREE.MathUtils.clamp((z+habitatRadius)/(2*habitatRadius)*innerSegments,0,innerSegments-1e-6);
+ const ix=Math.floor(gx),iz=Math.floor(gz),tx=gx-ix,tz=gz-iz,row=innerSegments+1;
+ const a=(iz*row+ix)*3+1,b=a+3,c=a+row*3,d=c+3;
+ const ya=innerPositions[a],yb=innerPositions[b],yc=innerPositions[c],yd=innerPositions[d];
+ return tx+tz<=1?ya*(1-tx-tz)+yb*tx+yc*tz:yb*(1-tz)+yc*(1-tx)+yd*(tx+tz-1);
+}
+function innerRoadHeight(x,z){return innerTerrainHeightAt(x,z)+.16;}
+const roadMaterial=new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:1});
+{
+ const samples=innerRoadCurve.getPoints(180),verts=[],colors=[],indices=[];
+ for(let i=0;i<samples.length;i++){
+  const p=samples[i],t=innerRoadCurve.getTangent(i/(samples.length-1)),nx=-t.z,nz=t.x;
+  for(const side of [-1,1]){
+   const x=p.x+nx*side*4.5,z=p.z+nz*side*4.5,terrain=sampleInnerTerrain(x,z);
+   verts.push(x,terrain.height+.18,z);colors.push(.49,.35,.22);
+  }
+  if(i<samples.length-1){const a=i*2;indices.push(a,a+1,a+2,a+1,a+3,a+2);}
+ }
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));g.setIndex(indices);g.computeVertexNormals();
+ const road=new THREE.Mesh(g,roadMaterial);road.receiveShadow=true;habitatRoot.add(road);
+}
+// ALON roof and its fine structural lattice remain intact.
 const alonMaterial=new THREE.MeshPhysicalMaterial({color:0x9bdcff,transparent:true,opacity:.105,roughness:.12,metalness:.08,side:THREE.BackSide,depthWrite:false,clearcoat:1,clearcoatRoughness:.08});
 const alonDome=new THREE.Mesh(new THREE.SphereGeometry(habitatRadius,6,24,0,Math.PI*2,0,Math.PI/2),alonMaterial);alonDome.position.y=0;alonDome.renderOrder=1;habitatRoot.add(alonDome);
 const alonFrame=new THREE.Mesh(new THREE.SphereGeometry(habitatRadius*1.002,6,24,0,Math.PI*2,0,Math.PI/2),new THREE.MeshBasicMaterial({color:0xc6edff,wireframe:true,transparent:true,opacity:.20,depthWrite:false}));alonFrame.position.y=0;alonFrame.renderOrder=2;habitatRoot.add(alonFrame);
-// The previous freshwater pond has been removed.
-let habitatSeed=24681357;const habitatRand=()=>{habitatSeed=(habitatSeed*1664525+1013904223)>>>0;return habitatSeed/4294967296;};
-// Seven ecological regions arranged around the expanded habitat.
-// Each region has its own real tree species and a subtle ground tint.
-const habitatBiomes=[
- {name:'Boreal Birch Forest',label:'غابة البتولا الشمالية',file:'birch-tree.glb',angle:-Math.PI/2,count:20,color:0x8d887b,height:42},
- {name:'Temperate Oak Forest',label:'غابة البلوط المعتدلة',file:'oak-tree.glb',angle:-Math.PI/2+Math.PI*2/8,count:22,color:0x76543b,height:48},
- {name:'Cherry Blossom Grove',label:'بستان أزهار الكرز',file:'cherry-blossom-tree.glb',angle:-Math.PI/2+Math.PI*4/8,count:16,color:0x9b7478,height:43},
- {name:'Apple Orchard',label:'بستان التفاح',file:'apple-tree.glb',angle:-Math.PI/2+Math.PI*6/8,count:18,color:0x9b7548,height:38},
- {name:'Tropical Baobab Savanna',label:'سافانا أشجار الباوباب',file:'baobab-tree.glb',angle:-Math.PI/2+Math.PI*8/8,count:12,color:0xb18a4e,height:54},
- {name:'Dry Deadwood Zone',label:'منطقة الأشجار الجافة',file:'dead-tree.glb',angle:-Math.PI/2+Math.PI*10/8,count:13,color:0x77736b,height:46},
- {name:'Autumn Woodland',label:'غابة الخريف',file:'autumn-tree.glb',angle:-Math.PI/2+Math.PI*12/8,count:20,color:0x985b35,height:44},
- {name:'Saharan Desert Garden',label:'المنطقة الصحراوية',file:'barrel-cactus.glb',angle:-Math.PI/2+Math.PI*14/8,count:18,color:0xc9a66b,height:38}
-];
-const biomeWidth=Math.PI*2/habitatBiomes.length,biomeFloorMaterials=[];
-for(let bi=0;bi<habitatBiomes.length;bi++){
- const biome=habitatBiomes[bi],start=-(biome.angle+biomeWidth/2),patch=new THREE.Mesh(
-  new THREE.CircleGeometry(habitatRadius-90,72,start,biomeWidth),
-  new THREE.MeshStandardMaterial({color:biome.color,roughness:1,transparent:true,opacity:.44,depthWrite:false,side:THREE.DoubleSide})
- );
- patch.rotation.x=-Math.PI/2;patch.position.y=.018;patch.renderOrder=1;habitatRoot.add(patch);biomeFloorMaterials.push(patch.material);
-}
-const forestLoader=new GLTFLoader();
-// Load the user's replacement lake model at the exact location of the former pond.
-(async()=>{
- try{
-  const lakeAsset=await forestLoader.loadAsync('./models/duck-pond.glb');
-  const lake=lakeAsset.scene;
-  lake.updateMatrixWorld(true);
-  const lakeBounds=new THREE.Box3().setFromObject(lake),lakeSize=lakeBounds.getSize(new THREE.Vector3()),lakeCenter=lakeBounds.getCenter(new THREE.Vector3());
-  const lakeSpan=Math.max(lakeSize.x,lakeSize.z);
-  if(!Number.isFinite(lakeSpan)||lakeSpan<.001)throw new Error('Lake model has invalid dimensions');
-  const lakeScale=190/lakeSpan;
-  lake.scale.setScalar(lakeScale);
-  lake.position.set(-lakeCenter.x*lakeScale,-lakeBounds.min.y*lakeScale,-lakeCenter.z*lakeScale);
-  lake.traverse(obj=>{if(obj.isMesh){obj.castShadow=true;obj.receiveShadow=true;}});
-  const lakePlacement=new THREE.Group();lakePlacement.position.set(355,-.055,265);lakePlacement.add(lake);habitatRoot.add(lakePlacement);
- }catch(error){console.error('Could not load replacement lake model:',error);}
-})();
-await Promise.all(habitatBiomes.map(async(biome,bi)=>{
- try{
-  const asset=await forestLoader.loadAsync('./models/'+biome.file),source=asset.scene;
-  source.updateMatrixWorld(true);
-  const bounds=new THREE.Box3().setFromObject(source),sourceSize=bounds.getSize(new THREE.Vector3());
-  const sourceHeight=Math.max(sourceSize.y,.001),sectorHalf=biomeWidth*.39;
-  for(let ti=0;ti<biome.count;ti++){
-   const tree=source.clone(true),angle=biome.angle+(habitatRand()-.5)*2*sectorHalf;
-   const radius=650+Math.sqrt(habitatRand())*(habitatRadius-850);
-   const scale=(biome.height*(.78+habitatRand()*.42))/sourceHeight;
-   tree.scale.setScalar(scale);
-   tree.position.set(Math.cos(angle)*radius,-bounds.min.y*scale,Math.sin(angle)*radius);
-   tree.rotation.y=habitatRand()*Math.PI*2;
-   tree.traverse(node=>{if(node.isMesh){node.castShadow=true;node.receiveShadow=true;}});
-   habitatRoot.add(tree);
-  }
- }catch(error){console.warn('Could not load biome tree model '+biome.file,error);}
-}));
-// Additional desert species share the eighth sandy sector, with distinct natural heights.
-const desertPlantSpecs=[
- {file:'prickly-pear.glb',count:22,height:27},
- {file:'tumbleweed.glb',count:18,height:18},
- {file:'palm-tree.glb',count:12,height:112}
-];
-const desertAngle=-Math.PI/2+Math.PI*14/8,desertHalf=(Math.PI*2/8)*.39;
-await Promise.all(desertPlantSpecs.map(async(spec)=>{
- try{
-  const asset=await forestLoader.loadAsync('./models/'+spec.file),source=asset.scene;
-  source.updateMatrixWorld(true);
-  const bounds=new THREE.Box3().setFromObject(source),sourceSize=bounds.getSize(new THREE.Vector3());
-  const sourceHeight=Math.max(sourceSize.y,.001);
-  for(let ti=0;ti<spec.count;ti++){
-   const plant=source.clone(true),angle=desertAngle+(habitatRand()-.5)*2*desertHalf;
-   const radius=760+Math.sqrt(habitatRand())*(habitatRadius-980);
-   const scale=(spec.height*(.72+habitatRand()*.52))/sourceHeight;
-   plant.scale.setScalar(scale);
-   plant.position.set(Math.cos(angle)*radius,-bounds.min.y*scale,Math.sin(angle)*radius);
-   plant.rotation.y=habitatRand()*Math.PI*2;
-   plant.traverse(node=>{if(node.isMesh){node.castShadow=true;node.receiveShadow=true;}});
-   habitatRoot.add(plant);
-  }
- }catch(error){console.warn('Could not load desert plant model '+spec.file,error);}
-}));
-// Three cultivated fields with visible crop rows.
-const soilMat=new THREE.MeshStandardMaterial({color:0x72583a,roughness:1}),cropMat=new THREE.MeshStandardMaterial({color:0x7eb64e,roughness:.9});
-for(let field=0;field<3;field++){const fg=new THREE.Group();fg.position.set(-390+field*125,.015,-300);fg.rotation.y=(field-1)*.12;habitatRoot.add(fg);const soil=new THREE.Mesh(new THREE.BoxGeometry(88,.18,118),soilMat);soil.position.y=.02;fg.add(soil);for(let row=0;row<7;row++){for(let col=0;col<12;col++){const crop=new THREE.Mesh(new THREE.ConeGeometry(.72,3.4,5),cropMat);crop.position.set(-36+col*6,.18,-49+row*15);crop.rotation.z=(habitatRand()-.5)*.18;fg.add(crop);}}}
-// A modest habitat greenhouse and three science modules mark the first settlement.
+// Science modules are retained as the settlement's functional landmarks.
 const moduleMat=new THREE.MeshStandardMaterial({color:0xd8e4df,metalness:.28,roughness:.42}),glassMat=new THREE.MeshPhysicalMaterial({color:0x79cde4,transparent:true,opacity:.34,roughness:.12,metalness:.12,clearcoat:1});
-function addHabitatModule(x,z,labelColor){const g=new THREE.Group();g.position.set(x,0,z);const body=new THREE.Mesh(new THREE.CylinderGeometry(18,20,15,12),moduleMat);body.position.y=7.5;body.castShadow=true;g.add(body);const roof=new THREE.Mesh(new THREE.SphereGeometry(18,16,8,0,Math.PI*2,0,Math.PI/2),glassMat);roof.position.y=15;g.add(roof);const band=new THREE.Mesh(new THREE.TorusGeometry(18,.65,8,48),new THREE.MeshBasicMaterial({color:labelColor,toneMapped:false}));band.rotation.x=Math.PI/2;band.position.y=8;g.add(band);habitatRoot.add(g);}
+function addHabitatModule(x,z,labelColor){const g=new THREE.Group();g.position.set(x,innerTerrainHeightAt(x,z),z);const body=new THREE.Mesh(new THREE.CylinderGeometry(18,20,15,12),moduleMat);body.position.y=7.5;body.castShadow=true;g.add(body);const roof=new THREE.Mesh(new THREE.SphereGeometry(18,16,8,0,Math.PI*2,0,Math.PI/2),glassMat);roof.position.y=15;g.add(roof);const band=new THREE.Mesh(new THREE.TorusGeometry(18,.65,8,48),new THREE.MeshBasicMaterial({color:labelColor,toneMapped:false}));band.rotation.x=Math.PI/2;band.position.y=8;g.add(band);habitatRoot.add(g);}
 addHabitatModule(-190,190,0x62d9ef);addHabitatModule(180,-190,0x8de49b);addHabitatModule(-210,-185,0xe6c46d);
-// A small pedestrian network turns the habitat into a place to explore, not an empty lawn.
-const habitatPathSegments=[];
-const pathBaseMat=new THREE.MeshStandardMaterial({color:0x655b4b,roughness:1});
-const pathTopMat=new THREE.MeshStandardMaterial({color:0xb9a98b,roughness:.96});
-function addHabitatPath(points,width){
- const curve=new THREE.CatmullRomCurve3(points.map(([x,z])=>new THREE.Vector3(x,.075,z)),false,'centripetal');
- const samples=curve.getPoints(72),vertices=[],indices=[];
- for(let i=0;i<samples.length;i++){
-  const p=samples[i],t=curve.getTangent(i/(samples.length-1)),nx=-t.z,nz=t.x;
-  vertices.push(p.x+nx*width*.5,p.y,p.z+nz*width*.5,p.x-nx*width*.5,p.y,p.z-nz*width*.5);
-  if(i<samples.length-1){const a=i*2,b=a+1,c=a+2,d=a+3;indices.push(a,b,c,b,d,c);}
+// Existing uploaded tree assets are reused, but placement is now selected per local soil and moisture.
+const forestLoader=new GLTFLoader(),innerTreeModels={},animatedPlants=[];
+const innerTreeFiles=['birch-tree.glb','oak-tree.glb','cherry-blossom-tree.glb','apple-tree.glb','baobab-tree.glb','dead-tree.glb','autumn-tree.glb','barrel-cactus.glb','prickly-pear.glb','palm-tree.glb'];
+await Promise.all(innerTreeFiles.map(async file=>{try{const asset=await forestLoader.loadAsync('./models/'+file);innerTreeModels[file]=asset.scene;}catch(error){console.warn('Could not load flora model '+file,error);}}));
+let floraSeed=91357;const floraRandom=()=>{floraSeed=(floraSeed*1664525+1013904223)>>>0;return floraSeed/4294967296;};
+const floraChoices={
+ mountain:['dead-tree.glb','birch-tree.glb'],
+ desert:['barrel-cactus.glb','prickly-pear.glb','palm-tree.glb'],
+ savanna:['baobab-tree.glb','dead-tree.glb'],
+ forest:['oak-tree.glb','apple-tree.glb','cherry-blossom-tree.glb','birch-tree.glb','autumn-tree.glb']
+};
+for(let attempt=0,placed=0;attempt<1800&&placed<155;attempt++){
+ const angle=floraRandom()*Math.PI*2,radius=360+Math.sqrt(floraRandom())*(habitatRadius-480),x=Math.cos(angle)*radius,z=Math.sin(angle)*radius;
+ const terrain=sampleInnerTerrain(x,z);
+ if(terrain.isRoad||terrain.height<0||terrain.height>42)continue;
+ const choices=terrain.height>16?floraChoices.mountain:terrain.moisture<.35?floraChoices.desert:terrain.moisture<.65?floraChoices.savanna:floraChoices.forest;
+ const file=choices[Math.floor(floraRandom()*choices.length)],source=innerTreeModels[file];if(!source)continue;
+ const plant=new THREE.Group(),model=source.clone(true);source.updateMatrixWorld(true);
+ const bounds=new THREE.Box3().setFromObject(source),size=bounds.getSize(new THREE.Vector3()),height=Math.max(size.y,.01);
+ const targetHeight=file.includes('palm')?24:terrain.height>16?18:terrain.moisture<.35?10:14;
+ const scale=targetHeight*(.78+floraRandom()*.42)/height;
+ model.scale.setScalar(scale);model.position.y=-bounds.min.y*scale;
+ model.traverse(node=>{if(node.isMesh){node.castShadow=true;node.receiveShadow=true;}});
+ plant.add(model);plant.position.set(x,terrain.height,z);plant.rotation.y=floraRandom()*Math.PI*2;
+ plant.userData.windOffset=floraRandom()*10;plant.userData.windStiffness=file.includes('dead-tree')||file.includes('palm')?.018:.045;
+ habitatRoot.add(plant);animatedPlants.push(plant);placed++;
+}
+function updateWindAnimation(time){
+ for(let i=0;i<animatedPlants.length;i++){
+  const plant=animatedPlants[i],offset=plant.userData.windOffset,strength=plant.userData.windStiffness;
+  plant.rotation.z=Math.sin(time*1.5+offset)*strength;
+  plant.rotation.x=Math.cos(time*1.2+offset)*(strength*.6);
  }
- const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));g.setIndex(indices);g.computeVertexNormals();
- const mesh=new THREE.Mesh(g,pathTopMat);mesh.material=pathTopMat;mesh.receiveShadow=true;mesh.castShadow=false;habitatRoot.add(mesh);
- const edgeVertices=[];
- for(let i=0;i<samples.length;i++){const p=samples[i],t=curve.getTangent(i/(samples.length-1)),nx=-t.z,nz=t.x;edgeVertices.push(p.x+nx*(width*.5+.9),.045,p.z+nz*(width*.5+.9),p.x-nx*(width*.5+.9),.045,p.z-nz*(width*.5+.9));}
- const eg=new THREE.BufferGeometry();eg.setAttribute('position',new THREE.Float32BufferAttribute(edgeVertices,3));eg.setIndex(indices);eg.computeVertexNormals();
- const edge=new THREE.Mesh(eg,pathBaseMat);edge.receiveShadow=true;habitatRoot.add(edge);
- habitatPathSegments.push(samples.map(p=>[p.x,p.z]));
 }
-const pathRoutes=[
- [[0,0],[70,35],[140,82],[210,137],[275,190],[250,205]],
- [[-32,32],[-78,82],[-120,126],[-158,160],[-190,190]],
- [[32,-32],[78,-78],[118,-120],[150,-155],[180,-190]],
- [[-35,-30],[-88,-78],[-132,-120],[-172,-158],[-210,-185]]
-];
-for(const route of pathRoutes){addHabitatPath(route,10);}
-// Path-distance test keeps grass and flower beds off the paved walkways.
-function isNearHabitatPath(x,z,margin=8){
- for(const line of habitatPathSegments)for(let i=1;i<line.length;i++){
-  const a=line[i-1],b=line[i],dx=b[0]-a[0],dz=b[1]-a[1],den=dx*dx+dz*dz||1;
-  const t=THREE.MathUtils.clamp(((x-a[0])*dx+(z-a[1])*dz)/den,0,1);
-  if(Math.hypot(x-a[0]-dx*t,z-a[1]-dz*t)<margin)return true;
- }
- return false;
-}
-// Warm low path lights make the settlement readable after sunset.
-const lampMetal=new THREE.MeshStandardMaterial({color:0x34444a,metalness:.72,roughness:.3});
-const lampGlow=new THREE.MeshStandardMaterial({color:0xffd58a,emissive:0xffa83d,emissiveIntensity:1.7,roughness:.25});
-function addPathLamp(x,z){
- const lamp=new THREE.Group();lamp.position.set(x,.08,z);habitatRoot.add(lamp);
- const base=new THREE.Mesh(new THREE.CylinderGeometry(2.1,2.6,1.1,10),lampMetal);base.position.y=.55;lamp.add(base);
- const pole=new THREE.Mesh(new THREE.CylinderGeometry(.48,.72,12,8),lampMetal);pole.position.y=6.5;lamp.add(pole);
- const cap=new THREE.Mesh(new THREE.SphereGeometry(1.8,12,10),lampGlow);cap.position.y=13;lamp.add(cap);
- const light=new THREE.PointLight(0xffc879,.48,95,2);light.position.y=13;lamp.add(light);
-}
-for(const p of [[75,38],[145,86],[215,140],[275,192],[-82,83],[-150,153],[82,-82],[145,-150],[-90,-80],[-165,-150]])addPathLamp(p[0],p[1]);
-// Rest stops beside the freshwater pond.
-const benchWood=new THREE.MeshStandardMaterial({color:0x795338,roughness:.82});
-const benchMetal=new THREE.MeshStandardMaterial({color:0x394b50,metalness:.65,roughness:.4});
-function addBench(x,z,rotation=0){
- const g=new THREE.Group();g.position.set(x,.08,z);g.rotation.y=rotation;habitatRoot.add(g);
- const seat=new THREE.Mesh(new THREE.BoxGeometry(19,1.5,5),benchWood);seat.position.y=5;g.add(seat);
- const back=new THREE.Mesh(new THREE.BoxGeometry(19,5,1.4),benchWood);back.position.set(0,7.8,-2);g.add(back);
- for(const side of [-1,1]){const leg=new THREE.Mesh(new THREE.BoxGeometry(1.3,5,3.8),benchMetal);leg.position.set(side*7,2.5,0);g.add(leg);}
-}
-addBench(220,300,Math.PI*.22);addBench(355,125,Math.PI/2);addBench(490,270,-Math.PI*.25);
-// Wildflower beds add color between the trees and the paths.
-const flowerStemGeo=new THREE.CylinderGeometry(.12,.17,1.5,5);
-const flowerHeadGeo=new THREE.SphereGeometry(.82,8,6);
-const stemMat=new THREE.MeshStandardMaterial({color:0x3d7c38,roughness:1});
-const flowerMat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.8,emissive:0x241024,emissiveIntensity:.08});
-const flowerCount=190,flowerStems=new THREE.InstancedMesh(flowerStemGeo,stemMat,flowerCount),flowerHeads=new THREE.InstancedMesh(flowerHeadGeo,flowerMat,flowerCount);
-const flowerDummy=new THREE.Object3D(),flowerTint=new THREE.Color();
-let flowerPlaced=0;
-for(let attempt=0;attempt<flowerCount*12&&flowerPlaced<flowerCount;attempt++){
- const angle=habitatRand()*Math.PI*2,radius=300+Math.sqrt(habitatRand())*2050,x=Math.cos(angle)*radius,z=Math.sin(angle)*radius;
- let da=Math.atan2(z,x)-desertAngle;da=Math.atan2(Math.sin(da),Math.cos(da));
- if(Math.abs(da)<biomeWidth*.53||isNearHabitatPath(x,z,24)||Math.hypot(x-355,z-265)<150)continue;
- const y=.08,rot=habitatRand()*Math.PI*2;
- flowerDummy.position.set(x,y+.75,z);flowerDummy.rotation.set(0,rot,0);flowerDummy.scale.setScalar(.7+habitatRand()*.7);flowerDummy.updateMatrix();flowerStems.setMatrixAt(flowerPlaced,flowerDummy.matrix);
- flowerDummy.position.y=y+1.65;flowerDummy.scale.setScalar(.7+habitatRand()*.7);flowerDummy.updateMatrix();flowerHeads.setMatrixAt(flowerPlaced,flowerDummy.matrix);
- flowerTint.setHSL(.72+habitatRand()*.25,.62,.66);flowerHeads.setColorAt(flowerPlaced,flowerTint);flowerPlaced++;
-}
-flowerStems.count=flowerPlaced;flowerHeads.count=flowerPlaced;flowerStems.instanceMatrix.needsUpdate=true;flowerHeads.instanceMatrix.needsUpdate=true;if(flowerHeads.instanceColor)flowerHeads.instanceColor.needsUpdate=true;
 const habitatSun=new THREE.PointLight(0xffd59a,1.1,3200,1.6);habitatSun.position.set(-260,720,-180);habitatRoot.add(habitatSun);
 
 // A buildable launch vehicle is assembled at the protected base after collecting 12 energy crystals.
@@ -572,12 +518,12 @@ function refreshGrass(cx,cz){
     const x=cx+Math.cos(angle)*radius,z=cz+Math.sin(angle)*radius,r=Math.hypot(x,z);
     const [land,green]=sampleGeography(x,z);
     if(land<.58)continue;
+    let y;
     if(r<habitatRadius-35){
-      let da=Math.atan2(z,x)-desertAngle;da=Math.atan2(Math.sin(da),Math.cos(da));
-      if(r>260&&Math.abs(da)<biomeWidth*.53)continue;
-      if(isNearHabitatPath(x,z,9))continue;
-    }else if(green<.40)continue;
-    const y=surfaceHeightAt(x,z);
+      const local=sampleInnerTerrain(x,z);
+      if(local.height<0||local.height>26||local.moisture<.22||local.isRoad)continue;
+      y=baseLevel+.16+innerTerrainHeightAt(x,z);
+    }else{if(green<.40)continue;y=surfaceHeightAt(x,z);}
     const height=.32+grassRandom()*.16;
     grassDummy.position.set(x,y+.018,z);
     grassDummy.rotation.set(0,grassRandom()*Math.PI,0);
@@ -605,7 +551,7 @@ document.addEventListener('keydown',e=>{if(['KeyW','KeyA','KeyS','KeyD','KeyB','
 document.addEventListener('keyup',e=>keys.delete(e.code));
 $('rocket').addEventListener('click',()=>{if(launchState)return;$('rocket').disabled=true;$('rocket').textContent='🚀 الصاروخ يغادر الغلاف الجوي...';launchVehicle.visible=true;launchFlame.visible=true;launchState={elapsed:0,startY:launchVehicle.position.y,baseFog:scene.fog.density};if(document.pointerLockElement===renderer.domElement)document.exitPointerLock();});
 function animate(){requestAnimationFrame(animate);const dt=Math.min(timer.getDelta(),.05),state=clock.update(dt);const storm=weather.update(dt,state);
-const grassShader=grassMaterial.userData.grassShader;if(grassShader)grassShader.uniforms.uGrassTime.value=clock.elapsed;if(Math.hypot(astronaut.position.x-grassCenterX,astronaut.position.z-grassCenterZ)>55)refreshGrass(astronaut.position.x,astronaut.position.z);
+const grassShader=grassMaterial.userData.grassShader;if(grassShader)grassShader.uniforms.uGrassTime.value=clock.elapsed;if(Math.hypot(astronaut.position.x-grassCenterX,astronaut.position.z-grassCenterZ)>55)refreshGrass(astronaut.position.x,astronaut.position.z);updateWindAnimation(clock.elapsed);
 if(Math.floor(clock.elapsed)!==Math.floor(clock.elapsed-dt)){try{localStorage.setItem(KEY,JSON.stringify({elapsed:clock.elapsed,savedAt:Date.now()}));}catch(e){}}
 if(buildMode){buildRaycaster.setFromCamera(buildCenter,camera);const hit=buildRaycaster.intersectObject(ground,false)[0];if(hit){const gx=Math.round(hit.point.x/12)*12,gz=Math.round(hit.point.z/12)*12;const offsets=[.5,3,6];buildGhost.position.set(gx,surfaceHeightAt(gx,gz)+offsets[buildType-1],gz);buildGhost.visible=true;}else buildGhost.visible=false;}
 const sprinting=keys.has('ShiftLeft')||keys.has('ShiftRight'),maxMoveSpeed=sprinting?68:42;
