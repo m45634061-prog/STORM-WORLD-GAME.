@@ -648,9 +648,9 @@ scene.background.copy(atmosphereColors.nightSky).lerp(atmosphereColors.daySky,da
 scene.fog.color.copy(atmosphereColors.nightFog).lerp(atmosphereColors.dayFog,daylight);
 ambient.color.copy(atmosphereColors.nightAmbient).lerp(atmosphereColors.dayAmbient,daylight);
 ambient.groundColor.copy(atmosphereColors.nightGround).lerp(atmosphereColors.dayGround,daylight);
-ambient.intensity=THREE.MathUtils.lerp(.72,1.55,daylight);
+ambient.intensity=THREE.MathUtils.lerp(.72,2.15,daylight);
 sunLight.color.copy(atmosphereColors.nightSun).lerp(atmosphereColors.daySun,daylight);
-sunLight.intensity=THREE.MathUtils.lerp(.035,2.65,daylight);
+sunLight.intensity=THREE.MathUtils.lerp(.035,4.1,daylight);
 dustMaterial.color.copy(atmosphereColors.nightDust).lerp(atmosphereColors.dayDust,daylight);
 lightning.color.copy(atmosphereColors.nightBolt).lerp(atmosphereColors.dayBolt,daylight);
 sunDisc.position.copy(camera.position).addScaledVector(sunDir,85000);sunLight.position.copy(camera.position).addScaledVector(sunDir,7000);sunLight.target.position.copy(camera.position);
@@ -658,7 +658,7 @@ const planetMoon=new THREE.Vector3(1.65+.18*Math.cos(state.lunarPhase*Math.PI*2)
 moonDir.set(planetMoon.z,planetMoon.x,planetMoon.y).normalize();moonDisc.position.copy(camera.position).addScaledVector(moonDir,52000);moonLight.position.copy(camera.position).addScaledVector(moonDir,6800);moonLight.target.position.copy(camera.position);const moonAbove=THREE.MathUtils.smoothstep(moonDir.y,-.10,.28);moonLight.intensity=.82*nightMix*moonAbove;moonLight.color.set(0xb9c9ff);sky.position.copy(camera.position);
 const insideHabitat=Math.hypot(astronaut.position.x,astronaut.position.z)<habitatRadius-12;
 helmet.visible=!insideHabitat;visor.visible=!insideHabitat;suit.color.set(insideHabitat?0x82947c:0xd8ddd9);
-if(insideHabitat){scene.background.copy(atmosphereColors.nightSky).lerp(habitatDaySky,daylight);scene.fog.color.copy(atmosphereColors.nightFog).lerp(atmosphereColors.dayFog,daylight);scene.fog.density=.0000007;ambient.color.copy(atmosphereColors.nightAmbient).lerp(atmosphereColors.dayAmbient,daylight);ambient.groundColor.copy(atmosphereColors.nightGround).lerp(atmosphereColors.dayGround,daylight);ambient.intensity=THREE.MathUtils.lerp(.72,1.55,daylight);sunLight.color.copy(atmosphereColors.nightSun).lerp(atmosphereColors.daySun,daylight);sunLight.intensity=THREE.MathUtils.lerp(.035,2.45,daylight);habitatSun.intensity=THREE.MathUtils.lerp(.025,1.1,daylight);habitatSun.color.set(0xffd59a).lerp(atmosphereColors.nightAmbient,nightMix);dustMaterial.opacity=0;lightning.intensity=0;}
+if(insideHabitat){scene.background.copy(atmosphereColors.nightSky).lerp(habitatDaySky,daylight);scene.fog.color.copy(atmosphereColors.nightFog).lerp(atmosphereColors.dayFog,daylight);scene.fog.density=.0000007;ambient.color.copy(atmosphereColors.nightAmbient).lerp(atmosphereColors.dayAmbient,daylight);ambient.groundColor.copy(atmosphereColors.nightGround).lerp(atmosphereColors.dayGround,daylight);ambient.intensity=THREE.MathUtils.lerp(.72,2.15,daylight);sunLight.color.copy(atmosphereColors.nightSun).lerp(atmosphereColors.daySun,daylight);sunLight.intensity=THREE.MathUtils.lerp(.035,3.8,daylight);habitatSun.intensity=THREE.MathUtils.lerp(.025,2.0,daylight);habitatSun.color.set(0xffd59a).lerp(atmosphereColors.nightAmbient,nightMix);dustMaterial.opacity=0;lightning.intensity=0;}
 const stormPower=THREE.MathUtils.clamp(storm.stormIntensity||0,0,1);scene.fog.density=insideHabitat ? 0.0000007 :THREE.MathUtils.lerp(.00062,.00044,daylight)+stormPower*.00010;const outsideShield=Math.hypot(astronaut.position.x,astronaut.position.z)>shieldRadius-8,protectedByShield=!outsideShield;
 const shieldPulse=.5+.5*Math.sin(clock.elapsed*2.1);shieldMaterial.opacity=.045+stormPower*.025+shieldPulse*.012;shieldWire.material.opacity=.075+stormPower*.12+shieldPulse*.035;shieldMaterial.color.set(protectedByShield?0xffd34e:0xff8a45);
  // During night the shell fades out for a clear sky; within five metres it lights up as a warning.
