@@ -313,7 +313,7 @@ for(let i=0;i<idx.length;i+=3){
  for(let j=0;j<3;j++){const p=idx[i+j]*3;tri.push({x:pos[p],h:pos[p+1],z:pos[p+2]});}
  appendClippedWaterTriangle(tri,OCEAN_WATER_LEVEL,oceanPositions,oceanIndices,oceanDepths,OCEAN_WATER_LEVEL);
 }
-const oceanGeometry=new THREE.BufferGeometry();oceanGeometry.setAttribute('position',new THREE.Float32BufferAttribute(oceanPositions,3));oceanGeometry.setIndex(oceanIndices);oceanGeometry.computeVertexNormals();
+// Geometry is created below with the required aDepth attribute.
 // Dedicated lightweight ShaderMaterial: visible animated waves, shoreline-to-depth gradient and sun glints.
 const waterMaterials=[];
 function makeWaterMaterial(shallowHex,deepHex){
