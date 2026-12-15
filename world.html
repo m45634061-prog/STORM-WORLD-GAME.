@@ -17,6 +17,8 @@
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
 <script type="module">
 import * as THREE from 'three';
+import {GLTFLoader} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
+import {mergeGeometries} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/utils/BufferGeometryUtils.js';
 import {PlanetaryClock,PlanetWeatherSystem} from './js/planet/PlanetEnvironment.js';
 import {TEMPESTAS_4_CONFIG} from './js/planet/planet-config.js';
 import {createTempestasStarfield} from './js/planet/Starfield.js';
@@ -354,6 +356,16 @@ const leafMats=[0x356f3d,0x47894a,0x659b50,0x2e7566,0x819d50,0x477f79].map(c=>ne
 const leafHighlightMats=[0x6d9d54,0x88ad61,0x4f8b65].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:.9}));
 const blossomMats=[0xd98d9e,0xe1c17b,0xb9a0ce].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:.82}));
 let habitatSeed=24681357;const habitatRand=()=>{habitatSeed=(habitatSeed*1664525+1013904223)>>>0;return habitatSeed/4294967296;};
+ // Load the real leaf asset once; fallen leaves are merged into static geometry for performance.
+ const fallenLeafSources=[];
+ try{
+   const leafAsset=await new GLTFLoader().loadAsync('./models/leaf.glb');
+   leafAsset.scene.updateMatrixWorld(true);
+   leafAsset.scene.traverse(node=>{if(node.isMesh&&node.geometry&&node.material)fallenLeafSources.push({geometry:node.geometry,material:node.material,matrix:node.matrixWorld.clone()});});
+ }catch(error){console.warn('Fallen leaf model could not be loaded:',error);}
+ const fallenLeafBatches=new Map();
+ const fallenLeafDummy=new THREE.Object3D();
+
 const canopyGeo=new THREE.SphereGeometry(1,16,12),pineGeo=new THREE.ConeGeometry(1,1,16),branchGeo=new THREE.CylinderGeometry(.16,.34,1,8);
 function addTreeBranch(group,a,b,radius,material){const d=new THREE.Vector3().subVectors(b,a),mesh=new THREE.Mesh(new THREE.CylinderGeometry(radius*.48,radius,d.length(),7),material);mesh.position.copy(a).add(b).multiplyScalar(.5);mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());mesh.castShadow=true;group.add(mesh);}
 function makeHabitatTree(kind,scale,tint){
@@ -399,7 +411,34 @@ function makeHabitatTree(kind,scale,tint){
  if(habitatRand()>.82){const blossom=blossomMats[Math.floor(habitatRand()*blossomMats.length)];for(let j=0;j<4;j++){const flower=new THREE.Mesh(new THREE.SphereGeometry(.4*scale,9,7),blossom);flower.position.set((habitatRand()-.5)*6*scale,(tall+1+habitatRand()*2)*scale,(habitatRand()-.5)*6*scale);g.add(flower);}}
  return g;
 }
-for(let i=0;i<92;i++){const a=habitatRand()*Math.PI*2,r=125+Math.sqrt(habitatRand())*835,x=Math.cos(a)*r,z=Math.sin(a)*r;if(Math.hypot(x-355,z-265)<165||Math.hypot(x,z)<95)continue;const kind=Math.floor(habitatRand()*5),scale=.9+habitatRand()*.55,tree=makeHabitatTree(kind,scale,Math.floor(habitatRand()*leafMats.length));tree.position.set(x,0,z);tree.rotation.y=habitatRand()*Math.PI*2;habitatRoot.add(tree);}
+for(let i=0;i<92;i++){
+ const a=habitatRand()*Math.PI*2,r=125+Math.sqrt(habitatRand())*835,x=Math.cos(a)*r,z=Math.sin(a)*r;
+ if(Math.hypot(x-355,z-265)<165||Math.hypot(x,z)<95)continue;
+ const kind=Math.floor(habitatRand()*5),scale=.9+habitatRand()*.55,tree=makeHabitatTree(kind,scale,Math.floor(habitatRand()*leafMats.length));
+ tree.position.set(x,0,z);tree.rotation.y=habitatRand()*Math.PI*2;habitatRoot.add(tree);
+ // Scatter natural fallen leaves in an irregular carpet around each tree base.
+ if(fallenLeafSources.length){
+   const count=7+Math.floor(habitatRand()*7);
+   for(let li=0;li<count;li++){
+     const angle=habitatRand()*Math.PI*2,rad=Math.sqrt(habitatRand())*(5.5+scale*3.2);
+     fallenLeafDummy.position.set(x+Math.cos(angle)*rad,.035+habitatRand()*.018,z+Math.sin(angle)*rad);
+     fallenLeafDummy.rotation.set(-Math.PI/2+(habitatRand()-.5)*.22,habitatRand()*Math.PI*2,(habitatRand()-.5)*.18);
+     const leafScale=(.65+habitatRand()*.85)*scale;
+     fallenLeafDummy.scale.setScalar(leafScale);fallenLeafDummy.updateMatrix();
+     for(const source of fallenLeafSources){
+       const geometry=source.geometry.clone();geometry.applyMatrix4(source.matrix);geometry.applyMatrix4(fallenLeafDummy.matrix);
+       const key=source.material.uuid;
+       if(!fallenLeafBatches.has(key))fallenLeafBatches.set(key,{material:source.material,geometries:[]});
+       fallenLeafBatches.get(key).geometries.push(geometry);
+     }
+   }
+ }
+}
+for(const batch of fallenLeafBatches.values()){
+ const merged=mergeGeometries(batch.geometries,false);
+ for(const geometry of batch.geometries)geometry.dispose();
+ if(merged){const carpet=new THREE.Mesh(merged,batch.material);carpet.castShadow=false;carpet.receiveShadow=true;carpet.frustumCulled=true;habitatRoot.add(carpet);}
+}
 // Three cultivated fields with visible crop rows.
 const soilMat=new THREE.MeshStandardMaterial({color:0x72583a,roughness:1}),cropMat=new THREE.MeshStandardMaterial({color:0x7eb64e,roughness:.9});
 for(let field=0;field<3;field++){const fg=new THREE.Group();fg.position.set(-390+field*125,.015,-300);fg.rotation.y=(field-1)*.12;habitatRoot.add(fg);const soil=new THREE.Mesh(new THREE.BoxGeometry(88,.18,118),soilMat);soil.position.y=.02;fg.add(soil);for(let row=0;row<7;row++){for(let col=0;col<12;col++){const crop=new THREE.Mesh(new THREE.ConeGeometry(.72,3.4,5),cropMat);crop.position.set(-36+col*6,.18,-49+row*15);crop.rotation.z=(habitatRand()-.5)*.18;fg.add(crop);}}}
