@@ -490,23 +490,9 @@ innerWaterGeometry.setIndex(innerWaterIndices);innerWaterGeometry.computeVertexN
 const innerWaterMaterial=new THREE.MeshPhysicalMaterial({
  color:0x35c3d1,transparent:true,opacity:.82,roughness:.19,metalness:.035,
  clearcoat:.9,clearcoatRoughness:.12,reflectivity:.72,
- normalMap:crystalWaterNormal,normalScale:new THREE.Vector2(.34,.34),
+ normalMap:crystalWaterNormal,normalScale:new THREE.Vector2(.24,.24),
  side:THREE.DoubleSide,depthWrite:false
 });
-// Gentle vertex-level ripples make only the lake surface visibly move.
-innerWaterMaterial.userData.lakeTimeUniform={value:0};
-innerWaterMaterial.onBeforeCompile=shader=>{
- shader.uniforms.uLakeTime=innerWaterMaterial.userData.lakeTimeUniform;
- shader.vertexShader=shader.vertexShader.replace(
-  '#include <common>',
-  '#include <common>\\nuniform float uLakeTime;'
- );
- shader.vertexShader=shader.vertexShader.replace(
-  '#include <begin_vertex>',
-  '#include <begin_vertex>\\ntransformed.y += sin(position.x*0.075 + uLakeTime*1.25)*0.045 + cos(position.z*0.062 - uLakeTime*1.05)*0.035;'
- );
-};
-innerWaterMaterial.customProgramCacheKey=()=> 'storm-lake-ripples-v1';
 const innerLakes=new THREE.Mesh(innerWaterGeometry,innerWaterMaterial);
 innerLakes.receiveShadow=true;innerLakes.renderOrder=1;habitatRoot.add(innerLakes);
 function innerTerrainHeightAt(x,z){
@@ -792,7 +778,7 @@ document.addEventListener('mousemove',e=>{if(document.pointerLockElement!==rende
 document.addEventListener('keydown',e=>{if(['KeyW','KeyA','KeyS','KeyD','KeyB','Space','ShiftLeft','ShiftRight','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();if(e.code==='KeyB'&&!e.repeat){buildMode=!buildMode;buildGhost.visible=buildMode;$('buildHelp').textContent=buildMode?'1 منصة · 2 جدار · 3 برج · انقر للتثبيت':'1 منصة · 2 جدار · 3 برج · انقر للتثبيت';$('hint').textContent=buildMode?'وضع البناء: وجّه المؤشر وانقر للتثبيت':'تم إغلاق وضع البناء';}if(buildMode&&['Digit1','Digit2','Digit3'].includes(e.code)){buildType=Number(e.code.slice(5));const shapes=[new THREE.BoxGeometry(12,1,12),new THREE.BoxGeometry(12,6,1),new THREE.CylinderGeometry(1.5,2.2,12,8)];buildGhost.geometry.dispose();buildGhost.geometry=shapes[buildType-1];}keys.add(e.code);});
 document.addEventListener('keyup',e=>keys.delete(e.code));
 $('rocket').addEventListener('click',()=>{if(launchState)return;$('rocket').disabled=true;$('rocket').textContent='🚀 الصاروخ يغادر الغلاف الجوي...';launchVehicle.visible=true;launchFlame.visible=true;launchState={elapsed:0,startY:launchVehicle.position.y,baseFog:scene.fog.density};if(document.pointerLockElement===renderer.domElement)document.exitPointerLock();});
-function animate(){requestAnimationFrame(animate);const dt=Math.min(timer.getDelta(),.05),state=clock.update(dt);const storm=weather.update(dt,state);for(const wm of waterMaterials){wm.uniforms.uTime.value=clock.elapsed;if(wm.uniforms.uCamera)wm.uniforms.uCamera.value.copy(camera.position);if(wm.uniforms.uCamPos)wm.uniforms.uCamPos.value.copy(camera.position);}crystalWaterNormal.offset.x=(clock.elapsed*.028)%1;crystalWaterNormal.offset.y=(clock.elapsed*.019)%1;innerWaterMaterial.userData.lakeTimeUniform.value=clock.elapsed;
+function animate(){requestAnimationFrame(animate);const dt=Math.min(timer.getDelta(),.05),state=clock.update(dt);const storm=weather.update(dt,state);for(const wm of waterMaterials){wm.uniforms.uTime.value=clock.elapsed;if(wm.uniforms.uCamera)wm.uniforms.uCamera.value.copy(camera.position);if(wm.uniforms.uCamPos)wm.uniforms.uCamPos.value.copy(camera.position);}crystalWaterNormal.offset.x=(clock.elapsed*.012)%1;crystalWaterNormal.offset.y=(clock.elapsed*.008)%1;
 const grassShader=grassMaterial.userData.grassShader;if(grassShader)grassShader.uniforms.uGrassTime.value=clock.elapsed;if(Math.hypot(astronaut.position.x-grassCenterX,astronaut.position.z-grassCenterZ)>130)refreshGrass(astronaut.position.x,astronaut.position.z);
 if(Math.hypot(astronaut.position.x-clutterCenterX,astronaut.position.z-clutterCenterZ)>82)refreshGroundClutter(astronaut.position.x,astronaut.position.z);
 updateWindAnimation(clock.elapsed);
