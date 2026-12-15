@@ -433,22 +433,28 @@ const forestLoader=new GLTFLoader(),innerTreeModels={},animatedPlants=[],floraMo
 const innerTreeFiles=['birch-tree.glb','oak-tree.glb','cherry-blossom-tree.glb','apple-tree.glb','baobab-tree.glb','dead-tree.glb','autumn-tree.glb','barrel-cactus.glb','prickly-pear.glb','palm-tree.glb'];
 await Promise.all(innerTreeFiles.map(async file=>{try{const asset=await forestLoader.loadAsync('./models/'+file);innerTreeModels[file]=asset.scene;}catch(error){console.warn('Could not load flora model '+file,error);}}));
 let floraSeed=91357;const floraRandom=()=>{floraSeed=(floraSeed*1664525+1013904223)>>>0;return floraSeed/4294967296;};
+// Broad climate bands create coherent ecological regions instead of mixing unrelated species.
 const floraChoices={
  mountain:['dead-tree.glb','birch-tree.glb'],
- desert:['barrel-cactus.glb','prickly-pear.glb','palm-tree.glb'],
+ desert:['barrel-cactus.glb','prickly-pear.glb'],
  savanna:['baobab-tree.glb','dead-tree.glb'],
- forest:['oak-tree.glb','apple-tree.glb','cherry-blossom-tree.glb','birch-tree.glb','autumn-tree.glb']
+ forest:['oak-tree.glb','cherry-blossom-tree.glb','birch-tree.glb','autumn-tree.glb']
 };
-for(let attempt=0,placed=0;attempt<7000&&placed<420;attempt++){
- const angle=floraRandom()*Math.PI*2,radius=190+Math.sqrt(floraRandom())*(habitatRadius-260),x=Math.cos(angle)*radius,z=Math.sin(angle)*radius;
+for(let attempt=0,placed=0;attempt<14500&&placed<780;attempt++){
+ const angle=floraRandom()*Math.PI*2,radius=190+Math.pow(floraRandom(),1.12)*(habitatRadius-260),x=Math.cos(angle)*radius,z=Math.sin(angle)*radius;
  const terrain=sampleInnerTerrain(x,z);
  if(terrain.isRoad||terrain.height<0||terrain.height>42)continue;
- const choices=terrain.height>16?floraChoices.mountain:terrain.moisture<.35?floraChoices.desert:terrain.moisture<.65?floraChoices.savanna:floraChoices.forest;
- const file=choices[Math.floor(floraRandom()*choices.length)],source=innerTreeModels[file];if(!source)continue;
+ const climate=THREE.MathUtils.clamp(.5+.31*Math.cos(x*.0018-z*.0015)+.19*Math.sin((x+z)*.00115),0,1);
+ const oasis=climate<.34&&Math.sin(x*.0037+z*.0021)>.91;
+ let choices=terrain.height>16?floraChoices.mountain:climate<.34?(oasis?['palm-tree.glb']:floraChoices.desert):climate<.61?floraChoices.savanna:floraChoices.forest;
+ let file;
+ if(climate>.61&&floraRandom()<.13)file='apple-tree.glb';
+ else file=choices[Math.floor(floraRandom()*choices.length)];
+ const source=innerTreeModels[file];if(!source)continue;
  let info=floraModelInfo[file];
  if(!info){source.updateMatrixWorld(true);const bounds=new THREE.Box3().setFromObject(source);info=floraModelInfo[file]={height:Math.max(bounds.max.y-bounds.min.y,.01),minY:bounds.min.y};}
  const plant=new THREE.Group(),model=source.clone(true),height=info.height;
- const targetHeight=file.includes('palm')?24:terrain.height>16?18:terrain.moisture<.35?10:14;
+ const targetHeight=file.includes('palm')?24:terrain.height>16?18:climate<.34?10:14;
  const scale=targetHeight*(.78+floraRandom()*.42)/height;
  model.scale.setScalar(scale);model.position.y=-info.minY*scale;
  model.traverse(node=>{if(node.isMesh){node.castShadow=true;node.receiveShadow=true;}});
