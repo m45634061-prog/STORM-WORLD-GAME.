@@ -461,8 +461,81 @@ for(let iz=0;iz<innerSegments;iz++)for(let ix=0;ix<innerSegments;ix++){
  appendClippedWaterTriangle([p00,p01,p10],-1.5,innerWaterPositions,innerWaterIndices,innerWaterDepths,INNER_WATER_LEVEL);
  appendClippedWaterTriangle([p10,p01,p11],-1.5,innerWaterPositions,innerWaterIndices,innerWaterDepths,INNER_WATER_LEVEL);
 }
+
+function makeLakeWaterMaterial(){
+ const material=new THREE.ShaderMaterial({
+  transparent:true,depthWrite:false,side:THREE.DoubleSide,
+  uniforms:{
+   uTime:{value:0},uCamPos:{value:new THREE.Vector3()},
+   uSunDir:{value:new THREE.Vector3(0,.25,-1).normalize()},
+   uShallowColor:{value:new THREE.Color(0x1b6b88)},
+   uDeepColor:{value:new THREE.Color(0x031124)},
+   uSunColor:{value:new THREE.Color(0xffffff)}
+  },
+  vertexShader:`
+   attribute float aDepth;
+   uniform float uTime;
+   varying float vDepth;
+   varying vec3 vWorldPos;
+   void main(){
+    vDepth=aDepth;
+    vec3 p=position;
+    float shoreDamp=clamp(aDepth*.5,0.0,1.0);
+    float wave=sin(p.x*.4+uTime*2.0)*.15+cos(p.z*.35+uTime*1.6)*.15;
+    p.y+=wave*shoreDamp;
+    vec4 worldPosition=modelMatrix*vec4(p,1.0);
+    vWorldPos=worldPosition.xyz;
+    gl_Position=projectionMatrix*viewMatrix*worldPosition;
+   }`,
+  fragmentShader:`
+   uniform float uTime;
+   uniform vec3 uCamPos;
+   uniform vec3 uSunDir;
+   uniform vec3 uShallowColor;
+   uniform vec3 uDeepColor;
+   uniform vec3 uSunColor;
+   varying float vDepth;
+   varying vec3 vWorldPos;
+   vec3 getMicroNormal(vec2 p,float t){
+    vec2 n=vec2(0.0);
+    float amp=1.0,freq=1.2;
+    mat2 rot=mat2(.8,.6,-.6,.8);
+    for(int i=0;i<4;i++){
+     p=rot*p;
+     n.x+=cos(p.x*freq+t*(1.8+float(i)*.4))*amp*freq;
+     n.y+=-sin(p.y*freq*1.3-t*1.5)*amp*freq*1.3;
+     freq*=2.1;
+     amp*=.48;
+    }
+    return normalize(vec3(-n.x*.18,1.0,-n.y*.18));
+   }
+   void main(){
+    vec3 normal=getMicroNormal(vWorldPos.xz,uTime);
+    vec3 viewDir=normalize(uCamPos-vWorldPos);
+    float depthFactor=clamp(vDepth/3.5,0.0,1.0);
+    vec3 baseColor=mix(uShallowColor,uDeepColor,depthFactor);
+    vec3 halfDir=normalize(normalize(uSunDir)+viewDir);
+    float ndh=max(dot(normal,halfDir),0.0);
+    float sparkle=pow(ndh,35.0)*.45+pow(ndh,280.0)*3.5;
+    vec3 sunGlint=uSunColor*sparkle;
+    float fresnel=pow(1.0-max(dot(viewDir,normal),0.0),3.5);
+    vec3 skyRefl=vec3(.4,.7,.95)*fresnel*.55;
+    float foamNoise=sin(vWorldPos.x*2.5+uTime*3.0)*cos(vWorldPos.z*2.5-uTime*2.5);
+    float shoreFoam=1.0-smoothstep(0.0,.6,vDepth+foamNoise*.25);
+    vec3 foamColor=vec3(.85,.95,1.0)*shoreFoam*.85;
+    vec3 finalColor=baseColor+sunGlint+skyRefl+foamColor;
+    float alpha=mix(.75,.98,depthFactor);
+    gl_FragColor=vec4(finalColor,alpha);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+   }`
+ });
+ waterMaterials.push(material);
+ return material;
+}
+
 const innerWaterGeometry=new THREE.BufferGeometry();innerWaterGeometry.setAttribute('position',new THREE.Float32BufferAttribute(innerWaterPositions,3));innerWaterGeometry.setAttribute('aDepth',new THREE.Float32BufferAttribute(innerWaterDepths,1));innerWaterGeometry.setIndex(innerWaterIndices);innerWaterGeometry.computeVertexNormals();
-const innerWaterMaterial=makeWaterMaterial(0x68c8d1,0x041b2c);
+const innerWaterMaterial=makeLakeWaterMaterial();
 const innerLakes=new THREE.Mesh(innerWaterGeometry,innerWaterMaterial);innerLakes.receiveShadow=true;innerLakes.renderOrder=1;habitatRoot.add(innerLakes);
 function innerTerrainHeightAt(x,z){
  const gx=THREE.MathUtils.clamp((x+habitatRadius)/(2*habitatRadius)*innerSegments,0,innerSegments-1e-6);
@@ -719,7 +792,7 @@ document.addEventListener('mousemove',e=>{if(document.pointerLockElement!==rende
 document.addEventListener('keydown',e=>{if(['KeyW','KeyA','KeyS','KeyD','KeyB','Space','ShiftLeft','ShiftRight','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();if(e.code==='KeyB'&&!e.repeat){buildMode=!buildMode;buildGhost.visible=buildMode;$('buildHelp').textContent=buildMode?'1 منصة · 2 جدار · 3 برج · انقر للتثبيت':'1 منصة · 2 جدار · 3 برج · انقر للتثبيت';$('hint').textContent=buildMode?'وضع البناء: وجّه المؤشر وانقر للتثبيت':'تم إغلاق وضع البناء';}if(buildMode&&['Digit1','Digit2','Digit3'].includes(e.code)){buildType=Number(e.code.slice(5));const shapes=[new THREE.BoxGeometry(12,1,12),new THREE.BoxGeometry(12,6,1),new THREE.CylinderGeometry(1.5,2.2,12,8)];buildGhost.geometry.dispose();buildGhost.geometry=shapes[buildType-1];}keys.add(e.code);});
 document.addEventListener('keyup',e=>keys.delete(e.code));
 $('rocket').addEventListener('click',()=>{if(launchState)return;$('rocket').disabled=true;$('rocket').textContent='🚀 الصاروخ يغادر الغلاف الجوي...';launchVehicle.visible=true;launchFlame.visible=true;launchState={elapsed:0,startY:launchVehicle.position.y,baseFog:scene.fog.density};if(document.pointerLockElement===renderer.domElement)document.exitPointerLock();});
-function animate(){requestAnimationFrame(animate);const dt=Math.min(timer.getDelta(),.05),state=clock.update(dt);const storm=weather.update(dt,state);for(const wm of waterMaterials){wm.uniforms.uTime.value=clock.elapsed;wm.uniforms.uCamera.value.copy(camera.position);}
+function animate(){requestAnimationFrame(animate);const dt=Math.min(timer.getDelta(),.05),state=clock.update(dt);const storm=weather.update(dt,state);for(const wm of waterMaterials){wm.uniforms.uTime.value=clock.elapsed;if(wm.uniforms.uCamera)wm.uniforms.uCamera.value.copy(camera.position);if(wm.uniforms.uCamPos)wm.uniforms.uCamPos.value.copy(camera.position);}
 const grassShader=grassMaterial.userData.grassShader;if(grassShader)grassShader.uniforms.uGrassTime.value=clock.elapsed;if(Math.hypot(astronaut.position.x-grassCenterX,astronaut.position.z-grassCenterZ)>130)refreshGrass(astronaut.position.x,astronaut.position.z);
 if(Math.hypot(astronaut.position.x-clutterCenterX,astronaut.position.z-clutterCenterZ)>82)refreshGroundClutter(astronaut.position.x,astronaut.position.z);
 updateWindAnimation(clock.elapsed);
@@ -744,7 +817,7 @@ const daySeconds=TEMPESTAS_4_CONFIG.timeModel.gameplayDayMinutes*60,monthSeconds
 // Drive surface lighting from the planetary clock: 12:00 is full daylight.
 // The former orbital-vector remap could show darkness while the clock displayed daytime.
 const solarPhase=(state.hour-6)*(Math.PI/12);
-sunDir.set(Math.cos(solarPhase),Math.sin(solarPhase),0).normalize();for(const wm of waterMaterials)wm.uniforms.uSunDir.value.copy(sunDir);
+sunDir.set(Math.cos(solarPhase),Math.sin(solarPhase),0).normalize();for(const wm of waterMaterials){if(wm.uniforms.uSunDir)wm.uniforms.uSunDir.value.copy(sunDir);}
 const daylight=THREE.MathUtils.smoothstep(state.hour,5.5,7.0)*(1-THREE.MathUtils.smoothstep(state.hour,17.0,18.5)),nightMix=1-daylight;
 
 scene.background.copy(atmosphereColors.nightSky).lerp(atmosphereColors.daySky,daylight);
