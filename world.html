@@ -486,7 +486,10 @@ function makeLakeWaterMaterial(){
     float phase1=p.x*.026+p.z*.012+uTime*1.15;
     float phase2=p.z*.021-p.x*.009-uTime*.88;
     float phase3=(p.x+p.z)*.014+uTime*.62;
-    float wave=sin(phase1)*.34+cos(phase2)*.24+sin(phase3)*.16;
+    // Stronger layered displacement makes the surface visibly roll from the third-person camera.
+    float ripple1=sin(p.x*.082+p.z*.047+uTime*2.35)*.10;
+    float ripple2=cos(p.z*.067-p.x*.039-uTime*1.85)*.08;
+    float wave=sin(phase1)*.78+cos(phase2)*.52+sin(phase3)*.30+ripple1+ripple2;
     p.y+=wave*shoreDamp;
     vec4 worldPosition=modelMatrix*vec4(p,1.0);
     vWorldPos=worldPosition.xyz;
@@ -531,7 +534,13 @@ function makeLakeWaterMaterial(){
     float shoreBand=1.0-smoothstep(.12,1.05,vDepth+foamNoise*.42);
     float foamFlicker=.62+.38*sin(vWorldPos.x*.16+vWorldPos.z*.11+uTime*3.2);
     vec3 foamColor=vec3(.82,.94,1.0)*shoreBand*foamFlicker*.72;
-    vec3 finalColor=baseColor+sunGlint+skyRefl+foamColor;
+    // Animated reflected wave ribbons remain visible in cloudy light and at dusk.
+    float travelA=sin(vWorldPos.x*.052+vWorldPos.z*.031+uTime*1.65);
+    float travelB=cos(vWorldPos.z*.061-vWorldPos.x*.024-uTime*1.28);
+    float waveRibbons=pow(max(0.0,travelA*.5+travelB*.5),5.0);
+    float shimmer=.5+.5*sin(vWorldPos.x*.11-vWorldPos.z*.073+uTime*2.8);
+    vec3 movingReflection=vec3(.16,.48,.62)*(waveRibbons*.22+shimmer*.045)*smoothstep(0.0,1.2,vDepth);
+    vec3 finalColor=baseColor+sunGlint+skyRefl+foamColor+movingReflection;
     float alpha=mix(.75,.98,depthFactor);
     gl_FragColor=vec4(finalColor,alpha);
     #include <tonemapping_fragment>
