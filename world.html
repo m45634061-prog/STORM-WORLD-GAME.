@@ -488,7 +488,7 @@ innerWaterGeometry.setAttribute('aDepth',new THREE.Float32BufferAttribute(innerW
 innerWaterGeometry.setIndex(innerWaterIndices);innerWaterGeometry.computeVertexNormals();
 // Reuse the already-tested water shader so lake surfaces compile reliably.
 const innerWaterMaterial=new THREE.MeshPhysicalMaterial({
- color:0x35c3d1,transparent:true,opacity:.82,roughness:.19,metalness:.035,
+ color:0x168bd2,transparent:true,opacity:.62,roughness:.19,metalness:.035,
  clearcoat:.9,clearcoatRoughness:.12,reflectivity:.72,
  normalMap:crystalWaterNormal,normalScale:new THREE.Vector2(.24,.24),
  side:THREE.DoubleSide,depthWrite:false
