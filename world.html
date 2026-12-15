@@ -536,9 +536,11 @@ placePlayerAtSpawn();
 const grassBladeGeometry=new THREE.BufferGeometry();
 grassBladeGeometry.setAttribute('position',new THREE.Float32BufferAttribute([
   -.10,0,0, .10,0,0, .018,1,0,
-  0,0,-.10, 0,0,.10, 0,1,.018
+  0,0,-.10, 0,0,.10, 0,.78,.018,
+  -.07,0,-.07, .07,0,.07, -.025,.62,.025,
+  .07,0,-.07, -.07,0,.07, .025,.88,.025
 ],3));
-grassBladeGeometry.setAttribute('color',new THREE.Float32BufferAttribute([1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],3));
+grassBladeGeometry.setAttribute('color',new THREE.Float32BufferAttribute(new Array(36).fill(1),3));
 grassBladeGeometry.computeVertexNormals();
 // Basic material prevents the grass from going black in shadow-heavy planetary lighting.
 const grassMaterial=new THREE.MeshBasicMaterial({color:0xffffff,vertexColors:true,side:THREE.DoubleSide});
@@ -566,19 +568,34 @@ function refreshGrass(cx,cz){
     const x=cx+Math.cos(angle)*radius,z=cz+Math.sin(angle)*radius,r=Math.hypot(x,z);
     const [land,green]=sampleGeography(x,z);
     if(land<.58)continue;
-    let y;
+    let y,biomeHeight=1,biomeColor;
     if(r<habitatRadius-35){
       const local=sampleInnerTerrain(x,z);
       if(local.height<0||local.height>26||local.moisture<.22||local.isRoad)continue;
       y=baseLevel+.16+innerTerrainHeightAt(x,z);
-    }else{if(green<.40)continue;y=surfaceHeightAt(x,z);}
-    const height=.32+grassRandom()*.16;
+      const patch=noise(x*.018+83,z*.018-47);
+      if(local.height>18){biomeHeight=.34+patch*.34;biomeColor=[.34,.43,.20];}
+      else if(local.moisture<.35){biomeHeight=.28+patch*.34;biomeColor=[.49,.55,.25];}
+      else if(local.moisture<.70){biomeHeight=.62+patch*.72;biomeColor=[.34,.57,.17];}
+      else{biomeHeight=1.05+patch*1.35;biomeColor=[.19,.48,.12];}
+      // Leave natural bare-soil gaps in dry regions; wetter meadows stay fuller.
+      if(local.moisture<.35&&grassRandom()>.48)continue;
+      if(local.moisture>=.70&&grassRandom()>.88)continue;
+    }else{
+      if(green<.40)continue;
+      y=surfaceHeightAt(x,z);
+      const patch=noise(x*.012+19,z*.012-61);
+      biomeHeight=.62+green*1.15+patch*.72;
+      biomeColor=[.18+green*.08,.43+green*.20,.10+green*.035];
+    }
+    const height=biomeHeight*(.72+grassRandom()*.62);
+    const width=.62+grassRandom()*.58;
     grassDummy.position.set(x,y+.018,z);
     grassDummy.rotation.set(0,grassRandom()*Math.PI,0);
-    grassDummy.scale.set(.58+grassRandom()*.28,height,.58+grassRandom()*.28);
+    grassDummy.scale.set(width,height,width);
     grassDummy.updateMatrix();grassField.setMatrixAt(placed,grassDummy.matrix);
-    const shade=.82+grassRandom()*.28;
-    grassColor.setRGB(.20*shade,.53*shade,.105*shade);
+    const shade=.78+grassRandom()*.38;
+    grassColor.setRGB(biomeColor[0]*shade,biomeColor[1]*shade,biomeColor[2]*shade);
     grassField.setColorAt(placed,grassColor);
     placed++;
   }
