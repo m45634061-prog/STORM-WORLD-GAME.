@@ -318,6 +318,16 @@ function updateMinecraftMap(){
  mapCtx.strokeStyle='rgba(190,235,224,.13)';mapCtx.lineWidth=1;mapCtx.setLineDash([4,7]);mapCtx.beginPath();for(let i=1;i<4;i++){const p=i*w/4;mapCtx.moveTo(p,0);mapCtx.lineTo(p,h);mapCtx.moveTo(0,p);mapCtx.lineTo(w,p);}mapCtx.stroke();mapCtx.setLineDash([]);
  mapCtx.restore();
  const scaleDistance=Math.pow(10,Math.floor(Math.log10(half*.55))),choices=[1,2,5,10],unit=choices.reduce((best,n)=>n*scaleDistance<=half*.62?n*scaleDistance:best,scaleDistance),scaleWidth=Math.max(24,unit/(2*half)*w),scale=$('mapScale');scale.firstElementChild.style.width=scaleWidth+'px';scale.lastElementChild.textContent=unit>=1000?(unit/1000)+' km':unit+' m';
+ // Player field of view, always aligned with the direction the astronaut is facing.
+ const cx=w/2,cy=h/2,viewRadius=Math.min(w,h)*.23,viewHalfAngle=Math.PI/5;
+ mapCtx.save();mapCtx.fillStyle='rgba(91,244,218,.13)';mapCtx.strokeStyle='rgba(126,255,226,.38)';mapCtx.lineWidth=Math.max(1,w/500);
+ mapCtx.beginPath();mapCtx.moveTo(cx,cy);mapCtx.arc(cx,cy,viewRadius,-Math.PI/2-viewHalfAngle,-Math.PI/2+viewHalfAngle);mapCtx.closePath();mapCtx.fill();mapCtx.stroke();
+ // POI projection uses the same player-centred, heading-up map transform.
+ const plotPOI=(x,z,color,shape,label)=>{const dx=x-px,dz=z-pz,right=dx*cs-dz*sn,forward=dx*sn+dz*cs,mx=(right/(2*half)+.5)*w,my=(.5-forward/(2*half))*h;if(mx<5||my<5||mx>w-5||my>h-5)return;mapCtx.fillStyle=color;mapCtx.strokeStyle='rgba(4,18,23,.95)';mapCtx.lineWidth=Math.max(1,w/600);mapCtx.beginPath();if(shape==='diamond'){mapCtx.moveTo(mx,my-5);mapCtx.lineTo(mx+5,my);mapCtx.lineTo(mx,my+5);mapCtx.lineTo(mx-5,my);}else if(shape==='square'){mapCtx.rect(mx-4,my-4,8,8);}else{mapCtx.arc(mx,my,4.5,0,Math.PI*2);}mapCtx.closePath();mapCtx.fill();mapCtx.stroke();if(expanded){mapCtx.font='12px Arial';mapCtx.fillStyle='#f3fff9';mapCtx.shadowColor='#001';mapCtx.shadowBlur=3;mapCtx.fillText(label,mx+8,my-7);mapCtx.shadowBlur=0;}};
+ for(const node of resourceNodes)plotPOI(node.position.x,node.position.z,'#62ffe2','diamond','بلورة طاقة');
+ for(let i=0;i<buildings.length;i++)plotPOI(buildings[i].position.x,buildings[i].position.z,'#ffd27a','square','مبنى');
+ plotPOI(38,0,'#ff9c70','circle','موقع الصاروخ');
+ mapCtx.restore();
  const north=$('mapNorth');north.style.transform='rotate('+(-yaw*180/Math.PI)+'deg)';north.style.transformOrigin='center';
 }
 // The minimap renders the original world scene from a vertical satellite camera.
