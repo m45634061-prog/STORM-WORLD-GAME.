@@ -358,27 +358,38 @@ const canopyGeo=new THREE.SphereGeometry(1,16,12),pineGeo=new THREE.ConeGeometry
 function addTreeBranch(group,a,b,radius,material){const d=new THREE.Vector3().subVectors(b,a),mesh=new THREE.Mesh(new THREE.CylinderGeometry(radius*.48,radius,d.length(),7),material);mesh.position.copy(a).add(b).multiplyScalar(.5);mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());mesh.castShadow=true;group.add(mesh);}
 function makeHabitatTree(kind,scale,tint){
  const g=new THREE.Group(),tall=(kind===1?22:kind===3?18:14+habitatRand()*5),trunkMat=kind===1?barkLightMat:treeTrunkMat;
- const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.34*scale,.82*scale,tall*scale,11),trunkMat);trunk.position.y=tall*scale/2;trunk.castShadow=true;g.add(trunk);
+ // Different trunk silhouettes: upright, leaning and naturally crooked.
+ const bendX=(kind===1?(habitatRand()-.5)*7:(habitatRand()-.5)*2.8)*scale;
+ const bendZ=(kind===1?(habitatRand()-.5)*7:(habitatRand()-.5)*2.8)*scale;
+ const swayX=(kind===1?1.7:.45)*scale,swayZ=(kind===1?1.5:.4)*scale;
+ const trunkPoint=t=>new THREE.Vector3(bendX*t+swayX*Math.sin(t*Math.PI*2.1)*t,tall*scale*t,bendZ*t+swayZ*Math.sin(t*Math.PI*1.7)*t);
+ // Broad, tapered trunks made from connected curved sections.
+ for(let seg=0;seg<9;seg++){
+   const t0=seg/9,t1=(seg+1)/9,a=trunkPoint(t0),b=trunkPoint(t1);
+   const radiusBottom=(1.02-.43*t0)*scale*(1+(kind===3?.18:0)),radiusTop=(1.02-.43*t1)*scale*(1+(kind===3?.18:0));
+   const d=new THREE.Vector3().subVectors(b,a),piece=new THREE.Mesh(new THREE.CylinderGeometry(radiusTop,radiusBottom,d.length()+.08,12),trunkMat);
+   piece.position.copy(a).add(b).multiplyScalar(.5);piece.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());piece.castShadow=true;piece.receiveShadow=true;g.add(piece);
+ }
  const mat=leafMats[tint%leafMats.length],highlight=leafHighlightMats[tint%leafHighlightMats.length];
  if(kind===2){
-   for(let k=0;k<4;k++){const h=(tall*.48+k*tall*.17)*scale,c=new THREE.Mesh(pineGeo,mat);c.position.y=h+2.4*scale;c.scale.set((4.7-k*.75)*scale,5.7*scale,(4.7-k*.75)*scale);c.castShadow=true;g.add(c);}
+   for(let k=0;k<4;k++){const h=(tall*.48+k*tall*.17)*scale,c=new THREE.Mesh(pineGeo,mat),p=trunkPoint(h/(tall*scale));c.position.copy(p);c.position.y+=2.4*scale;c.scale.set((5.8-k*.85)*scale,6.8*scale,(5.8-k*.85)*scale);c.castShadow=true;g.add(c);}
  }else if(kind===4){
-   const crown=new THREE.Mesh(canopyGeo,mat);crown.position.y=(tall+1.8)*scale;crown.scale.set(2.1*scale,2.7*scale,2.1*scale);g.add(crown);
-   for(let j=0;j<8;j++){const a=j*Math.PI/4,dir=new THREE.Vector3(Math.cos(a),.25+habitatRand()*.22,Math.sin(a)),end=new THREE.Vector3(Math.cos(a)*5.8*scale,(tall+1.2)*scale,Math.sin(a)*5.8*scale);addTreeBranch(g,new THREE.Vector3(0,tall*.82*scale,0),end,.24*scale,trunkMat);const frond=new THREE.Mesh(canopyGeo,leafMats[(tint+j)%leafMats.length]);frond.position.copy(end).add(new THREE.Vector3(0,-.6*scale,0));frond.scale.set(2.8*scale,1.15*scale,1.35*scale);frond.rotation.y=a;frond.rotation.z=-dir.x*.25;g.add(frond);}
+   const crown=new THREE.Mesh(canopyGeo,mat),top=trunkPoint(1);crown.position.copy(top);crown.position.y+=1.8*scale;crown.scale.set(2.8*scale,3.2*scale,2.8*scale);g.add(crown);
+   for(let j=0;j<8;j++){const a=j*Math.PI/4,dir=new THREE.Vector3(Math.cos(a),.25+habitatRand()*.22,Math.sin(a)),end=top.clone().add(new THREE.Vector3(Math.cos(a)*7.2*scale,1.2*scale,Math.sin(a)*7.2*scale));addTreeBranch(g,trunkPoint(.82),end,.42*scale,trunkMat);const frond=new THREE.Mesh(canopyGeo,leafMats[(tint+j)%leafMats.length]);frond.position.copy(end).add(new THREE.Vector3(0,-.6*scale,0));frond.scale.set(3.8*scale,1.25*scale,1.8*scale);frond.rotation.y=a;frond.rotation.z=-dir.x*.25;g.add(frond);}
  }else{
-   const branchCount=kind===1?7:5;
-   for(let j=0;j<branchCount;j++){const a=j*Math.PI*2/branchCount+habitatRand()*.25,h=(tall*.48+habitatRand()*tall*.28)*scale,len=(kind===3?5.2:3.2+habitatRand()*1.8)*scale;const base=new THREE.Vector3(Math.cos(a)*.18*scale,h,Math.sin(a)*.18*scale),tip=new THREE.Vector3(Math.cos(a)*len,h+(.8+habitatRand()*1.7)*scale,Math.sin(a)*len);addTreeBranch(g,base,tip,.27*scale,trunkMat);
-     const clusters=kind===3?3:2;
-     for(let c=0;c<clusters;c++){const f=.45+c*.25,clump=new THREE.Mesh(canopyGeo,c%2?highlight:mat);clump.position.copy(base).lerp(tip,f);clump.position.y+=1.4*scale+habitatRand()*1.1*scale;const r=(kind===3?2.5:2.7+habitatRand()*1.3)*scale;clump.scale.set(r*(.85+habitatRand()*.35),r*(.72+habitatRand()*.35),r*(.85+habitatRand()*.35));clump.castShadow=true;g.add(clump);}
+   const branchCount=kind===1?9:kind===3?7:6;
+   for(let j=0;j<branchCount;j++){const a=j*Math.PI*2/branchCount+habitatRand()*.25,h=(tall*.43+habitatRand()*tall*.3)*scale,len=(kind===3?7.2:4.2+habitatRand()*2.3)*scale,base=trunkPoint(h/(tall*scale)),tip=base.clone().add(new THREE.Vector3(Math.cos(a)*len,(.8+habitatRand()*2.1)*scale,Math.sin(a)*len));addTreeBranch(g,base,tip,(kind===3?.48:.36)*scale,trunkMat);
+     const clusters=kind===3?4:kind===1?3:2;
+     for(let c=0;c<clusters;c++){const f=.42+c*.22,clump=new THREE.Mesh(canopyGeo,c%2?highlight:mat);clump.position.copy(base).lerp(tip,f);clump.position.y+=1.7*scale+habitatRand()*1.3*scale;const rr=(kind===3?3.6:kind===1?3.1:3.2+habitatRand()*1.5)*scale;clump.scale.set(rr*(.9+habitatRand()*.4),rr*(.75+habitatRand()*.4),rr*(.9+habitatRand()*.4));clump.castShadow=true;g.add(clump);}
    }
-   const crownCount=kind===3?7:5;
-   for(let j=0;j<crownCount;j++){const a=j*Math.PI*2/crownCount,rad=(kind===3?3.2:2.2+habitatRand()*1.5)*scale,c=new THREE.Mesh(canopyGeo,j%3===0?highlight:mat);c.position.set(Math.cos(a)*rad,(tall+1.1+habitatRand()*1.5)*scale,Math.sin(a)*rad);const r=(kind===3?2.8:3.1+habitatRand()*1.2)*scale;c.scale.set(r,r*(.78+habitatRand()*.22),r);c.castShadow=true;g.add(c);}
-   const top=new THREE.Mesh(canopyGeo,mat);top.position.y=(tall+2.2)*scale;top.scale.set((kind===3?4.2:3.5)*scale,3.2*scale,(kind===3?4.2:3.5)*scale);top.castShadow=true;g.add(top);
+   const crownCount=kind===3?9:kind===1?7:6,top=trunkPoint(1);
+   for(let j=0;j<crownCount;j++){const a=j*Math.PI*2/crownCount,rad=(kind===3?4.5:kind===1?3.6:2.8+habitatRand()*1.7)*scale,c=new THREE.Mesh(canopyGeo,j%3===0?highlight:mat);c.position.set(top.x+Math.cos(a)*rad,top.y+(1.1+habitatRand()*1.5)*scale,top.z+Math.sin(a)*rad);const rr=(kind===3?3.8:kind===1?3.5:3.3+habitatRand()*1.3)*scale;c.scale.set(rr,rr*(.8+habitatRand()*.24),rr);c.castShadow=true;g.add(c);}
+   const topCanopy=new THREE.Mesh(canopyGeo,mat);topCanopy.position.copy(top);topCanopy.position.y+=2.2*scale;topCanopy.scale.set((kind===3?5.2:kind===1?4.4:3.8)*scale,3.6*scale,(kind===3?5.2:kind===1?4.4:3.8)*scale);topCanopy.castShadow=true;g.add(topCanopy);
  }
- if(habitatRand()>.82){const blossom=blossomMats[Math.floor(habitatRand()*blossomMats.length)];for(let j=0;j<4;j++){const flower=new THREE.Mesh(new THREE.SphereGeometry(.34*scale,9,7),blossom);flower.position.set((habitatRand()-.5)*5*scale,(tall+1+habitatRand()*2)*scale,(habitatRand()-.5)*5*scale);g.add(flower);}}
+ if(habitatRand()>.82){const blossom=blossomMats[Math.floor(habitatRand()*blossomMats.length)];for(let j=0;j<4;j++){const flower=new THREE.Mesh(new THREE.SphereGeometry(.4*scale,9,7),blossom);flower.position.set((habitatRand()-.5)*6*scale,(tall+1+habitatRand()*2)*scale,(habitatRand()-.5)*6*scale);g.add(flower);}}
  return g;
 }
-for(let i=0;i<92;i++){const a=habitatRand()*Math.PI*2,r=125+Math.sqrt(habitatRand())*835,x=Math.cos(a)*r,z=Math.sin(a)*r;if(Math.hypot(x-355,z-265)<165||Math.hypot(x,z)<95)continue;const kind=Math.floor(habitatRand()*5),scale=.95+habitatRand()*.4,tree=makeHabitatTree(kind,scale,Math.floor(habitatRand()*leafMats.length));tree.position.set(x,0,z);tree.rotation.y=habitatRand()*Math.PI*2;habitatRoot.add(tree);}
+for(let i=0;i<92;i++){const a=habitatRand()*Math.PI*2,r=125+Math.sqrt(habitatRand())*835,x=Math.cos(a)*r,z=Math.sin(a)*r;if(Math.hypot(x-355,z-265)<165||Math.hypot(x,z)<95)continue;const kind=Math.floor(habitatRand()*5),scale=.9+habitatRand()*.55,tree=makeHabitatTree(kind,scale,Math.floor(habitatRand()*leafMats.length));tree.position.set(x,0,z);tree.rotation.y=habitatRand()*Math.PI*2;habitatRoot.add(tree);}
 // Three cultivated fields with visible crop rows.
 const soilMat=new THREE.MeshStandardMaterial({color:0x72583a,roughness:1}),cropMat=new THREE.MeshStandardMaterial({color:0x7eb64e,roughness:.9});
 for(let field=0;field<3;field++){const fg=new THREE.Group();fg.position.set(-390+field*125,.015,-300);fg.rotation.y=(field-1)*.12;habitatRoot.add(fg);const soil=new THREE.Mesh(new THREE.BoxGeometry(88,.18,118),soilMat);soil.position.y=.02;fg.add(soil);for(let row=0;row<7;row++){for(let col=0;col<12;col++){const crop=new THREE.Mesh(new THREE.ConeGeometry(.72,3.4,5),cropMat);crop.position.set(-36+col*6,.18,-49+row*15);crop.rotation.z=(habitatRand()-.5)*.18;fg.add(crop);}}}
