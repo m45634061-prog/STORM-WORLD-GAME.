@@ -348,7 +348,7 @@ const innerRoadCurve=new THREE.CatmullRomCurve3([
  new THREE.Vector3(20,0,30),new THREE.Vector3(140,0,120),
  new THREE.Vector3(200,0,-80)
 ],false,'centripetal');
-const innerRoadPoints=innerRoadCurve.getPoints(300);
+const innerRoadPoints=innerRoadCurve.getPoints(48);
 function innerRoadDistance(x,z){
  let best=Infinity;
  for(let i=1;i<innerRoadPoints.length;i++){
