@@ -454,12 +454,15 @@ const habitatGround=new THREE.Mesh(innerGeometry,new THREE.MeshStandardMaterial(
 habitatGround.receiveShadow=true;habitatRoot.add(habitatGround);
 // Calm crystal-clear freshwater lakes, clipped to each natural low basin.
 const innerWaterPositions=[],innerWaterIndices=[],innerWaterDepths=[];
+const innerRow=innerSegments+1,innerStep=2*habitatRadius/innerSegments;
+// Reuse the already-built terrain height grid; never resample procedural noise for lake clipping.
 for(let iz=0;iz<innerSegments;iz++)for(let ix=0;ix<innerSegments;ix++){
- const x0=-habitatRadius+2*habitatRadius*ix/innerSegments,z0=-habitatRadius+2*habitatRadius*iz/innerSegments;
- const x1=-habitatRadius+2*habitatRadius*(ix+1)/innerSegments,z1=-habitatRadius+2*habitatRadius*(iz+1)/innerSegments;
+ const x0=-habitatRadius+innerStep*ix,z0=-habitatRadius+innerStep*iz;
+ const x1=x0+innerStep,z1=z0+innerStep;
  if(Math.hypot((x0+x1)*.5,(z0+z1)*.5)>=habitatRadius-8)continue;
- const p00={x:x0,z:z0,h:sampleInnerTerrain(x0,z0).height},p10={x:x1,z:z0,h:sampleInnerTerrain(x1,z0).height};
- const p01={x:x0,z:z1,h:sampleInnerTerrain(x0,z1).height},p11={x:x1,z:z1,h:sampleInnerTerrain(x1,z1).height};
+ const h00=innerPositions[(iz*innerRow+ix)*3+1],h10=innerPositions[(iz*innerRow+ix+1)*3+1];
+ const h01=innerPositions[((iz+1)*innerRow+ix)*3+1],h11=innerPositions[((iz+1)*innerRow+ix+1)*3+1];
+ const p00={x:x0,z:z0,h:h00},p10={x:x1,z:z0,h:h10},p01={x:x0,z:z1,h:h01},p11={x:x1,z:z1,h:h11};
  appendClippedWaterTriangle([p00,p01,p10],INNER_WATER_LEVEL,innerWaterPositions,innerWaterIndices,innerWaterDepths,INNER_WATER_LEVEL);
  appendClippedWaterTriangle([p10,p01,p11],INNER_WATER_LEVEL,innerWaterPositions,innerWaterIndices,innerWaterDepths,INNER_WATER_LEVEL);
 }
