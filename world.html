@@ -484,12 +484,74 @@ innerWaterGeometry.setAttribute('position',new THREE.Float32BufferAttribute(inne
 const innerWaterUV=[];
 for(let i=0;i<innerWaterPositions.length;i+=3)innerWaterUV.push(innerWaterPositions[i]/140,innerWaterPositions[i+2]/140);
 innerWaterGeometry.setAttribute('uv',new THREE.Float32BufferAttribute(innerWaterUV,2));
+innerWaterGeometry.setAttribute('aDepth',new THREE.Float32BufferAttribute(innerWaterDepths,1));
 innerWaterGeometry.setIndex(innerWaterIndices);innerWaterGeometry.computeVertexNormals();
-const innerWaterMaterial=new THREE.MeshPhysicalMaterial({
- color:0x38bce9,transparent:true,opacity:.64,roughness:.14,metalness:.015,
- ior:1.333,reflectivity:.92,clearcoat:1,clearcoatRoughness:.09,
- normalMap:crystalWaterNormal,normalScale:new THREE.Vector2(.17,.17),
- side:THREE.DoubleSide,depthWrite:false
+// Dedicated lake shader: layered wind ripples, soft turquoise shallows and moving sun glints.
+const innerWaterMaterial=new THREE.ShaderMaterial({
+ transparent:true,depthWrite:false,side:THREE.DoubleSide,
+ uniforms:{
+  uTime:{value:0},uCamera:{value:new THREE.Vector3()},
+  uSunDir:{value:new THREE.Vector3(.35,.82,.42)},
+  uShallow:{value:new THREE.Color(0x8de8e8)},
+  uMid:{value:new THREE.Color(0x25b9d5)},
+  uDeep:{value:new THREE.Color(0x087da9)}
+ },
+ vertexShader:`
+  attribute float aDepth;
+  varying float vDepth;
+  varying vec3 vWorldPos;
+  void main(){
+   vDepth=aDepth;
+   vec4 world=modelMatrix*vec4(position,1.0);
+   vWorldPos=world.xyz;
+   gl_Position=projectionMatrix*viewMatrix*world;
+  }`,
+ fragmentShader:`
+  uniform float uTime;
+  uniform vec3 uCamera;
+  uniform vec3 uSunDir;
+  uniform vec3 uShallow;
+  uniform vec3 uMid;
+  uniform vec3 uDeep;
+  varying float vDepth;
+  varying vec3 vWorldPos;
+  void main(){
+   vec2 p=vWorldPos.xz;
+   float t=uTime;
+   float a=sin(dot(p,vec2(.030,.018))+t*1.15);
+   float b=sin(dot(p,vec2(-.021,.034))-t*.82+1.7);
+   float c=sin(dot(p,vec2(.057,-.043))+t*1.42+2.4);
+   float d=sin(dot(p,vec2(.012,.071))-t*.63);
+   vec2 grad=vec2(
+    .030*cos(dot(p,vec2(.030,.018))+t*1.15)
+    -.021*cos(dot(p,vec2(-.021,.034))-t*.82+1.7)
+    +.057*cos(dot(p,vec2(.057,-.043))+t*1.42+2.4)
+    +.012*cos(dot(p,vec2(.012,.071))-t*.63),
+    .018*cos(dot(p,vec2(.030,.018))+t*1.15)
+    +.034*cos(dot(p,vec2(-.021,.034))-t*.82+1.7)
+    -.043*cos(dot(p,vec2(.057,-.043))+t*1.42+2.4)
+    +.071*cos(dot(p,vec2(.012,.071))-t*.63)
+   );
+   float ripple=(a*.34+b*.27+c*.22+d*.17);
+   vec3 N=normalize(vec3(-grad.x*1.65,1.0,-grad.y*1.65));
+   vec3 V=normalize(uCamera-vWorldPos);
+   vec3 L=normalize(uSunDir);
+   vec3 H=normalize(L+V);
+   float depth=smoothstep(.0,5.0,vDepth);
+   vec3 water=mix(uShallow,uMid,smoothstep(.15,2.8,vDepth));
+   water=mix(water,uDeep,depth*.68);
+   water+=vec3(.018,.045,.052)*ripple;
+   float fresnel=pow(1.0-max(dot(N,V),0.0),3.0);
+   float sparkle=pow(max(dot(N,H),0.0),110.0);
+   float sheen=pow(max(dot(N,H),0.0),24.0)*.18;
+   float glint=pow(max(dot(N,H),0.0),7.0)*.035;
+   vec3 color=water+vec3(1.0,.96,.82)*(sparkle*1.45+sheen+glint);
+   color=mix(color,vec3(.72,.91,.94),fresnel*.20);
+   float alpha=mix(.78,.96,smoothstep(.0,3.5,vDepth));
+   gl_FragColor=vec4(color,alpha);
+   #include <tonemapping_fragment>
+   #include <colorspace_fragment>
+  }`
 });
 const innerLakes=new THREE.Mesh(innerWaterGeometry,innerWaterMaterial);
 innerLakes.receiveShadow=true;innerLakes.renderOrder=1;habitatRoot.add(innerLakes);
@@ -748,7 +810,7 @@ document.addEventListener('mousemove',e=>{if(document.pointerLockElement!==rende
 document.addEventListener('keydown',e=>{if(['KeyW','KeyA','KeyS','KeyD','KeyB','Space','ShiftLeft','ShiftRight','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();if(e.code==='KeyB'&&!e.repeat){buildMode=!buildMode;buildGhost.visible=buildMode;$('buildHelp').textContent=buildMode?'1 منصة · 2 جدار · 3 برج · انقر للتثبيت':'1 منصة · 2 جدار · 3 برج · انقر للتثبيت';$('hint').textContent=buildMode?'وضع البناء: وجّه المؤشر وانقر للتثبيت':'تم إغلاق وضع البناء';}if(buildMode&&['Digit1','Digit2','Digit3'].includes(e.code)){buildType=Number(e.code.slice(5));const shapes=[new THREE.BoxGeometry(12,1,12),new THREE.BoxGeometry(12,6,1),new THREE.CylinderGeometry(1.5,2.2,12,8)];buildGhost.geometry.dispose();buildGhost.geometry=shapes[buildType-1];}keys.add(e.code);});
 document.addEventListener('keyup',e=>keys.delete(e.code));
 $('rocket').addEventListener('click',()=>{if(launchState)return;$('rocket').disabled=true;$('rocket').textContent='🚀 الصاروخ يغادر الغلاف الجوي...';launchVehicle.visible=true;launchFlame.visible=true;launchState={elapsed:0,startY:launchVehicle.position.y,baseFog:scene.fog.density};if(document.pointerLockElement===renderer.domElement)document.exitPointerLock();});
-function animate(){requestAnimationFrame(animate);const dt=Math.min(timer.getDelta(),.05),state=clock.update(dt);const storm=weather.update(dt,state);for(const wm of waterMaterials){wm.uniforms.uTime.value=clock.elapsed;if(wm.uniforms.uCamera)wm.uniforms.uCamera.value.copy(camera.position);if(wm.uniforms.uCamPos)wm.uniforms.uCamPos.value.copy(camera.position);}crystalWaterNormal.offset.set(clock.elapsed*.006,clock.elapsed*.0038);
+function animate(){requestAnimationFrame(animate);const dt=Math.min(timer.getDelta(),.05),state=clock.update(dt);const storm=weather.update(dt,state);for(const wm of waterMaterials){wm.uniforms.uTime.value=clock.elapsed;if(wm.uniforms.uCamera)wm.uniforms.uCamera.value.copy(camera.position);if(wm.uniforms.uCamPos)wm.uniforms.uCamPos.value.copy(camera.position);}innerWaterMaterial.uniforms.uTime.value=clock.elapsed;innerWaterMaterial.uniforms.uCamera.value.copy(camera.position);innerWaterMaterial.uniforms.uSunDir.value.copy(sunLight.position).normalize();
 const grassShader=grassMaterial.userData.grassShader;if(grassShader)grassShader.uniforms.uGrassTime.value=clock.elapsed;if(Math.hypot(astronaut.position.x-grassCenterX,astronaut.position.z-grassCenterZ)>130)refreshGrass(astronaut.position.x,astronaut.position.z);
 if(Math.hypot(astronaut.position.x-clutterCenterX,astronaut.position.z-clutterCenterZ)>82)refreshGroundClutter(astronaut.position.x,astronaut.position.z);
 updateWindAnimation(clock.elapsed);
