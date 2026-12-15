@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>STORM WORLD — Tempestas-4 Surface</title>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><link rel="icon" href="data:,"><meta name="viewport" content="width=device-width,initial-scale=1"><title>STORM WORLD — Tempestas-4 Surface</title>
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#080b13;color:#f4f1e8;font-family:Arial,sans-serif}canvas{display:block;width:100%;height:100%}
 #loading{position:fixed;inset:0;display:grid;place-items:center;background:#080b13;z-index:20;color:#f3c58b}
@@ -24,12 +24,12 @@ import {createTempestasStarfield} from './js/planet/Starfield.js';
 const $=id=>document.getElementById(id),KEY='storm-world-tempestas-clock-v2',SIZE_X=1000000,SIZE_Z=500000,HALF_X=SIZE_X/2,HALF_Z=SIZE_Z/2;
 addEventListener('error',e=>{$('error').style.display='block';$('error').textContent='خطأ في عالم السطح: '+e.message;});
 addEventListener('unhandledrejection',e=>{$('error').style.display='block';$('error').textContent='تعذّر تحميل مكوّن: '+(e.reason?.message||e.reason);});
-const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance',logarithmicDepthBuffer:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;document.body.appendChild(renderer.domElement);
+const renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance',logarithmicDepthBuffer:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.35));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;renderer.shadowMap.enabled=false;document.body.appendChild(renderer.domElement);
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x302538);scene.fog=new THREE.FogExp2(0x49303e,.000009);
 const camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,1,1300000);
 
 const ambient=new THREE.HemisphereLight(0xc4d5e5,0x3a302e,1.15);scene.add(ambient);
-const sunLight=new THREE.DirectionalLight(0xffd3a0,2.1);sunLight.castShadow=true;sunLight.shadow.mapSize.set(1024,1024);Object.assign(sunLight.shadow.camera,{left:-2600,right:2600,top:2600,bottom:-2600,near:1,far:16000});sunLight.shadow.bias=-.00015;scene.add(sunLight);scene.add(sunLight.target);
+const sunLight=new THREE.DirectionalLight(0xffd3a0,2.1);sunLight.castShadow=false;sunLight.shadow.mapSize.set(1024,1024);Object.assign(sunLight.shadow.camera,{left:-2600,right:2600,top:2600,bottom:-2600,near:1,far:16000});sunLight.shadow.bias=-.00015;scene.add(sunLight);scene.add(sunLight.target);
 const moonLight=new THREE.DirectionalLight(0xb9c9ff,.65);moonLight.castShadow=false;scene.add(moonLight);scene.add(moonLight.target);
 const atmosphereColors={
   daySky:new THREE.Color(0xb45b31),nightSky:new THREE.Color(0x100d25),
@@ -45,7 +45,7 @@ try{const saved=JSON.parse(localStorage.getItem(KEY)||'null');if(saved&&Number.i
 const weather=new PlanetWeatherSystem({scene,sunLight,ambientLight:ambient,dayColor:0x9bb5c9,nightColor:0x080d1c,stormColor:0x211323,maxStormSurge:3.2});
 function createGeographyMask() {
   // A 2:1 mask keeps the same geography while cutting pixel work by 75%.
-  const width = 1024, height = 512;
+  const width = 768, height = 384;
   const canvas = document.createElement('canvas');
   canvas.width = width; canvas.height = height;
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
@@ -279,7 +279,7 @@ function smoothRange(a,b,v){const t=THREE.MathUtils.clamp((v-a)/(b-a),0,1);retur
 function hash(x,z){const n=Math.sin(x*127.1+z*311.7+19.19)*43758.5453;return n-Math.floor(n);}
 function noise(x,z){const ix=Math.floor(x),iz=Math.floor(z),fx=x-ix,fz=z-iz,sx=fx*fx*(3-2*fx),sz=fz*fz*(3-2*fz),a=hash(ix,iz),b=hash(ix+1,iz),c=hash(ix,iz+1),d=hash(ix+1,iz+1);return THREE.MathUtils.lerp(THREE.MathUtils.lerp(a,b,sx),THREE.MathUtils.lerp(c,d,sx),sz);}
 function heightAt(x,z){const [land,green,plateau]=sampleGeography(x,z),macro=(noise(x*.000045+31,z*.000045-17)-.5)*520,regional=(noise(x*.00022-9,z*.00022+14)-.5)*145,detail=(noise(x*.00095+72,z*.00095+4)-.5)*28,ridges=Math.pow(1-Math.abs(noise(x*.00011-21,z*.00011+39)*2-1),3)*95,continentalHeight=THREE.MathUtils.clamp(45+macro+regional+detail+ridges+plateau*145,12,1150),coast=smoothRange(.08,.92,land),oceanHeight=-58+(noise(x*.00008,z*.00008)-.5)*8;return THREE.MathUtils.lerp(oceanHeight,continentalHeight,coast);}
-const habitatRadius=2600,habitatBaseHeight=heightAt(0,0),segX=1024,segZ=512,pos=[],col=[],idx=[];
+const habitatRadius=2600,habitatBaseHeight=heightAt(0,0),segX=512,segZ=256,pos=[],col=[],idx=[];
 for(let iz=0;iz<=segZ;iz++){const z=-HALF_Z+SIZE_Z*iz/segZ;for(let ix=0;ix<=segX;ix++){const x=-HALF_X+SIZE_X*ix/segX,y=Math.hypot(x,z)<habitatRadius?habitatBaseHeight:heightAt(x,z),[land,green,plateau]=sampleGeography(x,z),variation=noise(x*.0007+12,z*.0007-8),ocean=new THREE.Color(0x183b4b).lerp(new THREE.Color(0x285566),variation*.65),continent=new THREE.Color(0x77664c).lerp(new THREE.Color(0x4e7655),green*.88).lerp(new THREE.Color(0x9a9a91),plateau*.82),elevation=THREE.MathUtils.clamp((y-120)/950,0,.72);continent.lerp(new THREE.Color(0xaaa9a2),elevation);const c=ocean.lerp(continent,smoothRange(.08,.92,land));pos.push(x,y,z);col.push(c.r,c.g,c.b);}}
 for(let z=0;z<segZ;z++)for(let x=0;x<segX;x++){const a=z*(segX+1)+x,b=a+1,c=a+segX+1,d=c+1;idx.push(a,c,b,b,c,d);}
 const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(col,3));geo.setIndex(idx);geo.computeVertexNormals();
@@ -312,7 +312,7 @@ const padMaterial=new THREE.MeshStandardMaterial({color:0x303d42,metalness:.68,r
 const spawnPad=new THREE.Mesh(new THREE.CylinderGeometry(spawnPadRadius,spawnPadRadius+2,2.3,96),padMaterial);spawnPad.position.set(0,baseLevel,0);spawnPad.receiveShadow=true;spawnPad.castShadow=true;scene.add(spawnPad);
 const padEdge=new THREE.Mesh(new THREE.TorusGeometry(spawnPadRadius-1,.55,8,96),new THREE.MeshBasicMaterial({color:0xffd34e,transparent:true,opacity:.9,toneMapped:false}));padEdge.rotation.x=Math.PI/2;padEdge.position.y=spawnPadTop;scene.add(padEdge);
 const padInner=new THREE.Mesh(new THREE.TorusGeometry(19,.16,6,96),new THREE.MeshBasicMaterial({color:0x68d7e8,transparent:true,opacity:.68,toneMapped:false}));padInner.rotation.x=Math.PI/2;padInner.position.y=spawnPadTop+.035;scene.add(padInner);
-const padCenter=new THREE.Mesh(new THREE.CircleGeometry(8,48),new THREE.MeshBasicMaterial({color:0x1b3039,metalness:.2,transparent:true,opacity:.9}));padCenter.rotation.x=-Math.PI/2;padCenter.position.y=spawnPadTop+.045;scene.add(padCenter);
+const padCenter=new THREE.Mesh(new THREE.CircleGeometry(8,48),new THREE.MeshBasicMaterial({color:0x1b3039,transparent:true,opacity:.9}));padCenter.rotation.x=-Math.PI/2;padCenter.position.y=spawnPadTop+.045;scene.add(padCenter);
 // Scientific markings: orientation ticks, a coordinate cross and a landing reference ring.
 for(let i=0;i<16;i++){const a=i*Math.PI/8,radius=i%4===0?27:29,len=i%4===0?3.2:1.6;const tick=new THREE.Mesh(new THREE.BoxGeometry(len,.09,.32),new THREE.MeshBasicMaterial({color:i%4===0?0xffd34e:0x8ab9c4,toneMapped:false}));tick.position.set(Math.cos(a)*radius,spawnPadTop+.07,Math.sin(a)*radius);tick.rotation.y=-a;scene.add(tick);}
 const coordinateCross=new THREE.Group();coordinateCross.position.set(0,spawnPadTop+.09,0);scene.add(coordinateCross);
@@ -433,7 +433,7 @@ const floraChoices={
  savanna:['baobab-tree.glb','dead-tree.glb'],
  forest:['oak-tree.glb','apple-tree.glb','cherry-blossom-tree.glb','birch-tree.glb','autumn-tree.glb']
 };
-for(let attempt=0,placed=0;attempt<14000&&placed<900;attempt++){
+for(let attempt=0,placed=0;attempt<7000&&placed<420;attempt++){
  const angle=floraRandom()*Math.PI*2,radius=190+Math.sqrt(floraRandom())*(habitatRadius-260),x=Math.cos(angle)*radius,z=Math.sin(angle)*radius;
  const terrain=sampleInnerTerrain(x,z);
  if(terrain.isRoad||terrain.height<0||terrain.height>42)continue;
@@ -465,8 +465,8 @@ const rocketNose=new THREE.Mesh(new THREE.ConeGeometry(2.2,7,14),new THREE.MeshS
 const rocketWindow=new THREE.Mesh(new THREE.SphereGeometry(1.45,16,12),new THREE.MeshStandardMaterial({color:0x39c9e8,metalness:.4,roughness:.12,emissive:0x063344}));rocketWindow.position.set(0,5.5,2.2);launchVehicle.add(rocketWindow);
 for(const side of [-1,1]){const fin=new THREE.Mesh(new THREE.BoxGeometry(.65,6,3.5),new THREE.MeshStandardMaterial({color:0x34495e,metalness:.6,roughness:.4}));fin.position.set(side*2.55,-7.5,0);launchVehicle.add(fin);}
 const launchFlameMaterial=new THREE.MeshBasicMaterial({color:0x69eaff,transparent:true,opacity:.9});const launchFlame=new THREE.Mesh(new THREE.ConeGeometry(2.1,10,12),launchFlameMaterial);launchFlame.rotation.x=Math.PI;launchFlame.position.y=-16;launchVehicle.add(launchFlame);
-const rockGeo=new THREE.DodecahedronGeometry(1,0),rockMat=new THREE.MeshStandardMaterial({color:0x62514d,roughness:1,flatShading:true}),rocks=new THREE.InstancedMesh(rockGeo,rockMat,1250),dummy=new THREE.Object3D();let seed=481516;const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
-for(let i=0;i<1250;i++){const x=(rand()-.5)*(SIZE_X-400),z=(rand()-.5)*(SIZE_Z-400),s=2+rand()*15;dummy.position.set(x,heightAt(x,z)+s*.25,z);dummy.scale.set(s*(.7+rand()),s*(.45+rand()),s*(.7+rand()));dummy.rotation.set(rand()*1.4,rand()*Math.PI,rand()*1.4);dummy.updateMatrix();rocks.setMatrixAt(i,dummy.matrix);}scene.add(rocks);
+const rockGeo=new THREE.DodecahedronGeometry(1,0),rockMat=new THREE.MeshStandardMaterial({color:0x62514d,roughness:1,flatShading:true}),rocks=new THREE.InstancedMesh(rockGeo,rockMat,650),dummy=new THREE.Object3D();let seed=481516;const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
+for(let i=0;i<650;i++){const x=(rand()-.5)*(SIZE_X-400),z=(rand()-.5)*(SIZE_Z-400),s=2+rand()*15;dummy.position.set(x,heightAt(x,z)+s*.25,z);dummy.scale.set(s*(.7+rand()),s*(.45+rand()),s*(.7+rand()));dummy.rotation.set(rand()*1.4,rand()*Math.PI,rand()*1.4);dummy.updateMatrix();rocks.setMatrixAt(i,dummy.matrix);}scene.add(rocks);
 // Exact same HYG catalogue vectors and constellation geometry as the orbital scene; no coordinate edits.
 const sky=new THREE.Group();scene.add(sky);const skyStats=await createTempestasStarfield(THREE,sky,TEMPESTAS_4_CONFIG);sky.traverse(o=>{if(o.material)(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.fog=false);});
 let constellationsVisible=false;
@@ -504,7 +504,7 @@ grassMaterial.onBeforeCompile=shader=>{
   transformed.x += grassWind * transformed.y * 0.22;
   transformed.z += cos(uGrassTime*1.25 + instanceMatrix[3][0]*0.014) * transformed.y * 0.10;`);
 };
-const grassCapacity=4200;
+const grassCapacity=1600;
 const grassField=new THREE.InstancedMesh(grassBladeGeometry,grassMaterial,grassCapacity);
 grassField.count=0;grassField.frustumCulled=false;grassField.castShadow=false;grassField.receiveShadow=true;scene.add(grassField);
 const grassDummy=new THREE.Object3D(),grassColor=new THREE.Color();
@@ -541,7 +541,7 @@ function refreshGrass(cx,cz){
 }
 refreshGrass(astronaut.position.x,astronaut.position.z);
 // Local dust field follows the explorer and intensifies with the planetary storm.
-const dustCount=1500,dustPositions=new Float32Array(dustCount*3),dustMaterial=new THREE.PointsMaterial({color:0xc9a58b,size:5,transparent:true,opacity:0,depthWrite:false,sizeAttenuation:true});
+const dustCount=600,dustPositions=new Float32Array(dustCount*3),dustMaterial=new THREE.PointsMaterial({color:0xc9a58b,size:5,transparent:true,opacity:0,depthWrite:false,sizeAttenuation:true});
 for(let i=0;i<dustCount;i++){dustPositions[i*3]=(Math.random()-.5)*4200;dustPositions[i*3+1]=(Math.random()-.5)*900;dustPositions[i*3+2]=(Math.random()-.5)*4200;}
 const dustGeometry=new THREE.BufferGeometry();dustGeometry.setAttribute('position',new THREE.BufferAttribute(dustPositions,3));const dust=new THREE.Points(dustGeometry,dustMaterial);scene.add(dust);
 const lightning=new THREE.PointLight(0xe7f5ff,0,18000,1.5);scene.add(lightning);let lightningCooldown=4,lightningFlash=0;const forward=new THREE.Vector3(),right=new THREE.Vector3(),move=new THREE.Vector3(),target=new THREE.Vector3(),desired=new THREE.Vector3(),sunDir=new THREE.Vector3(),moonDir=new THREE.Vector3(),up=new THREE.Vector3(0,1,0),timer=new THREE.Clock();
@@ -552,7 +552,7 @@ document.addEventListener('keydown',e=>{if(['KeyW','KeyA','KeyS','KeyD','KeyB','
 document.addEventListener('keyup',e=>keys.delete(e.code));
 $('rocket').addEventListener('click',()=>{if(launchState)return;$('rocket').disabled=true;$('rocket').textContent='🚀 الصاروخ يغادر الغلاف الجوي...';launchVehicle.visible=true;launchFlame.visible=true;launchState={elapsed:0,startY:launchVehicle.position.y,baseFog:scene.fog.density};if(document.pointerLockElement===renderer.domElement)document.exitPointerLock();});
 function animate(){requestAnimationFrame(animate);const dt=Math.min(timer.getDelta(),.05),state=clock.update(dt);const storm=weather.update(dt,state);
-const grassShader=grassMaterial.userData.grassShader;if(grassShader)grassShader.uniforms.uGrassTime.value=clock.elapsed;if(Math.hypot(astronaut.position.x-grassCenterX,astronaut.position.z-grassCenterZ)>55)refreshGrass(astronaut.position.x,astronaut.position.z);updateWindAnimation(clock.elapsed);
+const grassShader=grassMaterial.userData.grassShader;if(grassShader)grassShader.uniforms.uGrassTime.value=clock.elapsed;if(Math.hypot(astronaut.position.x-grassCenterX,astronaut.position.z-grassCenterZ)>130)refreshGrass(astronaut.position.x,astronaut.position.z);updateWindAnimation(clock.elapsed);
 if(Math.floor(clock.elapsed)!==Math.floor(clock.elapsed-dt)){try{localStorage.setItem(KEY,JSON.stringify({elapsed:clock.elapsed,savedAt:Date.now()}));}catch(e){}}
 if(buildMode){buildRaycaster.setFromCamera(buildCenter,camera);const hit=buildRaycaster.intersectObject(ground,false)[0];if(hit){const gx=Math.round(hit.point.x/12)*12,gz=Math.round(hit.point.z/12)*12;const offsets=[.5,3,6];buildGhost.position.set(gx,surfaceHeightAt(gx,gz)+offsets[buildType-1],gz);buildGhost.visible=true;}else buildGhost.visible=false;}
 const sprinting=keys.has('ShiftLeft')||keys.has('ShiftRight'),maxMoveSpeed=sprinting?68:42;
