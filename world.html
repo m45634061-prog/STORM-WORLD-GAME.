@@ -27,7 +27,7 @@ const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-per
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x302538);scene.fog=new THREE.FogExp2(0x49303e,.000009);
 const camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,.1,1300000);
 const ambient=new THREE.HemisphereLight(0xc4d5e5,0x3a302e,1.15);scene.add(ambient);
-const sunLight=new THREE.DirectionalLight(0xffd3a0,2.1);sunLight.castShadow=true;sunLight.shadow.mapSize.set(1024,1024);Object.assign(sunLight.shadow.camera,{left:-2600,right:2600,top:2600,bottom:-2600,near:1,far:16000});sunLight.shadow.bias=-.00015;scene.add(sunLight);scene.add(sunLight.target);
+const sunLight=new THREE.DirectionalLight(0xffd3a0,2.1);sunLight.castShadow=true;sunLight.shadow.mapSize.set(1024,1024);Object.assign(sunLight.shadow.camera,{left:-2600,right:2600,top:2600,bottom:-2600,near:1,far:16000});sunLight.shadow.bias=-.00015;scene.add(sunLight);scene.add(sunLight.target);\nconst moonLight=new THREE.DirectionalLight(0xb9c9ff,.65);moonLight.castShadow=false;scene.add(moonLight);scene.add(moonLight.target);
 const atmosphereColors={
   daySky:new THREE.Color(0xb45b31),nightSky:new THREE.Color(0x100d25),
   dayFog:new THREE.Color(0x99502e),nightFog:new THREE.Color(0x28143f),
@@ -291,42 +291,44 @@ function surfaceHeightAt(x,z){
   const ya=pos[a],yb=pos[b],yc=pos[c],yd=pos[d];
   return tx+tz<=1 ? ya*(1-tx-tz)+yb*tx+yc*tz : yb*(1-tz)+yc*(1-tx)+yd*(tx+tz-1);
 }
-// First protected settlement: a transparent yellow hemispherical storm shield.
+// Protected human research outpost: compact, quiet and scientifically grounded.
 const shieldRadius=1250,baseLevel=surfaceHeightAt(0,0),shieldRoot=new THREE.Group();shieldRoot.position.set(0,baseLevel,0);scene.add(shieldRoot);
-const spawnPadRadius=52,spawnPadTop=baseLevel+1.2;
+const spawnPadRadius=34,spawnPadTop=baseLevel+1.15;
 function worldFloorAt(x,z){return Math.hypot(x,z)<spawnPadRadius-1?Math.max(surfaceHeightAt(x,z),spawnPadTop):surfaceHeightAt(x,z);}
-const shieldMaterial=new THREE.MeshBasicMaterial({color:0xffd34e,transparent:true,opacity:.065,side:THREE.DoubleSide,depthWrite:false,toneMapped:false});
+const shieldMaterial=new THREE.MeshBasicMaterial({color:0xffd34e,transparent:true,opacity:.055,side:THREE.DoubleSide,depthWrite:false,toneMapped:false});
 const shield=new THREE.Mesh(new THREE.SphereGeometry(shieldRadius,64,32,0,Math.PI*2,0,Math.PI/2),shieldMaterial);shield.renderOrder=2;shieldRoot.add(shield);
-const shieldWire=new THREE.Mesh(new THREE.SphereGeometry(shieldRadius*1.002,32,16,0,Math.PI*2,0,Math.PI/2),new THREE.MeshBasicMaterial({color:0xffdf73,wireframe:true,transparent:true,opacity:.12,depthWrite:false,toneMapped:false}));shieldWire.renderOrder=3;shieldRoot.add(shieldWire);
-const baseCore=new THREE.Mesh(new THREE.CylinderGeometry(12,17,3,32),new THREE.MeshStandardMaterial({color:0x293b3c,metalness:.7,roughness:.3,emissive:0x8c6a1b,emissiveIntensity:.25}));baseCore.position.set(0,baseLevel+1.5,0);scene.add(baseCore);
-const baseRing=new THREE.Mesh(new THREE.TorusGeometry(22,.8,8,64),new THREE.MeshBasicMaterial({color:0xffd34e,transparent:true,opacity:.8,toneMapped:false}));baseRing.rotation.x=Math.PI/2;baseRing.position.set(0,baseLevel+2.5,0);scene.add(baseRing);
-// Detailed landing plaza: a solid, level surface prevents the spawn point sinking into uneven terrain.
-const padMaterial=new THREE.MeshStandardMaterial({color:0x303d42,metalness:.72,roughness:.32});
-const spawnPad=new THREE.Mesh(new THREE.CylinderGeometry(spawnPadRadius,spawnPadRadius+4,2.4,96),padMaterial);spawnPad.position.set(0,baseLevel,0);spawnPad.receiveShadow=true;spawnPad.castShadow=true;scene.add(spawnPad);
-const padTopRing=new THREE.Mesh(new THREE.TorusGeometry(spawnPadRadius-2,.9,10,96),new THREE.MeshBasicMaterial({color:0xffd34e,transparent:true,opacity:.9,toneMapped:false}));padTopRing.rotation.x=Math.PI/2;padTopRing.position.y=spawnPadTop;scene.add(padTopRing);
-for(const radius of [31,43]){const ring=new THREE.Mesh(new THREE.TorusGeometry(radius,.22,6,96),new THREE.MeshBasicMaterial({color:0x65d9ee,transparent:true,opacity:.62,toneMapped:false}));ring.rotation.x=Math.PI/2;ring.position.y=spawnPadTop+.035;scene.add(ring);}
-const padMarkings=new THREE.Group();scene.add(padMarkings);
-for(let i=0;i<12;i++){const a=i*Math.PI/6,mark=new THREE.Mesh(new THREE.BoxGeometry(7,.12,.65),new THREE.MeshBasicMaterial({color:i%3===0?0xffd34e:0x8ab9c4,transparent:true,opacity:.8}));mark.position.set(Math.cos(a)*37,spawnPadTop+.08,Math.sin(a)*37);mark.rotation.y=-a;padMarkings.add(mark);}
-// Eight shield pylons form the visible energy anchors around the human settlement.
-const shieldPylons=[],pylonMaterial=new THREE.MeshStandardMaterial({color:0x39484b,metalness:.82,roughness:.24});
-for(let i=0;i<8;i++){const a=i*Math.PI/4,x=Math.cos(a)*170,z=Math.sin(a)*170,y=surfaceHeightAt(x,z),pylon=new THREE.Group();pylon.position.set(x,y,z);scene.add(pylon);
-const foot=new THREE.Mesh(new THREE.CylinderGeometry(8,11,3,12),pylonMaterial);foot.position.y=1.5;pylon.add(foot);
-const shaft=new THREE.Mesh(new THREE.CylinderGeometry(2.2,4,25,10),pylonMaterial);shaft.position.y=15;pylon.add(shaft);
-const crown=new THREE.Mesh(new THREE.OctahedronGeometry(5,1),new THREE.MeshStandardMaterial({color:0xffd34e,emissive:0xb77a12,emissiveIntensity:1.15,metalness:.35,roughness:.18}));crown.position.y=29;pylon.add(crown);
-const halo=new THREE.Mesh(new THREE.TorusGeometry(7,.45,8,24),new THREE.MeshBasicMaterial({color:0xffdf73,transparent:true,opacity:.8,toneMapped:false}));halo.rotation.x=Math.PI/2;halo.position.y=29;pylon.add(halo);
-const lamp=new THREE.PointLight(0xffcf54,2.2,95,2);lamp.position.y=30;pylon.add(lamp);shieldPylons.push({group:pylon,crown,lamp,phase:i*.7});
-pylon.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
-}
-// Four compact habitat modules make the protected landing zone read as a real human outpost.
-const habitatMaterial=new THREE.MeshStandardMaterial({color:0x52636a,metalness:.58,roughness:.38});
-for(let i=0;i<4;i++){const a=i*Math.PI/2+Math.PI/4,x=Math.cos(a)*245,z=Math.sin(a)*245,y=surfaceHeightAt(x,z),hab=new THREE.Group();hab.position.set(x,y,z);hab.rotation.y=-a;scene.add(hab);
-const body=new THREE.Mesh(new THREE.BoxGeometry(38,18,28),habitatMaterial);body.position.y=9;body.castShadow=true;body.receiveShadow=true;hab.add(body);
-const roof=new THREE.Mesh(new THREE.BoxGeometry(40,2,30),new THREE.MeshStandardMaterial({color:0x28383e,metalness:.7,roughness:.3}));roof.position.y=19;hab.add(roof);
-const windowMat=new THREE.MeshStandardMaterial({color:0x63d8e9,emissive:0x14566a,emissiveIntensity:.75,metalness:.4,roughness:.16});
-for(const side of [-1,1]){const win=new THREE.Mesh(new THREE.BoxGeometry(8,5,.5),windowMat);win.position.set(side*10,11,-14.3);hab.add(win);}
-const antenna=new THREE.Mesh(new THREE.CylinderGeometry(.25,.4,12,8),pylonMaterial);antenna.position.set(15,25,0);hab.add(antenna);
-const beacon=new THREE.PointLight(0x68dff0,.8,75,2);beacon.position.set(15,27,0);hab.add(beacon);
-}
+const shieldWire=new THREE.Mesh(new THREE.SphereGeometry(shieldRadius*1.002,48,24,0,Math.PI*2,0,Math.PI/2),new THREE.MeshBasicMaterial({color:0xffdf73,wireframe:true,transparent:true,opacity:.085,depthWrite:false,toneMapped:false}));shieldWire.renderOrder=3;shieldRoot.add(shieldWire);
+// A low circular landing pad with a clean illuminated perimeter.
+const padMaterial=new THREE.MeshStandardMaterial({color:0x303d42,metalness:.68,roughness:.38});
+const spawnPad=new THREE.Mesh(new THREE.CylinderGeometry(spawnPadRadius,spawnPadRadius+2,2.3,96),padMaterial);spawnPad.position.set(0,baseLevel,0);spawnPad.receiveShadow=true;spawnPad.castShadow=true;scene.add(spawnPad);
+const padEdge=new THREE.Mesh(new THREE.TorusGeometry(spawnPadRadius-1,.55,8,96),new THREE.MeshBasicMaterial({color:0xffd34e,transparent:true,opacity:.9,toneMapped:false}));padEdge.rotation.x=Math.PI/2;padEdge.position.y=spawnPadTop;scene.add(padEdge);
+const padInner=new THREE.Mesh(new THREE.TorusGeometry(19,.16,6,96),new THREE.MeshBasicMaterial({color:0x68d7e8,transparent:true,opacity:.68,toneMapped:false}));padInner.rotation.x=Math.PI/2;padInner.position.y=spawnPadTop+.035;scene.add(padInner);
+const padCenter=new THREE.Mesh(new THREE.CircleGeometry(8,48),new THREE.MeshBasicMaterial({color:0x1b3039,metalness:.2,transparent:true,opacity:.9}));padCenter.rotation.x=-Math.PI/2;padCenter.position.y=spawnPadTop+.045;scene.add(padCenter);
+// Scientific markings: orientation ticks, a coordinate cross and a landing reference ring.
+for(let i=0;i<16;i++){const a=i*Math.PI/8,radius=i%4===0?27:29,len=i%4===0?3.2:1.6;const tick=new THREE.Mesh(new THREE.BoxGeometry(len,.09,.32),new THREE.MeshBasicMaterial({color:i%4===0?0xffd34e:0x8ab9c4,toneMapped:false}));tick.position.set(Math.cos(a)*radius,spawnPadTop+.07,Math.sin(a)*radius);tick.rotation.y=-a;scene.add(tick);}
+const coordinateCross=new THREE.Group();coordinateCross.position.set(0,spawnPadTop+.09,0);scene.add(coordinateCross);
+for(const [x,z,w,d] of [[0,-11,1.1,7],[0,11,1.1,7],[-11,0,7,1.1],[11,0,7,1.1]]){const bar=new THREE.Mesh(new THREE.BoxGeometry(w,.08,d),new THREE.MeshBasicMaterial({color:0x75cddd,toneMapped:false}));bar.position.set(x,0,z);coordinateCross.add(bar);}
+// Low-profile field instruments: seismometer, atmospheric sampler and solar-cell trays.
+const instrumentMetal=new THREE.MeshStandardMaterial({color:0x46565d,metalness:.72,roughness:.3});
+const instrumentGlow=new THREE.MeshStandardMaterial({color:0x62d8e8,emissive:0x124b58,emissiveIntensity:.85,metalness:.35,roughness:.2});
+const seismo=new THREE.Group();seismo.position.set(-49,surfaceHeightAt(-49,0),0);scene.add(seismo);
+const seismoBase=new THREE.Mesh(new THREE.CylinderGeometry(4.2,5.4,1.6,24),instrumentMetal);seismoBase.position.y=.8;seismo.add(seismoBase);
+const seismoCap=new THREE.Mesh(new THREE.CylinderGeometry(2.8,2.8,.55,24),instrumentGlow);seismoCap.position.y=1.9;seismo.add(seismoCap);
+for(let i=0;i<3;i++){const bolt=new THREE.Mesh(new THREE.CylinderGeometry(.18,.18,.35,8),instrumentMetal);const a=i*Math.PI*2/3;bolt.position.set(Math.cos(a)*3.5,1.75,Math.sin(a)*3.5);seismo.add(bolt);}
+const sampler=new THREE.Group();sampler.position.set(48,surfaceHeightAt(48,0),0);scene.add(sampler);
+const samplerBox=new THREE.Mesh(new THREE.BoxGeometry(9,5,7),instrumentMetal);samplerBox.position.y=2.5;samplerBox.castShadow=true;sampler.add(samplerBox);
+const samplerScreen=new THREE.Mesh(new THREE.BoxGeometry(4.5,2.2,.12),instrumentGlow);samplerScreen.position.set(0,3.2,3.56);sampler.add(samplerScreen);
+const solarGroup=new THREE.Group();solarGroup.position.set(0,surfaceHeightAt(0,48),48);solarGroup.rotation.y=-.25;scene.add(solarGroup);
+const solarFrame=new THREE.Mesh(new THREE.BoxGeometry(24,.55,10),instrumentMetal);solarFrame.position.y=1.1;solarGroup.add(solarFrame);
+const solarPanelMat=new THREE.MeshStandardMaterial({color:0x174c69,metalness:.55,roughness:.22,emissive:0x061c2c,emissiveIntensity:.25});
+for(let i=0;i<6;i++){const panel=new THREE.Mesh(new THREE.BoxGeometry(3.65,.12,8.8),solarPanelMat);panel.position.set(-9.2+i*3.68,1.45,0);solarGroup.add(panel);}
+const solarStatus=new THREE.Mesh(new THREE.BoxGeometry(2,.45,1.4),instrumentGlow);solarStatus.position.set(0,1.8,6);solarGroup.add(solarStatus);
+// One short atmospheric sensor mast, deliberately much lower than a tower.
+const weatherSensor=new THREE.Group();weatherSensor.position.set(0,surfaceHeightAt(0,-50),-50);scene.add(weatherSensor);
+const sensorFoot=new THREE.Mesh(new THREE.CylinderGeometry(2.4,3.4,1.2,16),instrumentMetal);sensorFoot.position.y=.6;weatherSensor.add(sensorFoot);
+const sensorStem=new THREE.Mesh(new THREE.CylinderGeometry(.22,.3,4.5,10),instrumentMetal);sensorStem.position.y=3.3;weatherSensor.add(sensorStem);
+const sensorHead=new THREE.Mesh(new THREE.SphereGeometry(1.1,12,10),instrumentGlow);sensorHead.position.y=5.7;weatherSensor.add(sensorHead);
+const outpostLight=new THREE.PointLight(0x8adff0,.75,95,2);outpostLight.position.set(0,spawnPadTop+8,0);scene.add(outpostLight);
 // A buildable launch vehicle is assembled at the protected base after collecting 12 energy crystals.
 const launchVehicle=new THREE.Group();launchVehicle.position.set(38,baseLevel+16,0);scene.add(launchVehicle);launchVehicle.visible=false;
 const rocketHull=new THREE.Mesh(new THREE.CylinderGeometry(2.2,3.1,22,14),new THREE.MeshStandardMaterial({color:0xd5dde4,metalness:.72,roughness:.26}));launchVehicle.add(rocketHull);
@@ -338,7 +340,7 @@ const rockGeo=new THREE.DodecahedronGeometry(1,0),rockMat=new THREE.MeshStandard
 for(let i=0;i<1250;i++){const x=(rand()-.5)*(SIZE_X-400),z=(rand()-.5)*(SIZE_Z-400),s=2+rand()*15;dummy.position.set(x,heightAt(x,z)+s*.25,z);dummy.scale.set(s*(.7+rand()),s*(.45+rand()),s*(.7+rand()));dummy.rotation.set(rand()*1.4,rand()*Math.PI,rand()*1.4);dummy.updateMatrix();rocks.setMatrixAt(i,dummy.matrix);}scene.add(rocks);
 // Exact same HYG catalogue vectors and constellation geometry as the orbital scene; no coordinate edits.
 const sky=new THREE.Group();scene.add(sky);const skyStats=await createTempestasStarfield(THREE,sky,TEMPESTAS_4_CONFIG);sky.traverse(o=>{if(o.material)(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.fog=false);});
-const sunDisc=new THREE.Mesh(new THREE.SphereGeometry(2100,32,24),new THREE.MeshBasicMaterial({color:0xffd18a,toneMapped:false})),moonDisc=new THREE.Mesh(new THREE.SphereGeometry(920,32,24),new THREE.MeshBasicMaterial({color:0xc8cbd5,toneMapped:false}));scene.add(sunDisc,moonDisc);
+const sunDisc=new THREE.Mesh(new THREE.SphereGeometry(2100,32,24),new THREE.MeshBasicMaterial({color:0xffd18a,toneMapped:false})),moonDisc=new THREE.Mesh(new THREE.SphereGeometry(920,32,24),new THREE.MeshBasicMaterial({color:0xe2e8ff,toneMapped:false}));moonDisc.material.fog=false;scene.add(sunDisc,moonDisc);
 const astronaut=new THREE.Group();scene.add(astronaut);
 // Energy crystals are the first collectible resource in the survival loop.
 const resourceNodes=[],resourceGeometry=new THREE.OctahedronGeometry(3.2,1),resourceMaterial=new THREE.MeshStandardMaterial({color:0x63f5df,emissive:0x16b9a8,emissiveIntensity:1.5,metalness:.25,roughness:.2});
@@ -388,14 +390,14 @@ ambient.color.copy(atmosphereColors.nightAmbient).lerp(atmosphereColors.dayAmbie
 ambient.groundColor.copy(atmosphereColors.nightGround).lerp(atmosphereColors.dayGround,daylight);
 ambient.intensity=THREE.MathUtils.lerp(.48,1.12,daylight);
 sunLight.color.copy(atmosphereColors.nightSun).lerp(atmosphereColors.daySun,daylight);
-sunLight.intensity=THREE.MathUtils.lerp(.34,2.0,daylight);
+sunLight.intensity=THREE.MathUtils.lerp(.025,2.0,daylight);
 dustMaterial.color.copy(atmosphereColors.nightDust).lerp(atmosphereColors.dayDust,daylight);
 lightning.color.copy(atmosphereColors.nightBolt).lerp(atmosphereColors.dayBolt,daylight);
 sunDisc.position.copy(camera.position).addScaledVector(sunDir,85000);sunLight.position.copy(camera.position).addScaledVector(sunDir,7000);sunLight.target.position.copy(camera.position);
 const planetMoon=new THREE.Vector3(1.65+.18*Math.cos(state.lunarPhase*Math.PI*2),0,0).applyAxisAngle(new THREE.Vector3(0,0,1),THREE.MathUtils.degToRad(7.2)).applyAxisAngle(up,lunarAngle).applyAxisAngle(up,-planetSpin);
-moonDir.set(planetMoon.z,planetMoon.x,planetMoon.y).normalize();moonDisc.position.copy(camera.position).addScaledVector(moonDir,52000);sky.position.copy(camera.position);
+moonDir.set(planetMoon.z,planetMoon.x,planetMoon.y).normalize();moonDisc.position.copy(camera.position).addScaledVector(moonDir,52000);moonLight.position.copy(camera.position).addScaledVector(moonDir,6800);moonLight.target.position.copy(camera.position);const moonAbove=THREE.MathUtils.smoothstep(moonDir.y,-.10,.28);moonLight.intensity=.82*nightMix*moonAbove;moonLight.color.set(0xb9c9ff).lerp(new THREE.Color(0x8f9ee8),stormPowerPlaceholder=0);sky.position.copy(camera.position);
 const stormPower=THREE.MathUtils.clamp(storm.stormIntensity||0,0,1);scene.fog.density=THREE.MathUtils.lerp(.00062,.00044,daylight)+stormPower*.00010;const outsideShield=Math.hypot(astronaut.position.x,astronaut.position.z)>shieldRadius-8,protectedByShield=!outsideShield;
-const shieldPulse=.5+.5*Math.sin(clock.elapsed*2.1);shieldMaterial.opacity=.045+stormPower*.025+shieldPulse*.012;shieldWire.material.opacity=.075+stormPower*.12+shieldPulse*.035;shieldMaterial.color.set(protectedByShield?0xffd34e:0xff8a45);shieldPylons.forEach(p=>{p.crown.material.emissiveIntensity=.65+shieldPulse*.8+stormPower*.45;p.lamp.intensity=1.3+shieldPulse*1.6;});
+const shieldPulse=.5+.5*Math.sin(clock.elapsed*2.1);shieldMaterial.opacity=.045+stormPower*.025+shieldPulse*.012;shieldWire.material.opacity=.075+stormPower*.12+shieldPulse*.035;shieldMaterial.color.set(protectedByShield?0xffd34e:0xff8a45);
 if(outsideShield&&stormPower>.02){windVelocity.addScaledVector(windDirection,stormPower*24*dt);windVelocity.clampLength(0,38);damageAccumulator+=dt*stormPower;if(damageAccumulator>=1){playerHealth=Math.max(0,playerHealth-4);damageAccumulator=0;}}else{windVelocity.multiplyScalar(Math.exp(-dt*(protectedByShield?5:1.2)));damageAccumulator=0;}
 if(playerHealth<=0&&!gameOver){lifeBank=Math.max(0,lifeBank-1);windVelocity.set(0,0,0);if(lifeBank===0){gameOver=true;keys.clear();$('gameOver').style.display='grid';}else{playerHealth=100;placePlayerAtSpawn();$('hint').textContent='أُعيد إحياؤك في القاعدة · بقي '+lifeBank+' من مخزون الحياة';}}
 $('healthReadout').textContent=Math.round(playerHealth)+'%';$('lifeReadout').textContent=String(lifeBank);
