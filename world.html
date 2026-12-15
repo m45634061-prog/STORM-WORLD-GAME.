@@ -367,7 +367,13 @@ function innerRoadDistance(x,z){
 function sampleInnerTerrain(x,z){
  const n=pseudoNoise(x,z),mountainFactor=THREE.MathUtils.clamp((z+200)/1600,0,1);
  const height=n*12+Math.pow(mountainFactor,2)*35;
- const moisture=(Math.cos(x*.01-z*.012)+1)*.5;
+ // Large-scale, smoothly warped climate regions. Low-frequency noise creates
+ // broad connected deserts, savannas and forests instead of alternating small patches.
+ const warpX=(noise(x*.00042+37,z*.00042-19)-.5)*620;
+ const warpZ=(noise(x*.00042-11,z*.00042+43)-.5)*620;
+ const regionalClimate=noise((x+warpX)*.00062+8,(z+warpZ)*.00062-23);
+ const localClimate=noise((x+warpX*.35)*.00135-41,(z+warpZ*.35)*.00135+17);
+ const moisture=THREE.MathUtils.clamp(.5+(regionalClimate-.5)*1.18+(localClimate-.5)*.20,0,1);
  const color=new THREE.Color();
  if(height< -1.5)color.copy(INNER_COLORS.waterBed);
  else if(height>18)color.copy(INNER_COLORS.grass).lerp(INNER_COLORS.rock,THREE.MathUtils.clamp((height-18)/15,0,1));
