@@ -560,7 +560,7 @@ function refreshGrass(cx,cz){
   grassCenterX=cx;grassCenterZ=cz;
 }
 // Small, streamed ground clutter: only two extra draw calls, with biome-aware placement.
-const clutterRockCapacity=480,clutterShrubCapacity=480;
+const clutterRockCapacity=90,clutterShrubCapacity=480;
 // Procedural meteorite: a rounded, naturally fractured body with shallow impact pits.
 const clutterRockGeometry=new THREE.IcosahedronGeometry(1,3);
 {
@@ -582,7 +582,7 @@ const clutterRockGeometry=new THREE.IcosahedronGeometry(1,3);
  pos.needsUpdate=true;
  clutterRockGeometry.computeVertexNormals();
 }
-const clutterRockMaterial=new THREE.MeshStandardMaterial({color:0x72503b,roughness:.96,metalness:.08,flatShading:false});
+const clutterRockMaterial=new THREE.MeshStandardMaterial({color:0x77736b,roughness:1,metalness:0,flatShading:false});
 const clutterRockField=new THREE.InstancedMesh(clutterRockGeometry,clutterRockMaterial,clutterRockCapacity);
 const dryShrubGeometry=new THREE.ConeGeometry(.58,1.35,5);
 const dryShrubMaterial=new THREE.MeshStandardMaterial({color:0x8b7650,roughness:1,flatShading:true});
@@ -611,12 +611,12 @@ function refreshGroundClutter(cx,cz){
   if(road)continue;
   // Dry ground gets pebbles and scrub; transitional soil gets scrub only.
   if(moisture<.43&&rockCount<clutterRockCapacity){
-   const scale=.42+clutterRandom()*1.25;
-   clutterDummy.position.set(x,y+scale*.20,z);
-   clutterDummy.rotation.set(clutterRandom()*.28,clutterRandom()*Math.PI,clutterRandom()*.28);
-   clutterDummy.scale.set(scale*(.72+clutterRandom()*.72),scale*(.38+clutterRandom()*.48),scale*(.68+clutterRandom()*.72));
+   const scale=.22+clutterRandom()*.48;
+   clutterDummy.position.set(x,y+scale*.10,z);
+   clutterDummy.rotation.set(clutterRandom()*.18,clutterRandom()*Math.PI,clutterRandom()*.18);
+   clutterDummy.scale.set(scale*(.82+clutterRandom()*.35),scale*(.42+clutterRandom()*.22),scale*(.78+clutterRandom()*.42));
    clutterDummy.updateMatrix();clutterRockField.setMatrixAt(rockCount,clutterDummy.matrix);
-   const shade=.72+clutterRandom()*.42;clutterColor.setRGB(.40*shade,.255*shade,.16*shade);clutterRockField.setColorAt(rockCount,clutterColor);rockCount++;
+   const shade=.88+clutterRandom()*.22;clutterColor.setRGB(.36*shade,.34*shade,.30*shade);clutterRockField.setColorAt(rockCount,clutterColor);rockCount++;
   }else if(moisture<.62&&shrubCount<clutterShrubCapacity){
    const scale=.55+clutterRandom()*1.05;
    clutterDummy.position.set(x,y+scale*.48,z);
