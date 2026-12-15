@@ -8,11 +8,11 @@
 #cross{position:fixed;left:50%;top:50%;width:7px;height:7px;border:1px solid #e7fff7;border-radius:50%;transform:translate(-50%,-50%);z-index:4;pointer-events:none}
 #hint{display:none!important;position:fixed;top:25%;left:50%;transform:translateX(-50%);padding:8px 12px;border-radius:8px;background:#080d18dd;color:#e6f5ff;font-size:12px;z-index:6;pointer-events:none}
 #rocket{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);z-index:5;border:1px solid #e8b86d88;border-radius:9px;background:#1b1710ef;color:#ffe7bb;padding:10px 14px;font-weight:700;opacity:.55}#constellationsToggle{position:fixed;top:82px;left:12px;z-index:8;border:1px solid #8bdcff88;border-radius:9px;background:#080d18eF;color:#c9edff;padding:10px 13px;font-weight:700;cursor:pointer;backdrop-filter:blur(9px)}#constellationsToggle.active{border-color:#8bdcff;background:#123044;color:#e8f8ff}#survival{display:none!important;position:fixed;right:12px;top:82px;z-index:7;min-width:170px;font-size:12px;line-height:1.9;color:#e8f5ed}#survival strong{color:#f6d58b}#survival .safe{color:#ffe08a}#survival .danger{color:#ff9b8d}
-#miniMap{position:fixed;top:82px;right:12px;width:196px;height:196px;z-index:9;border:2px solid #63e8d0;border-radius:9px;background:#06131bd9;box-shadow:0 0 18px #28d9c477,inset 0 0 18px #28d9c422;overflow:hidden;pointer-events:auto;cursor:pointer;transition:top .2s,right .2s,width .2s,height .2s,border-radius .2s}#miniMap.expanded{top:5vh;left:5vw;right:auto;width:90vw;height:90vh;z-index:15;border-radius:14px;cursor:zoom-out;box-shadow:0 0 0 9999px #000b,0 0 35px #28d9c4aa}#miniMap.expanded{top:50%;height:min(45vw,90vh);transform:translateY(-50%)}#miniMap:before{content:'TEMPESTAS-4 · MAP';position:absolute;top:5px;left:0;right:0;text-align:center;font-size:9px;letter-spacing:1.5px;color:#b8fff0;text-shadow:0 1px 4px #001;z-index:2}#miniMap:after{display:none}#mapCanvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:auto;pointer-events:none}#mapPlayer{position:absolute;left:50%;top:50%;width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;border-bottom:17px solid #fff3a6;filter:drop-shadow(0 0 5px #35ffe0);transform:translate(-50%,-50%);z-index:3}#mapNorth{position:absolute;right:7px;bottom:6px;color:#c9fff5;font-size:10px;z-index:3}#mapScale{position:absolute;left:9px;bottom:8px;z-index:3;color:#eafff8;font:9px Arial;text-shadow:0 1px 3px #001;pointer-events:none}#mapScale span{display:block;height:4px;border-left:1px solid #eafff8;border-right:1px solid #eafff8;border-bottom:2px solid #eafff8;margin-bottom:2px;min-width:24px}#mapScale b{font-weight:600}#mapControls{position:absolute;top:25px;right:7px;z-index:5;display:flex;gap:4px;align-items:center}#mapControls button{min-width:29px;height:29px;border:1px solid #72dcca88;border-radius:7px;background:#071b22eF;color:#e8fff8;font-size:18px;font-weight:700;cursor:pointer;touch-action:manipulation}#mapControls #mapWaypointToggle{font-size:11px;padding:0 7px;min-width:54px}#mapControls #mapWaypointToggle.active{background:#176b59;border-color:#9affdf}#mapTouchHint{display:none;position:absolute;left:50%;top:27px;transform:translateX(-50%);z-index:4;color:#d6fff5;background:#071b22c9;border-radius:6px;padding:4px 7px;font:10px Arial;pointer-events:none}#miniMap.expanded #mapTouchHint{display:block}#miniMap{touch-action:none}#mapPlayer{transition:left .08s linear,top .08s linear}@media(max-width:600px){#miniMap{width:142px;height:142px;top:76px}#survival{top:230px;min-width:140px;font-size:10px}}#error{display:none;position:fixed;inset:0;z-index:30;background:#10080b;color:#ffb4b4;padding:30px;white-space:pre-wrap}#gameOver{display:none;position:fixed;inset:0;z-index:25;place-items:center;background:#050812eF;text-align:center}#gameOver .panel{padding:28px;max-width:360px}#gameOver button{margin-top:12px;padding:10px 18px;border:1px solid #e8b86d;border-radius:8px;background:#2b2416;color:#ffe7bb;font-weight:700;cursor:pointer}
+#error{display:none;position:fixed;inset:0;z-index:30;background:#10080b;color:#ffb4b4;padding:30px;white-space:pre-wrap}#gameOver{display:none;position:fixed;inset:0;z-index:25;place-items:center;background:#050812eF;text-align:center}#gameOver .panel{padding:28px;max-width:360px}#gameOver button{margin-top:12px;padding:10px 18px;border:1px solid #e8b86d;border-radius:8px;background:#2b2416;color:#ffe7bb;font-weight:700;cursor:pointer}
 </style></head><body>
 <div id="loading">جاري إنشاء سطح Tempestas-4...</div>
 <div id="bar"><div class="panel"><div id="brand">STORM WORLD · TEMPESTAS-4</div><div id="readout">الوقت: --:--</div></div><div class="panel" id="help">W A S D للحركة · Shift للركض · Space للقفز<br>حرّك الفأرة للنظر · انقر لتفعيلها · Esc للتحرير</div></div>
-<div id="miniMap" title="اضغط أو M لتكبير الخريطة"><canvas id="mapCanvas" width="128" height="128"></canvas><div id="mapPlayer"></div><div id="mapNorth">N ↑</div><div id="mapScale"><span></span><b></b></div><div id="mapControls"><button type="button" id="mapZoomIn" aria-label="تكبير الخريطة">+</button><button type="button" id="mapZoomOut" aria-label="تصغير الخريطة">−</button><button type="button" id="mapWaypointToggle">📍 نقطة</button></div><div id="mapTouchHint">اسحب للتحريك · قرّب إصبعين للتكبير</div></div><button id="constellationsToggle" type="button" aria-pressed="false">✨ إظهار الكوكبات</button><div id="cross"></div><div id="hint">الخريطة العالمية · 1000 × 500 كم · إسقاط مسطّح لقارات Tempestas-4</div><div id="survival" class="panel"><strong>البقاء على Tempestas-4</strong><br><span id="shieldState" class="safe">الدرع: محمي</span><br>بلورات الطاقة: <b id="resourceCount">0</b><br>قوة الرياح: <b id="windReadout">0%</b><br><span>اضغط E لجمع البلورات · B للبناء</span><br>المباني: <b id="buildingCount">0</b><br>الصحة: <b id="healthReadout">100%</b> · مخزون الحياة: <b id="lifeReadout">3</b><br><span id="buildHelp">1 منصة · 2 جدار · 3 برج · انقر للتثبيت</span></div>
+<button id="constellationsToggle" type="button" aria-pressed="false">✨ إظهار الكوكبات</button><div id="cross"></div><div id="hint">الخريطة العالمية · 1000 × 500 كم · إسقاط مسطّح لقارات Tempestas-4</div><div id="survival" class="panel"><strong>البقاء على Tempestas-4</strong><br><span id="shieldState" class="safe">الدرع: محمي</span><br>بلورات الطاقة: <b id="resourceCount">0</b><br>قوة الرياح: <b id="windReadout">0%</b><br><span>اضغط E لجمع البلورات · B للبناء</span><br>المباني: <b id="buildingCount">0</b><br>الصحة: <b id="healthReadout">100%</b> · مخزون الحياة: <b id="lifeReadout">3</b><br><span id="buildHelp">1 منصة · 2 جدار · 3 برج · انقر للتثبيت</span></div>
 <button id="rocket" title="اجمع 12 بلورة طاقة لتجميع الصاروخ وتجهيزه بالوقود" disabled>🚀 اجمع 12 بلورة لتجهيز الصاروخ</button><div id="gameOver"><div class="panel"><h2>انتهت الحياة</h2><p>نفد مخزون الحياة. أعد تشغيل الرحلة للبدء من القاعدة.</p><button onclick="location.reload()">إعادة المحاولة</button></div></div><div id="error"></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
 <script type="module">
@@ -26,7 +26,7 @@ addEventListener('unhandledrejection',e=>{$('error').style.display='block';$('er
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance',logarithmicDepthBuffer:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;document.body.appendChild(renderer.domElement);
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x302538);scene.fog=new THREE.FogExp2(0x49303e,.000009);
 const camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,1,1300000);
-const miniMapSize=196,miniMapCamera=new THREE.OrthographicCamera(-1100,1100,1100,-1100,.1,50000);miniMapCamera.up.set(0,0,-1);miniMapCamera.lookAt(0,-1,0);
+
 const ambient=new THREE.HemisphereLight(0xc4d5e5,0x3a302e,1.15);scene.add(ambient);
 const sunLight=new THREE.DirectionalLight(0xffd3a0,2.1);sunLight.castShadow=true;sunLight.shadow.mapSize.set(1024,1024);Object.assign(sunLight.shadow.camera,{left:-2600,right:2600,top:2600,bottom:-2600,near:1,far:16000});sunLight.shadow.bias=-.00015;scene.add(sunLight);scene.add(sunLight.target);
 const moonLight=new THREE.DirectionalLight(0xb9c9ff,.65);moonLight.castShadow=false;scene.add(moonLight);scene.add(moonLight.target);
@@ -283,56 +283,6 @@ for(let iz=0;iz<=segZ;iz++){const z=-HALF_Z+SIZE_Z*iz/segZ;for(let ix=0;ix<=segX
 for(let z=0;z<segZ;z++)for(let x=0;x<segX;x++){const a=z*(segX+1)+x,b=a+1,c=a+segX+1,d=c+1;idx.push(a,c,b,b,c,d);}
 const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(col,3));geo.setIndex(idx);geo.computeVertexNormals();
 const ground=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.96,metalness:.05}));ground.receiveShadow=true;scene.add(ground);
-// Minecraft-style top-down map: each square is sampled from the same procedural surface colors as the world.
-const mapCanvas=$('mapCanvas'),mapCtx=mapCanvas.getContext('2d',{willReadFrequently:true});let mapImage=mapCtx.createImageData(mapCanvas.width,mapCanvas.height);
-let lastMapX=NaN,lastMapZ=NaN,lastMapExpanded=NaN,lastMapPlayerYaw=NaN,lastMapSpan=NaN,mapZoom=1,mapPanRight=0,mapPanForward=0,waypointMode=false,waypoints=[];
-let mapLastDrawAt=0;
-function updateMinecraftMap(force=false){
- const now=performance.now(),expanded=miniMapElement.classList.contains('expanded');
- if(!force&&now-mapLastDrawAt<300)return;
- mapLastDrawAt=now;
- const targetWidth=expanded?256:96,targetHeight=expanded?128:96;
- if(mapCanvas.width!==targetWidth||mapCanvas.height!==targetHeight){mapCanvas.width=targetWidth;mapCanvas.height=targetHeight;mapImage=mapCtx.createImageData(targetWidth,targetHeight);lastMapSpan=NaN;}
- const w=mapCanvas.width,h=mapCanvas.height;
- const halfX=(expanded?HALF_X:1100)/mapZoom,halfZ=(expanded?HALF_Z:1100)/mapZoom;
- const centerX=expanded?mapPanRight:astronaut.position.x+mapPanRight;
- const centerZ=expanded?mapPanForward:astronaut.position.z+mapPanForward;
- if(!force&&Math.abs(centerX-lastMapX)<5&&Math.abs(centerZ-lastMapZ)<5&&lastMapSpan===halfX&&lastMapExpanded===Number(expanded)&&Math.abs(yaw-lastMapPlayerYaw)<0.015)return;
- lastMapX=centerX;lastMapZ=centerZ;lastMapSpan=halfX;lastMapExpanded=Number(expanded);lastMapPlayerYaw=yaw;
- const data=mapImage.data,mix=(a,b,t)=>a+(b-a)*t;
- for(let py=0;py<h;py++)for(let ix=0;ix<w;ix++){
-  const wx=centerX+((ix+.5)/w*2-1)*halfX,wz=centerZ+(1-(py+.5)/h*2)*halfZ;
-  const [land,green,plateau]=sampleGeography(wx,wz),coast=smoothRange(.08,.92,land),relief=THREE.MathUtils.clamp(plateau*.65+green*.12,0,.72),k=(py*w+ix)*4;
-  const grain=((Math.floor(wx/3600)+Math.floor(wz/3600))&1)*.12+.38;
-  let r=mix(27,53,grain*.7),g=mix(66,91,grain*.7),b=mix(84,110,grain*.7);
-  let lr=mix(112,73,green*.9),lg=mix(104,139,green*.9),lb=mix(77,88,green*.9);
-  lr=mix(lr,166,relief);lg=mix(lg,158,relief);lb=mix(lb,145,relief);
-  r=mix(r,lr,coast);g=mix(g,lg,coast);b=mix(b,lb,coast);
-  const shade=1+((Math.floor(wx/900)+Math.floor(wz/900))%2)*.025;
-  data[k]=Math.round(THREE.MathUtils.clamp(r*shade,0,255));data[k+1]=Math.round(THREE.MathUtils.clamp(g*shade,0,255));data[k+2]=Math.round(THREE.MathUtils.clamp(b*shade,0,255));data[k+3]=255;
- }
- mapCtx.putImageData(mapImage,0,0);
- const toMap=(x,z)=>[((x-centerX)/(2*halfX)+.5)*w,(.5-(z-centerZ)/(2*halfZ))*h];
- mapCtx.save();
- const plotPOI=(x,z,color,shape,label)=>{const [mx,my]=toMap(x,z);if(mx<3||my<3||mx>w-3||my>h-3)return;const size=expanded?4:3;mapCtx.fillStyle=color;mapCtx.strokeStyle='#102329';mapCtx.lineWidth=1.2;mapCtx.beginPath();if(shape==='diamond'){mapCtx.moveTo(mx,my-size*1.5);mapCtx.lineTo(mx+size,my);mapCtx.lineTo(mx,my+size*1.5);mapCtx.lineTo(mx-size,my);}else if(shape==='square'){mapCtx.rect(mx-size,my-size,size*2,size*2);}else mapCtx.arc(mx,my,size,0,Math.PI*2);mapCtx.closePath();mapCtx.fill();mapCtx.stroke();if(expanded){mapCtx.font='11px Arial';mapCtx.fillStyle='#f5fff9';mapCtx.shadowColor='#06151a';mapCtx.shadowBlur=3;mapCtx.fillText(label,mx+7,my-6);mapCtx.shadowBlur=0;}};
- for(const node of resourceNodes)plotPOI(node.position.x,node.position.z,'#63ffe5','diamond','بلورة');
- for(const wp of waypoints)plotPOI(wp.x,wp.z,'#ff78d1','circle',wp.label);
- for(const building of buildings)plotPOI(building.position.x,building.position.z,'#ffd27a','square','مبنى');
- plotPOI(38,0,'#ff9c70','circle','الصاروخ');
- const [px,py]=toMap(astronaut.position.x,astronaut.position.z);
- if(px>=-12&&py>=-12&&px<=w+12&&py<=h+12){
-  const angle=yaw,sz=expanded?5:3.5;
-  mapCtx.save();mapCtx.translate(px,py);mapCtx.rotate(-angle);
-  mapCtx.shadowColor='#39ff14';mapCtx.shadowBlur=expanded?7:4;
-  mapCtx.fillStyle='#39ff14';mapCtx.strokeStyle='#d7ffd0';mapCtx.lineWidth=expanded?1:0.7;
-  mapCtx.beginPath();mapCtx.moveTo(0,sz*1.65);mapCtx.lineTo(sz,-sz);mapCtx.lineTo(0,-sz*.55);mapCtx.lineTo(-sz,-sz);mapCtx.closePath();mapCtx.fill();mapCtx.stroke();mapCtx.restore();
- }
- mapCtx.restore();
- const scale=$('mapScale');if(expanded){scale.lastElementChild.textContent='500 × 250 km';scale.firstElementChild.style.width='70px';}else{const unit=Math.max(100,Math.round(1100/mapZoom/100)*100);scale.lastElementChild.textContent=unit>=1000?(unit/1000)+' km':unit+' m';scale.firstElementChild.style.width='35px';}
- $('mapPlayer').style.display='none';$('mapNorth').style.display='block';
-}
-
-// The minimap renders the original world scene from a vertical satellite camera.
 // Sample the exact triangle surface rendered by the terrain mesh, so player collision
 // cannot fall below the interpolated ground between widely spaced terrain vertices.
 function surfaceHeightAt(x,z){
@@ -389,24 +339,7 @@ for(let i=0;i<1250;i++){const x=(rand()-.5)*(SIZE_X-400),z=(rand()-.5)*(SIZE_Z-4
 // Exact same HYG catalogue vectors and constellation geometry as the orbital scene; no coordinate edits.
 const sky=new THREE.Group();scene.add(sky);const skyStats=await createTempestasStarfield(THREE,sky,TEMPESTAS_4_CONFIG);sky.traverse(o=>{if(o.material)(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.fog=false);});
 let constellationsVisible=false;
-const miniMapElement=$('miniMap');let mapPointers=new Map(),mapDrag=null,suppressMapClick=false;
-function invalidateMap(){lastMapSpan=NaN;}
-function setMapZoom(value){mapZoom=THREE.MathUtils.clamp(value,.35,5);invalidateMap();}
-function toggleLargeMap(){const opening=!miniMapElement.classList.contains('expanded');miniMapElement.classList.toggle('expanded',opening);mapZoom=1;mapPanRight=0;mapPanForward=0;mapPointers.clear();mapDrag=null;suppressMapClick=false;if(opening&&document.pointerLockElement===renderer.domElement)document.exitPointerLock();invalidateMap();}
-function addMapWaypoint(clientX,clientY){const rect=mapCanvas.getBoundingClientRect(),nx=THREE.MathUtils.clamp((clientX-rect.left)/rect.width,0,1),ny=THREE.MathUtils.clamp((clientY-rect.top)/rect.height,0,1),expanded=miniMapElement.classList.contains('expanded'),x=THREE.MathUtils.clamp((expanded?mapPanRight:astronaut.position.x+mapPanRight)+(nx*2-1)*(expanded?HALF_X:1100)/mapZoom,-HALF_X,HALF_X),z=THREE.MathUtils.clamp((expanded?mapPanForward:astronaut.position.z+mapPanForward)+(1-ny*2)*(expanded?HALF_Z:1100)/mapZoom,-HALF_Z,HALF_Z),y=heightAt(x,z);
- const marker=new THREE.Group(),stem=new THREE.Mesh(new THREE.CylinderGeometry(.7,.9,8,8),new THREE.MeshStandardMaterial({color:0xff72cf,emissive:0x8b185f,emissiveIntensity:.8})),orb=new THREE.Mesh(new THREE.SphereGeometry(2.4,12,10),new THREE.MeshBasicMaterial({color:0xff9bdf}));stem.position.y=4;orb.position.y=9;marker.add(stem,orb);marker.position.set(x,y,z);scene.add(marker);const wp={x,z,label:'نقطة '+(waypoints.length+1),object:marker};waypoints.push(wp);waypointMode=false;$('mapWaypointToggle').classList.remove('active');$('mapWaypointToggle').textContent='📍 نقطة';$('hint').textContent='تم وضع '+wp.label+' على سطح Tempestas-4';invalidateMap();}
-miniMapElement.addEventListener('click',e=>{e.stopPropagation();if(suppressMapClick){suppressMapClick=false;return;}if(e.target.closest('#mapControls'))return;if(waypointMode){addMapWaypoint(e.clientX,e.clientY);return;}toggleLargeMap();});
-$('mapZoomIn').addEventListener('click',e=>{e.preventDefault();e.stopPropagation();setMapZoom(mapZoom*1.22);});
-$('mapZoomOut').addEventListener('click',e=>{e.preventDefault();e.stopPropagation();setMapZoom(mapZoom/1.22);});
-$('mapWaypointToggle').addEventListener('click',e=>{e.preventDefault();e.stopPropagation();waypointMode=!waypointMode;$('mapWaypointToggle').classList.toggle('active',waypointMode);$('mapWaypointToggle').textContent=waypointMode?'انقر لوضعها':'📍 نقطة';$('hint').textContent=waypointMode?'المس الخريطة لوضع نقطة':'تم إلغاء وضع النقطة';});
-miniMapElement.addEventListener('wheel',e=>{e.preventDefault();e.stopPropagation();setMapZoom(mapZoom*(e.deltaY<0?1.22:1/1.22));},{passive:false});
-miniMapElement.addEventListener('pointerdown',e=>{if(e.target.closest('#mapControls'))return;e.preventDefault();e.stopPropagation();if(document.pointerLockElement===renderer.domElement)document.exitPointerLock();miniMapElement.setPointerCapture(e.pointerId);mapPointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(mapPointers.size===1)mapDrag={x:e.clientX,y:e.clientY,panRight:mapPanRight,panForward:mapPanForward,moved:false};else if(mapPointers.size===2){const p=[...mapPointers.values()];mapDrag={pinch:Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y),zoom:mapZoom};}});
-miniMapElement.addEventListener('pointermove',e=>{if(!mapPointers.has(e.pointerId))return;e.preventDefault();e.stopPropagation();mapPointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(mapPointers.size===2){const p=[...mapPointers.values()],dist=Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y);if(mapDrag?.pinch)setMapZoom(mapDrag.zoom*Math.pow(dist/mapDrag.pinch,.75));suppressMapClick=true;return;}if(mapPointers.size===1&&mapDrag){const dx=e.clientX-mapDrag.x,dy=e.clientY-mapDrag.y;if(Math.abs(dx)+Math.abs(dy)>4)mapDrag.moved=true;if(mapDrag.moved){const rect=miniMapElement.getBoundingClientRect(),expanded=miniMapElement.classList.contains('expanded'),spanX=(expanded?HALF_X:1100)/mapZoom,spanZ=(expanded?HALF_Z:1100)/mapZoom;mapPanRight=mapDrag.panRight-dx/rect.width*2*spanX;mapPanForward=mapDrag.panForward+dy/rect.height*2*spanZ;invalidateMap();suppressMapClick=true;}}},{passive:false});
-function endMapPointer(e){e.stopPropagation();mapPointers.delete(e.pointerId);if(mapPointers.size===0)mapDrag=null;else if(mapPointers.size===1){const p=[...mapPointers.values()][0];mapDrag={x:p.x,y:p.y,panRight:mapPanRight,panForward:mapPanForward,moved:true};}}
-miniMapElement.addEventListener('pointerup',endMapPointer);miniMapElement.addEventListener('pointercancel',endMapPointer);miniMapElement.addEventListener('lostpointercapture',endMapPointer);
-
-document.addEventListener('keydown',e=>{if(e.code==='KeyM'&&!e.repeat){e.preventDefault();toggleLargeMap();}});
- $('constellationsToggle').addEventListener('click',()=>{constellationsVisible=!constellationsVisible;const button=$('constellationsToggle');button.classList.toggle('active',constellationsVisible);button.setAttribute('aria-pressed',String(constellationsVisible));button.textContent=constellationsVisible?'✨ إخفاء الكوكبات':'✨ إظهار الكوكبات';skyStats.updateConstellationVisibility(camera,constellationsVisible);skyStats.constellationGroup.visible=constellationsVisible;});
+constellationsToggle').addEventListener('click',()=>{constellationsVisible=!constellationsVisible;const button=$('constellationsToggle');button.classList.toggle('active',constellationsVisible);button.setAttribute('aria-pressed',String(constellationsVisible));button.textContent=constellationsVisible?'✨ إخفاء الكوكبات':'✨ إظهار الكوكبات';skyStats.updateConstellationVisibility(camera,constellationsVisible);skyStats.constellationGroup.visible=constellationsVisible;});
 const sunDisc=new THREE.Mesh(new THREE.SphereGeometry(2100,32,24),new THREE.MeshBasicMaterial({color:0xffd18a,toneMapped:false})),moonDisc=new THREE.Mesh(new THREE.SphereGeometry(920,32,24),new THREE.MeshBasicMaterial({color:0xe2e8ff,toneMapped:false}));moonDisc.material.fog=false;scene.add(sunDisc,moonDisc);
 const astronaut=new THREE.Group();scene.add(astronaut);
 // Energy crystals are the first collectible resource in the survival loop.
@@ -477,8 +410,7 @@ lightningCooldown-=dt;if(stormPower>.28&&lightningCooldown<=0){lightningFlash=.1
 $('shieldState').textContent=protectedByShield?'الدرع: محمي':'الدرع: خارج النطاق';$('shieldState').className=protectedByShield?'safe':'danger';$('windReadout').textContent=Math.round(stormPower*100)+'%';
 renderer.toneMappingExposure=THREE.MathUtils.lerp(1.0,1.28,daylight);
 const hh=String(Math.floor(state.hour)).padStart(2,'0'),mm=String(Math.floor((state.hour%1)*60)).padStart(2,'0');$('readout').textContent='الوقت '+hh+':'+mm+' · '+(daylight>.5?'النهار':'الليل')+' · '+state.seasonName+' · العاصفة '+Math.round((storm.stormIntensity||0)*100)+'%';renderer.render(scene,camera);
-updateMinecraftMap();
-$('mapPlayer').style.transform='translate(-50%,-50%)';}
+}
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
 $('loading').style.display='none';animate();
 </script></body></html>
