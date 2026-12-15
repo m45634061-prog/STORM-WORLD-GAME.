@@ -560,45 +560,10 @@ function refreshGrass(cx,cz){
   grassCenterX=cx;grassCenterZ=cz;
 }
 // Small, streamed ground clutter: only two extra draw calls, with biome-aware placement.
-const clutterShrubCapacity=480;
-const dryShrubGeometry=new THREE.ConeGeometry(.58,1.35,5);
-const dryShrubMaterial=new THREE.MeshStandardMaterial({color:0x8b7650,roughness:1,flatShading:true});
-const dryShrubField=new THREE.InstancedMesh(dryShrubGeometry,dryShrubMaterial,clutterShrubCapacity);
-dryShrubField.count=0;dryShrubField.frustumCulled=false;dryShrubField.castShadow=false;dryShrubField.receiveShadow=false;scene.add(dryShrubField);
 const clutterDummy=new THREE.Object3D(),clutterColor=new THREE.Color();
 let clutterCenterX=Infinity,clutterCenterZ=Infinity,clutterSeed=58231;
 const clutterRandom=()=>{clutterSeed=(clutterSeed*1664525+1013904223)>>>0;return clutterSeed/4294967296;};
 function refreshGroundClutter(cx,cz){
- clutterSeed=(Math.floor(cx)*83492791^Math.floor(cz)*2971215073^58231)>>>0;
- let shrubCount=0,attempts=0;
- while(shrubCount<clutterShrubCapacity&&attempts<5600){
-  attempts++;
-  const angle=clutterRandom()*Math.PI*2,radius=Math.sqrt(clutterRandom())*158;
-  const x=cx+Math.cos(angle)*radius,z=cz+Math.sin(angle)*radius,r=Math.hypot(x,z);
-  const [land,green]=sampleGeography(x,z);if(land<.62)continue;
-  let moisture,y,road=false;
-  if(r<habitatRadius-35){
-   const terrain=sampleInnerTerrain(x,z);moisture=terrain.moisture;road=terrain.isRoad;
-   if(terrain.height<-.5||terrain.height>38)continue;
-   y=baseLevel+.16+innerTerrainHeightAt(x,z);
-  }else{
-   moisture=green;y=surfaceHeightAt(x,z);
-   if(y<0)continue;
-  }
-  if(road)continue;
-  // Keep only dry shrubs; all ground rocks have been removed.
-  if(moisture<.62&&shrubCount<clutterShrubCapacity){
-   const scale=.55+clutterRandom()*1.05;
-   clutterDummy.position.set(x,y+scale*.48,z);
-   clutterDummy.rotation.set((clutterRandom()-.5)*.18,clutterRandom()*Math.PI*2,(clutterRandom()-.5)*.18);
-   clutterDummy.scale.set(scale,scale*(.7+clutterRandom()*.6),scale);
-   clutterDummy.updateMatrix();dryShrubField.setMatrixAt(shrubCount,clutterDummy.matrix);
-   const shade=.78+clutterRandom()*.34;clutterColor.setRGB(.39*shade,.35*shade,.20*shade);dryShrubField.setColorAt(shrubCount,clutterColor);shrubCount++;
-  }
- }
- dryShrubField.count=shrubCount;
- dryShrubField.instanceMatrix.needsUpdate=true;
- if(dryShrubField.instanceColor)dryShrubField.instanceColor.needsUpdate=true;
  clutterCenterX=cx;clutterCenterZ=cz;
 }
 refreshGrass(astronaut.position.x,astronaut.position.z);
