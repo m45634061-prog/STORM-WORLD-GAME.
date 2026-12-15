@@ -35,8 +35,8 @@ const habitatDaySky=new THREE.Color(0x75bce8);
 const atmosphereColors={
   daySky:new THREE.Color(0xb9cbd8),nightSky:new THREE.Color(0x100d25),
   dayFog:new THREE.Color(0xa3aaa8),nightFog:new THREE.Color(0x28143f),
-  daySun:new THREE.Color(0xfff0d8),nightSun:new THREE.Color(0x7568c8),
-  dayAmbient:new THREE.Color(0xf2f4ed),nightAmbient:new THREE.Color(0x7770bd),
+  daySun:new THREE.Color(0xffffff),nightSun:new THREE.Color(0x7568c8),
+  dayAmbient:new THREE.Color(0xf7f8ff),nightAmbient:new THREE.Color(0x7770bd),
   dayGround:new THREE.Color(0x77786f),nightGround:new THREE.Color(0x171426),
   dayDust:new THREE.Color(0xb7b0a4),nightDust:new THREE.Color(0x8170d6),
   dayBolt:new THREE.Color(0xffa04b),nightBolt:new THREE.Color(0x8064ff)
@@ -648,7 +648,7 @@ scene.background.copy(atmosphereColors.nightSky).lerp(atmosphereColors.daySky,da
 scene.fog.color.copy(atmosphereColors.nightFog).lerp(atmosphereColors.dayFog,daylight);
 ambient.color.copy(atmosphereColors.nightAmbient).lerp(atmosphereColors.dayAmbient,daylight);
 ambient.groundColor.copy(atmosphereColors.nightGround).lerp(atmosphereColors.dayGround,daylight);
-ambient.intensity=THREE.MathUtils.lerp(.72,2.4,daylight);
+ambient.intensity=THREE.MathUtils.lerp(.72,2.55,daylight);
 sunLight.color.copy(atmosphereColors.nightSun).lerp(atmosphereColors.daySun,daylight);
 sunLight.intensity=THREE.MathUtils.lerp(.035,4.5,daylight);
 dustMaterial.color.copy(atmosphereColors.nightDust).lerp(atmosphereColors.dayDust,daylight);
@@ -658,7 +658,7 @@ const planetMoon=new THREE.Vector3(1.65+.18*Math.cos(state.lunarPhase*Math.PI*2)
 moonDir.set(planetMoon.z,planetMoon.x,planetMoon.y).normalize();moonDisc.position.copy(camera.position).addScaledVector(moonDir,52000);moonLight.position.copy(camera.position).addScaledVector(moonDir,6800);moonLight.target.position.copy(camera.position);const moonAbove=THREE.MathUtils.smoothstep(moonDir.y,-.10,.28);moonLight.intensity=.82*nightMix*moonAbove;moonLight.color.set(0xb9c9ff);sky.position.copy(camera.position);
 const insideHabitat=Math.hypot(astronaut.position.x,astronaut.position.z)<habitatRadius-12;
 helmet.visible=!insideHabitat;visor.visible=!insideHabitat;suit.color.set(insideHabitat?0x82947c:0xd8ddd9);
-if(insideHabitat){scene.background.copy(atmosphereColors.nightSky).lerp(habitatDaySky,daylight);scene.fog.color.copy(atmosphereColors.nightFog).lerp(atmosphereColors.dayFog,daylight);scene.fog.density=.0000007;ambient.color.copy(atmosphereColors.nightAmbient).lerp(atmosphereColors.dayAmbient,daylight);ambient.groundColor.copy(atmosphereColors.nightGround).lerp(atmosphereColors.dayGround,daylight);ambient.intensity=THREE.MathUtils.lerp(.72,2.15,daylight);sunLight.color.copy(atmosphereColors.nightSun).lerp(atmosphereColors.daySun,daylight);sunLight.intensity=THREE.MathUtils.lerp(.035,4.2,daylight);habitatSun.intensity=THREE.MathUtils.lerp(.025,2.25,daylight);habitatSun.color.set(0xffd59a).lerp(atmosphereColors.nightAmbient,nightMix);dustMaterial.opacity=0;lightning.intensity=0;}
+if(insideHabitat){scene.background.copy(atmosphereColors.nightSky).lerp(habitatDaySky,daylight);scene.fog.color.copy(atmosphereColors.nightFog).lerp(atmosphereColors.dayFog,daylight);scene.fog.density=.0000007;ambient.color.copy(atmosphereColors.nightAmbient).lerp(atmosphereColors.dayAmbient,daylight);ambient.groundColor.copy(atmosphereColors.nightGround).lerp(atmosphereColors.dayGround,daylight);ambient.intensity=THREE.MathUtils.lerp(.72,2.15,daylight);sunLight.color.copy(atmosphereColors.nightSun).lerp(atmosphereColors.daySun,daylight);sunLight.intensity=THREE.MathUtils.lerp(.035,4.2,daylight);habitatSun.intensity=THREE.MathUtils.lerp(.025,2.4,daylight);habitatSun.color.set(0xffffff).lerp(atmosphereColors.nightAmbient,nightMix);dustMaterial.opacity=0;lightning.intensity=0;}
 const stormPower=THREE.MathUtils.clamp(storm.stormIntensity||0,0,1);scene.fog.density=insideHabitat ? 0.0000007 :THREE.MathUtils.lerp(.00062,.00044,daylight)+stormPower*.00010;const outsideShield=Math.hypot(astronaut.position.x,astronaut.position.z)>shieldRadius-8,protectedByShield=!outsideShield;
 const shieldPulse=.5+.5*Math.sin(clock.elapsed*2.1);shieldMaterial.opacity=.045+stormPower*.025+shieldPulse*.012;shieldWire.material.opacity=.075+stormPower*.12+shieldPulse*.035;shieldMaterial.color.set(protectedByShield?0xffd34e:0xff8a45);
  // During night the shell fades out for a clear sky; within five metres it lights up as a warning.
