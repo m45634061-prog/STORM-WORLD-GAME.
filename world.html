@@ -423,7 +423,7 @@ const moduleMat=new THREE.MeshStandardMaterial({color:0xd8e4df,metalness:.28,rou
 function addHabitatModule(x,z,labelColor){const g=new THREE.Group();g.position.set(x,innerTerrainHeightAt(x,z),z);const body=new THREE.Mesh(new THREE.CylinderGeometry(18,20,15,12),moduleMat);body.position.y=7.5;body.castShadow=true;g.add(body);const roof=new THREE.Mesh(new THREE.SphereGeometry(18,16,8,0,Math.PI*2,0,Math.PI/2),glassMat);roof.position.y=15;g.add(roof);const band=new THREE.Mesh(new THREE.TorusGeometry(18,.65,8,48),new THREE.MeshBasicMaterial({color:labelColor,toneMapped:false}));band.rotation.x=Math.PI/2;band.position.y=8;g.add(band);habitatRoot.add(g);}
 addHabitatModule(-190,190,0x62d9ef);addHabitatModule(180,-190,0x8de49b);addHabitatModule(-210,-185,0xe6c46d);
 // Existing uploaded tree assets are reused, but placement is now selected per local soil and moisture.
-const forestLoader=new GLTFLoader(),innerTreeModels={},animatedPlants=[];
+const forestLoader=new GLTFLoader(),innerTreeModels={},animatedPlants=[],floraModelInfo={};
 const innerTreeFiles=['birch-tree.glb','oak-tree.glb','cherry-blossom-tree.glb','apple-tree.glb','baobab-tree.glb','dead-tree.glb','autumn-tree.glb','barrel-cactus.glb','prickly-pear.glb','palm-tree.glb'];
 await Promise.all(innerTreeFiles.map(async file=>{try{const asset=await forestLoader.loadAsync('./models/'+file);innerTreeModels[file]=asset.scene;}catch(error){console.warn('Could not load flora model '+file,error);}}));
 let floraSeed=91357;const floraRandom=()=>{floraSeed=(floraSeed*1664525+1013904223)>>>0;return floraSeed/4294967296;};
@@ -439,19 +439,27 @@ for(let attempt=0,placed=0;attempt<7000&&placed<420;attempt++){
  if(terrain.isRoad||terrain.height<0||terrain.height>42)continue;
  const choices=terrain.height>16?floraChoices.mountain:terrain.moisture<.35?floraChoices.desert:terrain.moisture<.65?floraChoices.savanna:floraChoices.forest;
  const file=choices[Math.floor(floraRandom()*choices.length)],source=innerTreeModels[file];if(!source)continue;
- const plant=new THREE.Group(),model=source.clone(true);source.updateMatrixWorld(true);
- const bounds=new THREE.Box3().setFromObject(source),size=bounds.getSize(new THREE.Vector3()),height=Math.max(size.y,.01);
+ let info=floraModelInfo[file];
+ if(!info){source.updateMatrixWorld(true);const bounds=new THREE.Box3().setFromObject(source);info=floraModelInfo[file]={height:Math.max(bounds.max.y-bounds.min.y,.01),minY:bounds.min.y};}
+ const plant=new THREE.Group(),model=source.clone(true),height=info.height;
  const targetHeight=file.includes('palm')?24:terrain.height>16?18:terrain.moisture<.35?10:14;
  const scale=targetHeight*(.78+floraRandom()*.42)/height;
- model.scale.setScalar(scale);model.position.y=-bounds.min.y*scale;
+ model.scale.setScalar(scale);model.position.y=-info.minY*scale;
  model.traverse(node=>{if(node.isMesh){node.castShadow=true;node.receiveShadow=true;}});
  plant.add(model);plant.position.set(x,terrain.height,z);plant.rotation.y=floraRandom()*Math.PI*2;
  plant.userData.windOffset=floraRandom()*10;plant.userData.windStiffness=file.includes('dead-tree')||file.includes('palm')?.018:.045;
  habitatRoot.add(plant);animatedPlants.push(plant);placed++;
 }
+let lastWindUpdate=-1;
 function updateWindAnimation(time){
+ // Update wind at 15 Hz and skip plants outside the nearby visual area.
+ if(time-lastWindUpdate<1/15)return;
+ lastWindUpdate=time;
+ const px=astronaut.position.x,pz=astronaut.position.z,rangeSq=2200*2200;
  for(let i=0;i<animatedPlants.length;i++){
-  const plant=animatedPlants[i],offset=plant.userData.windOffset,strength=plant.userData.windStiffness;
+  const plant=animatedPlants[i],dx=plant.position.x-px,dz=plant.position.z-pz;
+  if(dx*dx+dz*dz>rangeSq)continue;
+  const offset=plant.userData.windOffset,strength=plant.userData.windStiffness;
   plant.rotation.z=Math.sin(time*1.5+offset)*strength;
   plant.rotation.x=Math.cos(time*1.2+offset)*(strength*.6);
  }
@@ -544,6 +552,7 @@ refreshGrass(astronaut.position.x,astronaut.position.z);
 const dustCount=600,dustPositions=new Float32Array(dustCount*3),dustMaterial=new THREE.PointsMaterial({color:0xc9a58b,size:5,transparent:true,opacity:0,depthWrite:false,sizeAttenuation:true});
 for(let i=0;i<dustCount;i++){dustPositions[i*3]=(Math.random()-.5)*4200;dustPositions[i*3+1]=(Math.random()-.5)*900;dustPositions[i*3+2]=(Math.random()-.5)*4200;}
 const dustGeometry=new THREE.BufferGeometry();dustGeometry.setAttribute('position',new THREE.BufferAttribute(dustPositions,3));const dust=new THREE.Points(dustGeometry,dustMaterial);scene.add(dust);
+let dustUpdateAccumulator=0;
 const lightning=new THREE.PointLight(0xe7f5ff,0,18000,1.5);scene.add(lightning);let lightningCooldown=4,lightningFlash=0;const forward=new THREE.Vector3(),right=new THREE.Vector3(),move=new THREE.Vector3(),target=new THREE.Vector3(),desired=new THREE.Vector3(),sunDir=new THREE.Vector3(),moonDir=new THREE.Vector3(),up=new THREE.Vector3(0,1,0),timer=new THREE.Clock();
 renderer.domElement.addEventListener('click',()=>{if(buildMode&&document.pointerLockElement===renderer.domElement&&buildGhost.visible){const geometry=buildType===1?new THREE.BoxGeometry(12,1,12):buildType===2?new THREE.BoxGeometry(12,6,1):new THREE.CylinderGeometry(1.5,2.2,12,8);const piece=new THREE.Mesh(geometry,buildMaterial);piece.position.copy(buildGhost.position);piece.rotation.y=buildGhost.rotation.y;scene.add(piece);buildings.push(piece);buildingCount++;$('buildingCount').textContent=String(buildingCount);$('hint').textContent='تم إنشاء البناء بنجاح';return;}if(document.pointerLockElement!==renderer.domElement)renderer.domElement.requestPointerLock();});
 document.addEventListener('pointerlockchange',()=>{$('hint').style.opacity=document.pointerLockElement===renderer.domElement?'0':'1';});
@@ -599,7 +608,7 @@ $('healthReadout').textContent=Math.round(playerHealth)+'%';$('lifeReadout').tex
 astronaut.position.addScaledVector(windVelocity,dt);astronaut.position.x=THREE.MathUtils.clamp(astronaut.position.x,-HALF_X+30,HALF_X-30);astronaut.position.z=THREE.MathUtils.clamp(astronaut.position.z,-HALF_Z+30,HALF_Z-30);
 const postWindFloor=worldFloorAt(astronaut.position.x,astronaut.position.z)+.16;if(onGround||astronaut.position.y<postWindFloor){astronaut.position.y=postWindFloor;vy=0;onGround=true;}
 if(!launchState){target.set(astronaut.position.x,astronaut.position.y+1.55,astronaut.position.z);desired.copy(target).add(new THREE.Vector3(-Math.sin(yaw)*11,4.4+pitch*4,-Math.cos(yaw)*11));camera.position.lerp(desired,1-Math.exp(-dt*8));camera.lookAt(target);skyStats.updateConstellationVisibility(camera,constellationsVisible);skyStats.constellationGroup.visible=constellationsVisible;}
-dust.position.copy(camera.position);dustMaterial.opacity=insideHabitat?0:stormPower*(protectedByShield?.10:.42);const dustAttr=dustGeometry.attributes.position;for(let i=0;i<dustCount;i++){let x=dustPositions[i*3],y=dustPositions[i*3+1],z=dustPositions[i*3+2];x-=windDirection.x*(18+stormPower*150)*dt;y+=Math.sin(clock.elapsed+i*.17)*stormPower*2*dt;z-=windDirection.z*(18+stormPower*150)*dt;if(x< -2100)x=2100;if(z< -2100)z=2100;if(x>2100)x=-2100;if(z>2100)z=-2100;dustPositions[i*3]=x;dustPositions[i*3+1]=y;dustPositions[i*3+2]=z;}dustAttr.needsUpdate=true;
+dust.position.copy(camera.position);dustMaterial.opacity=insideHabitat?0:stormPower*(protectedByShield?.10:.42);dustUpdateAccumulator+=dt;if(dustUpdateAccumulator>=1/30){const dustDt=Math.min(dustUpdateAccumulator,.1);dustUpdateAccumulator=0;const dustAttr=dustGeometry.attributes.position;for(let i=0;i<dustCount;i++){let x=dustPositions[i*3],y=dustPositions[i*3+1],z=dustPositions[i*3+2];x-=windDirection.x*(18+stormPower*150)*dustDt;y+=Math.sin(clock.elapsed+i*.17)*stormPower*2*dustDt;z-=windDirection.z*(18+stormPower*150)*dustDt;if(x< -2100)x=2100;if(z< -2100)z=2100;if(x>2100)x=-2100;if(z>2100)z=-2100;dustPositions[i*3]=x;dustPositions[i*3+1]=y;dustPositions[i*3+2]=z;}dustAttr.needsUpdate=true;}
 lightningCooldown-=dt;if(stormPower>.28&&lightningCooldown<=0){lightningFlash=.12+Math.random()*.12;lightningCooldown=3+Math.random()*8;}if(lightningFlash>0){lightningFlash-=dt;lightning.position.copy(camera.position).add(new THREE.Vector3(120,380,-240));lightning.intensity=lightningFlash>0?Math.max(0,stormPower*18*(lightningFlash/.18)):0;}else lightning.intensity=0;
 $('shieldState').textContent=protectedByShield?'الدرع: محمي':'الدرع: خارج النطاق';$('shieldState').className=protectedByShield?'safe':'danger';$('windReadout').textContent=Math.round(stormPower*100)+'%';
 renderer.toneMappingExposure=THREE.MathUtils.lerp(1.0,1.28,daylight);
