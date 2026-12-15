@@ -380,8 +380,10 @@ for(let iz=0;iz<=innerSegments;iz++)for(let ix=0;ix<=innerSegments;ix++){
 }
 for(let iz=0;iz<innerSegments;iz++)for(let ix=0;ix<innerSegments;ix++){
  const a=iz*(innerSegments+1)+ix,b=a+1,c=a+innerSegments+1,d=c+1;
- const ax=innerPositions[a*3],az=innerPositions[a*3+2],dx=innerPositions[d*3],dz=innerPositions[d*3+2];
- if(Math.hypot(ax,az)<habitatRadius&&Math.hypot(dx,dz)<habitatRadius)innerIndices.push(a,c,b,b,c,d);
+ const cx=-habitatRadius+2*habitatRadius*(ix+.5)/innerSegments,cz=-habitatRadius+2*habitatRadius*(iz+.5)/innerSegments;
+ // Keep every terrain cell whose centre lies inside the dome; checking only opposite corners
+ // removed valid edge triangles and left walkable-looking holes in the ground mesh.
+ if(Math.hypot(cx,cz)<habitatRadius)innerIndices.push(a,c,b,b,c,d);
 }
 const innerGeometry=new THREE.BufferGeometry();
 innerGeometry.setAttribute('position',new THREE.Float32BufferAttribute(innerPositions,3));
