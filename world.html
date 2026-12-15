@@ -458,8 +458,9 @@ for(let iz=0;iz<innerSegments;iz++)for(let ix=0;ix<innerSegments;ix++){
  if(Math.hypot((x0+x1)*.5,(z0+z1)*.5)>=habitatRadius-8)continue;
  const p00={x:x0,z:z0,h:sampleInnerTerrain(x0,z0).height},p10={x:x1,z:z0,h:sampleInnerTerrain(x1,z0).height};
  const p01={x:x0,z:z1,h:sampleInnerTerrain(x0,z1).height},p11={x:x1,z:z1,h:sampleInnerTerrain(x1,z1).height};
- appendClippedWaterTriangle([p00,p01,p10],-1.5,innerWaterPositions,innerWaterIndices,innerWaterDepths,INNER_WATER_LEVEL);
- appendClippedWaterTriangle([p10,p01,p11],-1.5,innerWaterPositions,innerWaterIndices,innerWaterDepths,INNER_WATER_LEVEL);
+ const INNER_WATER_SURFACE=INNER_WATER_LEVEL+.045;
+ appendClippedWaterTriangle([p00,p01,p10],INNER_WATER_SURFACE,innerWaterPositions,innerWaterIndices,innerWaterDepths,INNER_WATER_LEVEL);
+ appendClippedWaterTriangle([p10,p01,p11],INNER_WATER_SURFACE,innerWaterPositions,innerWaterIndices,innerWaterDepths,INNER_WATER_LEVEL);
 }
 
 function makeLakeWaterMaterial(){
@@ -513,8 +514,6 @@ function makeLakeWaterMaterial(){
     dx+=cos(r1)*.035*.105-sin(r2)*.028*(-.064);
     dz+=cos(r1)*.035*.071-sin(r2)*.028*.092;
     return normalize(vec3(-dx*2.8,1.0,-dz*2.8));
-   }
-    return normalize(vec3(-n.x*.18,1.0,-n.y*.18));
    }
    void main(){
     vec3 normal=getMicroNormal(vWorldPos.xz,uTime);
