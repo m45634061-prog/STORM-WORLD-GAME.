@@ -429,6 +429,8 @@ function sampleInnerTerrain(x,z){
  else if(moisture<.35)color.copy(INNER_COLORS.desert).lerp(INNER_COLORS.savanna,moisture/.35);
  else if(moisture<.7)color.copy(INNER_COLORS.savanna).lerp(INNER_COLORS.grass,(moisture-.35)/.35);
  else color.copy(INNER_COLORS.grass);
+ // A soft pale-sand shoreline blends the dry bank into the lake waterline.
+ if(height>INNER_WATER_LEVEL){const shoreT=THREE.MathUtils.clamp((height-INNER_WATER_LEVEL)/3.2,0,1);const shoreBlend=1-shoreT*shoreT*(3-2*shoreT);color.lerp(new THREE.Color(0xbeb7a3),shoreBlend*.88);}
  // Static, subtle caustic-like light pattern is baked only into submerged lake-bed vertices.
  if(height<INNER_WATER_LEVEL){const caustic=Math.sin(x*.035)*Math.cos(z*.035);color.lerp(new THREE.Color(0x9bd9bd),THREE.MathUtils.clamp(.045+caustic*.035,.01,.08));}
  return {height,moisture,color};
