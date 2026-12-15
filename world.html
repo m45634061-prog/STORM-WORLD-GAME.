@@ -313,16 +313,7 @@ const shellRim=new THREE.Mesh(new THREE.TorusGeometry(shieldRadius,.95,12,192),s
 const shellRibMat=new THREE.MeshBasicMaterial({color:0xffe58a,transparent:true,opacity:.72,toneMapped:false});
 for(let i=0;i<12;i++){const a=i*Math.PI/6,pts=[];for(let j=0;j<=28;j++){const t=j/28,phi=t*Math.PI/2,r=shieldRadius*Math.sin(phi);pts.push(new THREE.Vector3(Math.cos(a)*r,shieldRadius*Math.cos(phi),Math.sin(a)*r));}const curve=new THREE.CatmullRomCurve3(pts);const rib=new THREE.Mesh(new THREE.TubeGeometry(curve,48,1.05,5,false),shellRibMat);rib.renderOrder=4;shieldRoot.add(rib);}
 const shellCrown=new THREE.Mesh(new THREE.SphereGeometry(10,20,12),new THREE.MeshBasicMaterial({color:0xffe28a,toneMapped:false}));shellCrown.position.y=shieldRadius;shieldRoot.add(shellCrown);
-// A low circular landing pad with a clean illuminated perimeter.
-const padMaterial=new THREE.MeshStandardMaterial({color:0x303d42,metalness:.68,roughness:.38});
-const spawnPad=new THREE.Mesh(new THREE.CylinderGeometry(spawnPadRadius,spawnPadRadius+2,2.3,96),padMaterial);spawnPad.position.set(0,baseLevel,0);spawnPad.receiveShadow=true;spawnPad.castShadow=true;scene.add(spawnPad);
-const padEdge=new THREE.Mesh(new THREE.TorusGeometry(spawnPadRadius-1,.55,8,96),new THREE.MeshBasicMaterial({color:0xffd34e,transparent:true,opacity:.9,toneMapped:false}));padEdge.rotation.x=Math.PI/2;padEdge.position.y=spawnPadTop;scene.add(padEdge);
-const padInner=new THREE.Mesh(new THREE.TorusGeometry(19,.16,6,96),new THREE.MeshBasicMaterial({color:0x68d7e8,transparent:true,opacity:.68,toneMapped:false}));padInner.rotation.x=Math.PI/2;padInner.position.y=spawnPadTop+.035;scene.add(padInner);
-const padCenter=new THREE.Mesh(new THREE.CircleGeometry(8,48),new THREE.MeshBasicMaterial({color:0x1b3039,transparent:true,opacity:.9}));padCenter.rotation.x=-Math.PI/2;padCenter.position.y=spawnPadTop+.045;scene.add(padCenter);
-// Scientific markings: orientation ticks, a coordinate cross and a landing reference ring.
-for(let i=0;i<16;i++){const a=i*Math.PI/8,radius=i%4===0?27:29,len=i%4===0?3.2:1.6;const tick=new THREE.Mesh(new THREE.BoxGeometry(len,.09,.32),new THREE.MeshBasicMaterial({color:i%4===0?0xffd34e:0x8ab9c4,toneMapped:false}));tick.position.set(Math.cos(a)*radius,spawnPadTop+.07,Math.sin(a)*radius);tick.rotation.y=-a;scene.add(tick);}
-const coordinateCross=new THREE.Group();coordinateCross.position.set(0,spawnPadTop+.09,0);scene.add(coordinateCross);
-for(const [x,z,w,d] of [[0,-11,1.1,7],[0,11,1.1,7],[-11,0,7,1.1],[11,0,7,1.1]]){const bar=new THREE.Mesh(new THREE.BoxGeometry(w,.08,d),new THREE.MeshBasicMaterial({color:0x75cddd,toneMapped:false}));bar.position.set(x,0,z);coordinateCross.add(bar);}
+// The circular spawn marker and its markings were removed; spawn coordinates and floor height remain unchanged.
 // Low-profile field instruments: seismometer, atmospheric sampler and solar-cell trays.
 const instrumentMetal=new THREE.MeshStandardMaterial({color:0x46565d,metalness:.72,roughness:.3});
 const instrumentGlow=new THREE.MeshStandardMaterial({color:0x62d8e8,emissive:0x124b58,emissiveIntensity:.85,metalness:.35,roughness:.2});
