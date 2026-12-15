@@ -27,7 +27,8 @@ const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-per
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x302538);scene.fog=new THREE.FogExp2(0x49303e,.000009);
 const camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,.1,1300000);
 const ambient=new THREE.HemisphereLight(0xc4d5e5,0x3a302e,1.15);scene.add(ambient);
-const sunLight=new THREE.DirectionalLight(0xffd3a0,2.1);sunLight.castShadow=true;sunLight.shadow.mapSize.set(1024,1024);Object.assign(sunLight.shadow.camera,{left:-2600,right:2600,top:2600,bottom:-2600,near:1,far:16000});sunLight.shadow.bias=-.00015;scene.add(sunLight);scene.add(sunLight.target);\nconst moonLight=new THREE.DirectionalLight(0xb9c9ff,.65);moonLight.castShadow=false;scene.add(moonLight);scene.add(moonLight.target);
+const sunLight=new THREE.DirectionalLight(0xffd3a0,2.1);sunLight.castShadow=true;sunLight.shadow.mapSize.set(1024,1024);Object.assign(sunLight.shadow.camera,{left:-2600,right:2600,top:2600,bottom:-2600,near:1,far:16000});sunLight.shadow.bias=-.00015;scene.add(sunLight);scene.add(sunLight.target);
+const moonLight=new THREE.DirectionalLight(0xb9c9ff,.65);moonLight.castShadow=false;scene.add(moonLight);scene.add(moonLight.target);
 const atmosphereColors={
   daySky:new THREE.Color(0xb45b31),nightSky:new THREE.Color(0x100d25),
   dayFog:new THREE.Color(0x99502e),nightFog:new THREE.Color(0x28143f),
@@ -395,7 +396,7 @@ dustMaterial.color.copy(atmosphereColors.nightDust).lerp(atmosphereColors.dayDus
 lightning.color.copy(atmosphereColors.nightBolt).lerp(atmosphereColors.dayBolt,daylight);
 sunDisc.position.copy(camera.position).addScaledVector(sunDir,85000);sunLight.position.copy(camera.position).addScaledVector(sunDir,7000);sunLight.target.position.copy(camera.position);
 const planetMoon=new THREE.Vector3(1.65+.18*Math.cos(state.lunarPhase*Math.PI*2),0,0).applyAxisAngle(new THREE.Vector3(0,0,1),THREE.MathUtils.degToRad(7.2)).applyAxisAngle(up,lunarAngle).applyAxisAngle(up,-planetSpin);
-moonDir.set(planetMoon.z,planetMoon.x,planetMoon.y).normalize();moonDisc.position.copy(camera.position).addScaledVector(moonDir,52000);moonLight.position.copy(camera.position).addScaledVector(moonDir,6800);moonLight.target.position.copy(camera.position);const moonAbove=THREE.MathUtils.smoothstep(moonDir.y,-.10,.28);moonLight.intensity=.82*nightMix*moonAbove;moonLight.color.set(0xb9c9ff).lerp(new THREE.Color(0x8f9ee8),stormPowerPlaceholder=0);sky.position.copy(camera.position);
+moonDir.set(planetMoon.z,planetMoon.x,planetMoon.y).normalize();moonDisc.position.copy(camera.position).addScaledVector(moonDir,52000);moonLight.position.copy(camera.position).addScaledVector(moonDir,6800);moonLight.target.position.copy(camera.position);const moonAbove=THREE.MathUtils.smoothstep(moonDir.y,-.10,.28);moonLight.intensity=.82*nightMix*moonAbove;moonLight.color.set(0xb9c9ff);sky.position.copy(camera.position);
 const stormPower=THREE.MathUtils.clamp(storm.stormIntensity||0,0,1);scene.fog.density=THREE.MathUtils.lerp(.00062,.00044,daylight)+stormPower*.00010;const outsideShield=Math.hypot(astronaut.position.x,astronaut.position.z)>shieldRadius-8,protectedByShield=!outsideShield;
 const shieldPulse=.5+.5*Math.sin(clock.elapsed*2.1);shieldMaterial.opacity=.045+stormPower*.025+shieldPulse*.012;shieldWire.material.opacity=.075+stormPower*.12+shieldPulse*.035;shieldMaterial.color.set(protectedByShield?0xffd34e:0xff8a45);
 if(outsideShield&&stormPower>.02){windVelocity.addScaledVector(windDirection,stormPower*24*dt);windVelocity.clampLength(0,38);damageAccumulator+=dt*stormPower;if(damageAccumulator>=1){playerHealth=Math.max(0,playerHealth-4);damageAccumulator=0;}}else{windVelocity.multiplyScalar(Math.exp(-dt*(protectedByShield?5:1.2)));damageAccumulator=0;}
