@@ -369,13 +369,6 @@ for(let bi=0;bi<habitatBiomes.length;bi++){
   new THREE.MeshStandardMaterial({color:biome.color,roughness:1,transparent:true,opacity:.16,depthWrite:false,side:THREE.DoubleSide})
  );
  patch.rotation.x=-Math.PI/2;patch.position.y=.018;patch.renderOrder=1;habitatRoot.add(patch);biomeFloorMaterials.push(patch.material);
- const signCanvas=document.createElement('canvas');signCanvas.width=512;signCanvas.height=128;
- const signCtx=signCanvas.getContext('2d');signCtx.fillStyle='rgba(8,22,18,.78)';signCtx.strokeStyle='#d8edc4';signCtx.lineWidth=5;
- signCtx.beginPath();signCtx.roundRect(8,8,496,112,20);signCtx.fill();signCtx.stroke();
- signCtx.fillStyle='#f4f4df';signCtx.font='bold 38px Arial';signCtx.textAlign='center';signCtx.textBaseline='middle';signCtx.fillText(biome.label,256,66);
- const signTexture=new THREE.CanvasTexture(signCanvas);signTexture.colorSpace=THREE.SRGBColorSpace;
- const sign=new THREE.Sprite(new THREE.SpriteMaterial({map:signTexture,transparent:true,depthWrite:false}));
- sign.position.set(Math.cos(biome.angle)*1180,52,Math.sin(biome.angle)*1180);sign.scale.set(250,62,1);habitatRoot.add(sign);
 }
 const forestLoader=new GLTFLoader();
 await Promise.all(habitatBiomes.map(async(biome,bi)=>{
@@ -454,8 +447,8 @@ const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.42,.72,5,10),suit);torso.p
 const helmet=new THREE.Mesh(new THREE.SphereGeometry(.36,20,16),dark);helmet.position.y=1.98;astronaut.add(helmet);
 const visor=new THREE.Mesh(new THREE.SphereGeometry(.27,16,12),new THREE.MeshStandardMaterial({color:0x397b91,metalness:.6,roughness:.16,emissive:0x08212b}));visor.scale.set(1,.78,.55);visor.position.set(0,2,-.22);astronaut.add(visor);
 for(const side of [-1,1]){const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.14,.55,4,8),suit);leg.position.set(side*.19,.43,0);astronaut.add(leg);const boot=new THREE.Mesh(new THREE.BoxGeometry(.3,.16,.42),dark);boot.position.set(side*.19,.12,-.06);astronaut.add(boot);const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.12,.54,4,8),suit);arm.position.set(side*.49,1.25,0);arm.rotation.z=side*.12;astronaut.add(arm);const shoulder=new THREE.Mesh(new THREE.SphereGeometry(.15,10,8),gold);shoulder.position.set(side*.48,1.58,0);astronaut.add(shoulder);}
-const keys=new Set();let yaw=0,pitch=.18,vy=0,onGround=true;const windVelocity=new THREE.Vector3(),windDirection=new THREE.Vector3(.72,0,.69).normalize();let playerHealth=100,lifeBank=3,damageAccumulator=0,gameOver=false;
-function placePlayerAtSpawn(){astronaut.position.set(0,worldFloorAt(0,0)+.16,0);vy=0;onGround=true;windVelocity.set(0,0,0);}
+const keys=new Set();let yaw=0,pitch=.12,vy=0,onGround=true;const playerVelocity=new THREE.Vector3();const windVelocity=new THREE.Vector3(),windDirection=new THREE.Vector3(.72,0,.69).normalize();let playerHealth=100,lifeBank=3,damageAccumulator=0,gameOver=false;
+function placePlayerAtSpawn(){astronaut.position.set(0,worldFloorAt(0,0)+.16,0);vy=0;onGround=true;playerVelocity.set(0,0,0);windVelocity.set(0,0,0);}
 placePlayerAtSpawn();
 // Local dust field follows the explorer and intensifies with the planetary storm.
 const dustCount=1500,dustPositions=new Float32Array(dustCount*3),dustMaterial=new THREE.PointsMaterial({color:0xc9a58b,size:5,transparent:true,opacity:0,depthWrite:false,sizeAttenuation:true});
@@ -464,15 +457,25 @@ const dustGeometry=new THREE.BufferGeometry();dustGeometry.setAttribute('positio
 const lightning=new THREE.PointLight(0xe7f5ff,0,18000,1.5);scene.add(lightning);let lightningCooldown=4,lightningFlash=0;const forward=new THREE.Vector3(),right=new THREE.Vector3(),move=new THREE.Vector3(),target=new THREE.Vector3(),desired=new THREE.Vector3(),sunDir=new THREE.Vector3(),moonDir=new THREE.Vector3(),up=new THREE.Vector3(0,1,0),timer=new THREE.Clock();
 renderer.domElement.addEventListener('click',()=>{if(buildMode&&document.pointerLockElement===renderer.domElement&&buildGhost.visible){const geometry=buildType===1?new THREE.BoxGeometry(12,1,12):buildType===2?new THREE.BoxGeometry(12,6,1):new THREE.CylinderGeometry(1.5,2.2,12,8);const piece=new THREE.Mesh(geometry,buildMaterial);piece.position.copy(buildGhost.position);piece.rotation.y=buildGhost.rotation.y;scene.add(piece);buildings.push(piece);buildingCount++;$('buildingCount').textContent=String(buildingCount);$('hint').textContent='تم إنشاء البناء بنجاح';return;}if(document.pointerLockElement!==renderer.domElement)renderer.domElement.requestPointerLock();});
 document.addEventListener('pointerlockchange',()=>{$('hint').style.opacity=document.pointerLockElement===renderer.domElement?'0':'1';});
-document.addEventListener('mousemove',e=>{if(document.pointerLockElement!==renderer.domElement)return;yaw-=e.movementX*.002;pitch=THREE.MathUtils.clamp(pitch-e.movementY*.0015,-.28,.72);});
+document.addEventListener('mousemove',e=>{if(document.pointerLockElement!==renderer.domElement)return;yaw-=e.movementX*.0025;pitch=THREE.MathUtils.clamp(pitch-e.movementY*.0018,-.42,.82);});
 document.addEventListener('keydown',e=>{if(['KeyW','KeyA','KeyS','KeyD','KeyB','Space','ShiftLeft','ShiftRight','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();if(e.code==='KeyB'&&!e.repeat){buildMode=!buildMode;buildGhost.visible=buildMode;$('buildHelp').textContent=buildMode?'1 منصة · 2 جدار · 3 برج · انقر للتثبيت':'1 منصة · 2 جدار · 3 برج · انقر للتثبيت';$('hint').textContent=buildMode?'وضع البناء: وجّه المؤشر وانقر للتثبيت':'تم إغلاق وضع البناء';}if(buildMode&&['Digit1','Digit2','Digit3'].includes(e.code)){buildType=Number(e.code.slice(5));const shapes=[new THREE.BoxGeometry(12,1,12),new THREE.BoxGeometry(12,6,1),new THREE.CylinderGeometry(1.5,2.2,12,8)];buildGhost.geometry.dispose();buildGhost.geometry=shapes[buildType-1];}keys.add(e.code);});
 document.addEventListener('keyup',e=>keys.delete(e.code));
 $('rocket').addEventListener('click',()=>{if(launchState)return;$('rocket').disabled=true;$('rocket').textContent='🚀 الصاروخ يغادر الغلاف الجوي...';launchVehicle.visible=true;launchFlame.visible=true;launchState={elapsed:0,startY:launchVehicle.position.y,baseFog:scene.fog.density};if(document.pointerLockElement===renderer.domElement)document.exitPointerLock();});
 function animate(){requestAnimationFrame(animate);const dt=Math.min(timer.getDelta(),.05),state=clock.update(dt);const storm=weather.update(dt,state);
 if(Math.floor(clock.elapsed)!==Math.floor(clock.elapsed-dt)){try{localStorage.setItem(KEY,JSON.stringify({elapsed:clock.elapsed,savedAt:Date.now()}));}catch(e){}}
 if(buildMode){buildRaycaster.setFromCamera(buildCenter,camera);const hit=buildRaycaster.intersectObject(ground,false)[0];if(hit){const gx=Math.round(hit.point.x/12)*12,gz=Math.round(hit.point.z/12)*12;const offsets=[.5,3,6];buildGhost.position.set(gx,surfaceHeightAt(gx,gz)+offsets[buildType-1],gz);buildGhost.visible=true;}else buildGhost.visible=false;}
-const speed=keys.has('ShiftLeft')||keys.has('ShiftRight')?145:72;forward.set(-Math.sin(yaw),0,-Math.cos(yaw));right.set(Math.cos(yaw),0,-Math.sin(yaw));move.set(0,0,0);if(keys.has('KeyW')||keys.has('ArrowUp'))move.add(forward);if(keys.has('KeyS')||keys.has('ArrowDown'))move.sub(forward);if(keys.has('KeyD')||keys.has('ArrowRight'))move.add(right);if(keys.has('KeyA')||keys.has('ArrowLeft'))move.sub(right);
-if(!gameOver&&move.lengthSq()){move.normalize().multiplyScalar(speed*dt);astronaut.position.x+=move.x;astronaut.position.z+=move.z;astronaut.rotation.y=yaw;}
+const sprinting=keys.has('ShiftLeft')||keys.has('ShiftRight'),maxMoveSpeed=sprinting?175:112;
+forward.set(-Math.sin(yaw),0,-Math.cos(yaw));right.set(Math.cos(yaw),0,-Math.sin(yaw));move.set(0,0,0);
+if(keys.has('KeyW')||keys.has('ArrowUp'))move.add(forward);if(keys.has('KeyS')||keys.has('ArrowDown'))move.sub(forward);if(keys.has('KeyD')||keys.has('ArrowRight'))move.add(right);if(keys.has('KeyA')||keys.has('ArrowLeft'))move.sub(right);
+if(move.lengthSq()>0)move.normalize();
+if(!gameOver){
+ const acceleration=move.lengthSq()>0?520:0;
+ if(acceleration)playerVelocity.addScaledVector(move,acceleration*dt);
+ else playerVelocity.multiplyScalar(Math.exp(-7.5*dt));
+ playerVelocity.clampLength(0,maxMoveSpeed);
+ astronaut.position.x+=playerVelocity.x*dt;astronaut.position.z+=playerVelocity.z*dt;
+ if(playerVelocity.lengthSq()>.5){const desiredFacing=Math.atan2(-playerVelocity.x,-playerVelocity.z);let turn=THREE.MathUtils.euclideanModulo(desiredFacing-astronaut.rotation.y+Math.PI,Math.PI*2)-Math.PI;astronaut.rotation.y+=turn*(1-Math.exp(-12*dt));}
+}
 astronaut.position.x=THREE.MathUtils.clamp(astronaut.position.x,-HALF_X+30,HALF_X-30);astronaut.position.z=THREE.MathUtils.clamp(astronaut.position.z,-HALF_Z+30,HALF_Z-30);
 if(!gameOver&&keys.has('Space')&&onGround){vy=13;onGround=false;}vy-=24*dt;astronaut.position.y+=vy*dt;const floor=worldFloorAt(astronaut.position.x,astronaut.position.z)+.16;if(astronaut.position.y<=floor){astronaut.position.y=floor;vy=0;onGround=true;}
 
@@ -506,7 +509,7 @@ if(playerHealth<=0&&!gameOver){lifeBank=Math.max(0,lifeBank-1);windVelocity.set(
 $('healthReadout').textContent=Math.round(playerHealth)+'%';$('lifeReadout').textContent=String(lifeBank);
 astronaut.position.addScaledVector(windVelocity,dt);astronaut.position.x=THREE.MathUtils.clamp(astronaut.position.x,-HALF_X+30,HALF_X-30);astronaut.position.z=THREE.MathUtils.clamp(astronaut.position.z,-HALF_Z+30,HALF_Z-30);
 const postWindFloor=worldFloorAt(astronaut.position.x,astronaut.position.z)+.16;if(onGround||astronaut.position.y<postWindFloor){astronaut.position.y=postWindFloor;vy=0;onGround=true;}
-if(!launchState){target.set(astronaut.position.x,astronaut.position.y+1.55,astronaut.position.z);desired.copy(target).add(new THREE.Vector3(-Math.sin(yaw)*8,3.4+pitch*3,-Math.cos(yaw)*8));camera.position.lerp(desired,1-Math.exp(-dt*6));camera.lookAt(target);skyStats.updateConstellationVisibility(camera,constellationsVisible);skyStats.constellationGroup.visible=constellationsVisible;}
+if(!launchState){target.set(astronaut.position.x,astronaut.position.y+1.55,astronaut.position.z);desired.copy(target).add(new THREE.Vector3(-Math.sin(yaw)*11,4.4+pitch*4,-Math.cos(yaw)*11));camera.position.lerp(desired,1-Math.exp(-dt*8));camera.lookAt(target);skyStats.updateConstellationVisibility(camera,constellationsVisible);skyStats.constellationGroup.visible=constellationsVisible;}
 dust.position.copy(camera.position);dustMaterial.opacity=insideHabitat?0:stormPower*(protectedByShield?.10:.42);const dustAttr=dustGeometry.attributes.position;for(let i=0;i<dustCount;i++){let x=dustPositions[i*3],y=dustPositions[i*3+1],z=dustPositions[i*3+2];x-=windDirection.x*(18+stormPower*150)*dt;y+=Math.sin(clock.elapsed+i*.17)*stormPower*2*dt;z-=windDirection.z*(18+stormPower*150)*dt;if(x< -2100)x=2100;if(z< -2100)z=2100;if(x>2100)x=-2100;if(z>2100)z=-2100;dustPositions[i*3]=x;dustPositions[i*3+1]=y;dustPositions[i*3+2]=z;}dustAttr.needsUpdate=true;
 lightningCooldown-=dt;if(stormPower>.28&&lightningCooldown<=0){lightningFlash=.12+Math.random()*.12;lightningCooldown=3+Math.random()*8;}if(lightningFlash>0){lightningFlash-=dt;lightning.position.copy(camera.position).add(new THREE.Vector3(120,380,-240));lightning.intensity=lightningFlash>0?Math.max(0,stormPower*18*(lightningFlash/.18)):0;}else lightning.intensity=0;
 $('shieldState').textContent=protectedByShield?'الدرع: محمي':'الدرع: خارج النطاق';$('shieldState').className=protectedByShield?'safe':'danger';$('windReadout').textContent=Math.round(stormPower*100)+'%';
