@@ -283,6 +283,12 @@ for(let iz=0;iz<=segZ;iz++){const z=-HALF_Z+SIZE_Z*iz/segZ;for(let ix=0;ix<=segX
 for(let z=0;z<segZ;z++)for(let x=0;x<segX;x++){const a=z*(segX+1)+x,b=a+1,c=a+segX+1,d=c+1;idx.push(a,c,b,b,c,d);}
 const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(col,3));geo.setIndex(idx);geo.computeVertexNormals();
 const ground=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.96,metalness:.05}));ground.receiveShadow=true;scene.add(ground);
+// Bright GPS-style map surface: distinct ocean, coastal, lowland, highland and summit colors.
+const mapGeo=geo.clone(),mapColors=[],mapPosition=mapGeo.attributes.position;
+const gpsOcean=new THREE.Color(0x174b78),gpsShallow=new THREE.Color(0x35a9bd),gpsLowland=new THREE.Color(0x62ad55),gpsHighland=new THREE.Color(0xb9a36a),gpsSummit=new THREE.Color(0xe5e8df);
+for(let i=0;i<mapPosition.count;i++){const x=mapPosition.getX(i),y=mapPosition.getY(i),z=mapPosition.getZ(i),[land]=sampleGeography(x,z);let color;if(land<.18)color=gpsOcean;else if(land<.82)color=gpsOcean.clone().lerp(gpsShallow,smoothRange(.18,.82,land));else if(y<180)color=gpsLowland;else if(y<650)color=gpsLowland.clone().lerp(gpsHighland,(y-180)/470);else color=gpsHighland.clone().lerp(gpsSummit,THREE.MathUtils.clamp((y-650)/500,0,1));mapColors.push(color.r,color.g,color.b);}
+mapGeo.setAttribute('color',new THREE.Float32BufferAttribute(mapColors,3));
+const mapGround=new THREE.Mesh(mapGeo,new THREE.MeshBasicMaterial({vertexColors:true,toneMapped:false}));mapGround.visible=false;scene.add(mapGround);
 // Sample the exact triangle surface rendered by the terrain mesh, so player collision
 // cannot fall below the interpolated ground between widely spaced terrain vertices.
 function surfaceHeightAt(x,z){
@@ -413,9 +419,9 @@ renderer.toneMappingExposure=THREE.MathUtils.lerp(1.0,1.28,daylight);
 const hh=String(Math.floor(state.hour)).padStart(2,'0'),mm=String(Math.floor((state.hour%1)*60)).padStart(2,'0');$('readout').textContent='الوقت '+hh+':'+mm+' · '+(daylight>.5?'النهار':'الليل')+' · '+state.seasonName+' · العاصفة '+Math.round((storm.stormIntensity||0)*100)+'%';renderer.render(scene,camera);
 const mapElement=$('miniMap'),mapRect=mapElement.getBoundingClientRect(),mapX=mapRect.left,mapY=innerHeight-mapRect.bottom,mapW=mapRect.width,mapH=mapRect.height;
 const mapSpan=miniMapElement.classList.contains('expanded')?12000:1100,mapAspect=mapW/Math.max(1,mapH);miniMapCamera.left=-mapSpan*mapAspect;miniMapCamera.right=mapSpan*mapAspect;miniMapCamera.top=mapSpan;miniMapCamera.bottom=-mapSpan;miniMapCamera.up.set(-Math.sin(yaw),0,-Math.cos(yaw));miniMapCamera.position.set(astronaut.position.x,astronaut.position.y+12000,astronaut.position.z);miniMapCamera.lookAt(astronaut.position.x,0,astronaut.position.z);miniMapCamera.updateProjectionMatrix();
-const skyWasVisible=sky.visible,dustWasVisible=dust.visible,sunWasVisible=sunDisc.visible,moonWasVisible=moonDisc.visible,oldFog=scene.fog,oldAmbient=ambient.intensity;sky.visible=false;dust.visible=false;sunDisc.visible=false;moonDisc.visible=false;scene.fog=null;ambient.intensity=2.0;
+const skyWasVisible=sky.visible,dustWasVisible=dust.visible,sunWasVisible=sunDisc.visible,moonWasVisible=moonDisc.visible,groundWasVisible=ground.visible,mapGroundWasVisible=mapGround.visible,rocksWasVisible=rocks.visible,oldFog=scene.fog;sky.visible=false;dust.visible=false;sunDisc.visible=false;moonDisc.visible=false;ground.visible=false;mapGround.visible=true;rocks.visible=false;scene.fog=null;
 renderer.clearDepth();renderer.setScissorTest(true);renderer.setViewport(mapX,mapY,mapW,mapH);renderer.setScissor(mapX,mapY,mapW,mapH);renderer.render(scene,miniMapCamera);renderer.setScissorTest(false);renderer.setViewport(0,0,innerWidth,innerHeight);
-sky.visible=skyWasVisible;dust.visible=dustWasVisible;sunDisc.visible=sunWasVisible;moonDisc.visible=moonWasVisible;scene.fog=oldFog;ambient.intensity=oldAmbient;
+sky.visible=skyWasVisible;dust.visible=dustWasVisible;sunDisc.visible=sunWasVisible;moonDisc.visible=moonWasVisible;ground.visible=groundWasVisible;mapGround.visible=mapGroundWasVisible;rocks.visible=rocksWasVisible;scene.fog=oldFog;
 $('mapPlayer').style.transform='translate(-50%,-50%) rotate(0rad)';}
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
 $('loading').style.display='none';animate();
