@@ -515,10 +515,10 @@ const grassBladeGeometry=new THREE.BufferGeometry();
     const angle=blade*Math.PI/3,cs=Math.cos(angle),sn=Math.sin(angle),base=positions.length/3;
     // Broad, soft grass blades with a curved body and a tiny blunt tip.
     const rows=[
-      [-.090,0,0,.090,0,0],
-      [-.118,.27,.014,.118,.27,.014],
-      [-.086,.56,.050,.086,.56,.050],
-      [-.024,.78,.092,.024,.78,.092]
+      [-.045,0,0,.045,0,0],
+      [-.058,.19,.010,.058,.19,.010],
+      [-.043,.39,.030,.043,.39,.030],
+      [-.012,.56,.055,.012,.56,.055]
     ];
     for(const row of rows){
       for(let side=0;side<2;side++){
@@ -547,7 +547,7 @@ grassMaterial.onBeforeCompile=shader=>{
   transformed.x += grassWind * transformed.y * 0.055;
   transformed.z += cos(uGrassTime*0.58 + instanceMatrix[3][0]*0.014) * transformed.y * 0.025;`);
 };
-const grassCapacity=1600;
+const grassCapacity=3200;
 const grassField=new THREE.InstancedMesh(grassBladeGeometry,grassMaterial,grassCapacity);
 grassField.count=0;grassField.frustumCulled=false;grassField.castShadow=false;grassField.receiveShadow=true;scene.add(grassField);
 const grassDummy=new THREE.Object3D(),grassColor=new THREE.Color();
@@ -572,9 +572,7 @@ function refreshGrass(cx,cz){
       else if(local.moisture<.35){biomeHeight=.28+patch*.34;biomeColor=[.49,.55,.25];}
       else if(local.moisture<.70){biomeHeight=.62+patch*.72;biomeColor=[.34,.57,.17];}
       else{biomeHeight=1.05+patch*1.35;biomeColor=[.19,.48,.12];}
-      // Leave natural bare-soil gaps in dry regions; wetter meadows stay fuller.
-      if(local.moisture<.35&&grassRandom()>.48)continue;
-      if(local.moisture>=.70&&grassRandom()>.88)continue;
+      // Keep the meadow carpet continuous; biome moisture changes color and height, not random gaps.
     }else{
       if(green<.40)continue;
       y=surfaceHeightAt(x,z);
@@ -582,8 +580,8 @@ function refreshGrass(cx,cz){
       biomeHeight=.62+green*1.15+patch*.72;
       biomeColor=[.18+green*.08,.43+green*.20,.10+green*.035];
     }
-    const height=biomeHeight*(.72+grassRandom()*.62);
-    const width=.72+grassRandom()*.48;
+    const height=biomeHeight*(.52+grassRandom()*.28);
+    const width=.82+grassRandom()*.32;
     grassDummy.position.set(x,y+.018,z);
     grassDummy.rotation.set(0,grassRandom()*Math.PI,0);
     grassDummy.scale.set(width,height,width);
