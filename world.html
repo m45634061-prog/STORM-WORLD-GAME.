@@ -479,7 +479,7 @@ function createCrystalWaterNormalMap(){
  const tex=new THREE.CanvasTexture(canvas);tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.repeat.set(1.6,1.6);tex.colorSpace=THREE.NoColorSpace;tex.needsUpdate=true;return tex;
 }
 const crystalWaterNormal=createCrystalWaterNormalMap();
-crystalWaterNormal.repeat.set(8,8);
+crystalWaterNormal.repeat.set(1.2,1.2);
 const innerWaterGeometry=new THREE.BufferGeometry();
 innerWaterGeometry.setAttribute('position',new THREE.Float32BufferAttribute(innerWaterPositions,3));
 const innerWaterUV=[];
