@@ -393,7 +393,7 @@ function surfaceHeightAt(x,z){
 const shieldRadius=2800,baseLevel=surfaceHeightAt(0,0),shieldRoot=new THREE.Group();shieldRoot.position.set(0,baseLevel,0);scene.add(shieldRoot);
 const INNER_WATER_LEVEL=-1.15;
 function isWaterAt(x,z){const r=Math.hypot(x,z);return r<habitatRadius?sampleInnerTerrain(x,z).height<INNER_WATER_LEVEL:surfaceHeightAt(x,z)<OCEAN_WATER_LEVEL;}
-function worldFloorAt(x,z){const r=Math.hypot(x,z);if(r<habitatRadius){const h=innerTerrainHeightAt(x,z);return baseLevel+.16+(h<INNER_WATER_LEVEL?INNER_WATER_LEVEL-.72:h);}const h=surfaceHeightAt(x,z);return h<OCEAN_WATER_LEVEL?OCEAN_WATER_LEVEL-.72:h;}
+function worldFloorAt(x,z){const r=Math.hypot(x,z);if(r<habitatRadius){const h=innerTerrainHeightAt(x,z);return baseLevel+.16+(h<INNER_WATER_LEVEL?h-.72:h);}const h=surfaceHeightAt(x,z);return h<OCEAN_WATER_LEVEL?OCEAN_WATER_LEVEL-.72:h;}
 const shieldMaterial=new THREE.MeshPhysicalMaterial({color:0xffc928,transparent:true,opacity:.115,side:THREE.DoubleSide,depthWrite:false,toneMapped:false,roughness:.24,metalness:.12,clearcoat:1});
 const shield=new THREE.Mesh(new THREE.SphereGeometry(shieldRadius,96,48,0,Math.PI*2,0,Math.PI/2),shieldMaterial);shield.renderOrder=2;shieldRoot.add(shield);
 const shieldWire=new THREE.Mesh(new THREE.SphereGeometry(shieldRadius*1.003,24,36,0,Math.PI*2,0,Math.PI/2),new THREE.MeshBasicMaterial({color:0xffe47b,wireframe:true,transparent:true,opacity:.16,depthWrite:false,toneMapped:false}));shieldWire.renderOrder=3;shieldRoot.add(shieldWire);
@@ -416,7 +416,10 @@ const INNER_COLORS={
 function pseudoNoise(x,z){return (Math.sin(x*.015)*Math.cos(z*.015)+Math.sin((x+z)*.008))*.5;}
 function sampleInnerTerrain(x,z){
  const n=pseudoNoise(x,z),mountainFactor=THREE.MathUtils.clamp((z+200)/1600,0,1);
- const height=n*12+Math.pow(mountainFactor,2)*35;
+ const rawHeight=n*12+Math.pow(mountainFactor,2)*35;
+ // Lakes deepen smoothly from the shoreline toward their natural low centres.
+ const lakeDepthT=THREE.MathUtils.clamp((INNER_WATER_LEVEL-rawHeight)/10,0,1);
+ const height=rawHeight-9.5*lakeDepthT*lakeDepthT*(3-2*lakeDepthT);
  // Large-scale, smoothly warped climate regions. Low-frequency noise creates
  // broad connected deserts, savannas and forests instead of alternating small patches.
  const warpX=(noise(x*.00042+37,z*.00042-19)-.5)*620;
