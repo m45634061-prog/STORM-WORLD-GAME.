@@ -291,15 +291,15 @@ function updateMinecraftMap(){
  const targetWidth=expanded?1024:256,targetHeight=expanded?512:256;
  if(mapCanvas.width!==targetWidth||mapCanvas.height!==targetHeight){mapCanvas.width=targetWidth;mapCanvas.height=targetHeight;mapImage=mapCtx.createImageData(targetWidth,targetHeight);lastMapSpan=NaN;}
  const w=mapCanvas.width,h=mapCanvas.height;
- const halfX=expanded?HALF_X:1100/mapZoom,halfZ=expanded?HALF_Z:1100/mapZoom;
- const centerX=expanded?0:astronaut.position.x+mapPanRight;
- const centerZ=expanded?0:astronaut.position.z+mapPanForward;
+ const halfX=(expanded?HALF_X:1100)/mapZoom,halfZ=(expanded?HALF_Z:1100)/mapZoom;
+ const centerX=expanded?mapPanRight:astronaut.position.x+mapPanRight;
+ const centerZ=expanded?mapPanForward:astronaut.position.z+mapPanForward;
  if(Math.abs(centerX-lastMapX)<2&&Math.abs(centerZ-lastMapZ)<2&&lastMapSpan===halfX&&lastMapYaw===Number(expanded))return;
  lastMapX=centerX;lastMapZ=centerZ;lastMapSpan=halfX;lastMapYaw=Number(expanded);
  const data=mapImage.data,mix=(a,b,t)=>a+(b-a)*t;
  for(let py=0;py<h;py++)for(let ix=0;ix<w;ix++){
-  const wx=expanded?-HALF_X+(ix+.5)/w*SIZE_X:centerX+((ix+.5)/w*2-1)*halfX;
-  const wz=expanded?HALF_Z-(py+.5)/h*SIZE_Z:centerZ+(1-(py+.5)/h*2)*halfZ;
+  const wx=centerX+((ix+.5)/w*2-1)*halfX;
+  const wz=centerZ+(1-(py+.5)/h*2)*halfZ;
   const [land,green,plateau]=sampleGeography(wx,wz),elevation=heightAt(wx,wz),variation=noise(wx*.0007+12,wz*.0007-8),fine=noise(wx*.0031+47,wz*.0031-29),micro=noise(wx*.012-8,wz*.012+61);
   const coast=smoothRange(.08,.92,land),mountain=THREE.MathUtils.clamp((elevation-120)/950,0,.72),texture=(fine-.5)*10+(micro-.5)*4,k=(py*w+ix)*4;
   const oceanT=variation*.65,greenT=green*.88,plateauT=plateau*.82;
@@ -310,10 +310,10 @@ function updateMinecraftMap(){
   data[k]=Math.round(THREE.MathUtils.clamp(mix(or,cr,coast)+texture,0,255));data[k+1]=Math.round(THREE.MathUtils.clamp(mix(og,cg,coast)+texture,0,255));data[k+2]=Math.round(THREE.MathUtils.clamp(mix(ob,cb,coast)+texture,0,255));data[k+3]=255;
  }
  mapCtx.putImageData(mapImage,0,0);
- const toMap=(x,z)=>expanded?[(x+HALF_X)/SIZE_X*w,(HALF_Z-z)/SIZE_Z*h]:[((x-centerX)/(2*halfX)+.5)*w,(.5-(z-centerZ)/(2*halfZ))*h];
+ const toMap=(x,z)=>[((x-centerX)/(2*halfX)+.5)*w,(.5-(z-centerZ)/(2*halfZ))*h];
  mapCtx.save();mapCtx.lineWidth=Math.max(1,w/800);mapCtx.strokeStyle='rgba(255,224,164,.9)';mapCtx.shadowColor='rgba(255,190,105,.55)';mapCtx.shadowBlur=Math.max(1,w/300);
  const step=expanded?3:4;
- for(let py=1;py<h;py+=step){mapCtx.beginPath();let drawing=false;for(let ix=1;ix<w;ix+=step){const wx=expanded?-HALF_X+ix/w*SIZE_X:centerX+(ix/w*2-1)*halfX,wz=expanded?HALF_Z-py/h*SIZE_Z:centerZ+(1-py/h*2)*halfZ,land=sampleGeography(wx,wz)[0]-.5;if((land>=0)!==drawing){if(drawing)mapCtx.stroke();mapCtx.beginPath();mapCtx.moveTo(ix,py);drawing=true;}else if(drawing)mapCtx.lineTo(ix,py);}if(drawing)mapCtx.stroke();}
+ for(let py=1;py<h;py+=step){mapCtx.beginPath();let drawing=false;for(let ix=1;ix<w;ix+=step){const wx=centerX+(ix/w*2-1)*halfX,wz=centerZ+(1-py/h*2)*halfZ,land=sampleGeography(wx,wz)[0]-.5;if((land>=0)!==drawing){if(drawing)mapCtx.stroke();mapCtx.beginPath();mapCtx.moveTo(ix,py);drawing=true;}else if(drawing)mapCtx.lineTo(ix,py);}if(drawing)mapCtx.stroke();}
  mapCtx.shadowBlur=0;mapCtx.strokeStyle='rgba(190,235,224,.14)';mapCtx.lineWidth=1;mapCtx.setLineDash([4,7]);mapCtx.beginPath();for(let i=1;i<4;i++){const x=i*w/4,y=i*h/4;mapCtx.moveTo(x,0);mapCtx.lineTo(x,h);mapCtx.moveTo(0,y);mapCtx.lineTo(w,y);}mapCtx.stroke();mapCtx.setLineDash([]);
  const plotPOI=(x,z,color,shape,label)=>{const [mx,my]=toMap(x,z);if(mx<4||my<4||mx>w-4||my>h-4)return;mapCtx.fillStyle=color;mapCtx.strokeStyle='rgba(4,18,23,.95)';mapCtx.lineWidth=Math.max(1,w/700);mapCtx.beginPath();if(shape==='diamond'){mapCtx.moveTo(mx,my-5);mapCtx.lineTo(mx+5,my);mapCtx.lineTo(mx,my+5);mapCtx.lineTo(mx-5,my);}else if(shape==='square'){mapCtx.rect(mx-4,my-4,8,8);}else mapCtx.arc(mx,my,4.5,0,Math.PI*2);mapCtx.closePath();mapCtx.fill();mapCtx.stroke();if(expanded){mapCtx.font='12px Arial';mapCtx.fillStyle='#f3fff9';mapCtx.shadowColor='#001';mapCtx.shadowBlur=3;mapCtx.fillText(label,mx+8,my-7);mapCtx.shadowBlur=0;}};
  for(const node of resourceNodes)plotPOI(node.position.x,node.position.z,'#62ffe2','diamond','بلورة');
@@ -389,7 +389,7 @@ const miniMapElement=$('miniMap');let mapPointers=new Map(),mapDrag=null,suppres
 function invalidateMap(){lastMapSpan=NaN;}
 function setMapZoom(value){mapZoom=THREE.MathUtils.clamp(value,.35,5);invalidateMap();}
 function toggleLargeMap(){const opening=!miniMapElement.classList.contains('expanded');miniMapElement.classList.toggle('expanded',opening);mapZoom=1;mapPanRight=0;mapPanForward=0;mapPointers.clear();mapDrag=null;suppressMapClick=false;if(opening&&document.pointerLockElement===renderer.domElement)document.exitPointerLock();invalidateMap();}
-function addMapWaypoint(clientX,clientY){const rect=mapCanvas.getBoundingClientRect(),nx=THREE.MathUtils.clamp((clientX-rect.left)/rect.width,0,1),ny=THREE.MathUtils.clamp((clientY-rect.top)/rect.height,0,1),expanded=miniMapElement.classList.contains('expanded'),x=expanded?-HALF_X+nx*SIZE_X:THREE.MathUtils.clamp(astronaut.position.x+mapPanRight+(nx*2-1)*1100/mapZoom,-HALF_X,HALF_X),z=expanded?HALF_Z-ny*SIZE_Z:THREE.MathUtils.clamp(astronaut.position.z+mapPanForward+(1-ny*2)*1100/mapZoom,-HALF_Z,HALF_Z),y=heightAt(x,z);
+function addMapWaypoint(clientX,clientY){const rect=mapCanvas.getBoundingClientRect(),nx=THREE.MathUtils.clamp((clientX-rect.left)/rect.width,0,1),ny=THREE.MathUtils.clamp((clientY-rect.top)/rect.height,0,1),expanded=miniMapElement.classList.contains('expanded'),x=THREE.MathUtils.clamp((expanded?mapPanRight:astronaut.position.x+mapPanRight)+(nx*2-1)*(expanded?HALF_X:1100)/mapZoom,-HALF_X,HALF_X),z=THREE.MathUtils.clamp((expanded?mapPanForward:astronaut.position.z+mapPanForward)+(1-ny*2)*(expanded?HALF_Z:1100)/mapZoom,-HALF_Z,HALF_Z),y=heightAt(x,z);
  const marker=new THREE.Group(),stem=new THREE.Mesh(new THREE.CylinderGeometry(.7,.9,8,8),new THREE.MeshStandardMaterial({color:0xff72cf,emissive:0x8b185f,emissiveIntensity:.8})),orb=new THREE.Mesh(new THREE.SphereGeometry(2.4,12,10),new THREE.MeshBasicMaterial({color:0xff9bdf}));stem.position.y=4;orb.position.y=9;marker.add(stem,orb);marker.position.set(x,y,z);scene.add(marker);const wp={x,z,label:'نقطة '+(waypoints.length+1),object:marker};waypoints.push(wp);waypointMode=false;$('mapWaypointToggle').classList.remove('active');$('mapWaypointToggle').textContent='📍 نقطة';$('hint').textContent='تم وضع '+wp.label+' على سطح Tempestas-4';invalidateMap();}
 miniMapElement.addEventListener('click',e=>{e.stopPropagation();if(suppressMapClick){suppressMapClick=false;return;}if(e.target.closest('#mapControls'))return;if(waypointMode){addMapWaypoint(e.clientX,e.clientY);return;}toggleLargeMap();});
 $('mapZoomIn').addEventListener('click',e=>{e.preventDefault();e.stopPropagation();setMapZoom(mapZoom*1.35);});
@@ -397,7 +397,7 @@ $('mapZoomOut').addEventListener('click',e=>{e.preventDefault();e.stopPropagatio
 $('mapWaypointToggle').addEventListener('click',e=>{e.preventDefault();e.stopPropagation();waypointMode=!waypointMode;$('mapWaypointToggle').classList.toggle('active',waypointMode);$('mapWaypointToggle').textContent=waypointMode?'انقر لوضعها':'📍 نقطة';$('hint').textContent=waypointMode?'المس الخريطة لوضع نقطة':'تم إلغاء وضع النقطة';});
 miniMapElement.addEventListener('wheel',e=>{e.preventDefault();e.stopPropagation();setMapZoom(mapZoom*(e.deltaY<0?1.18:1/1.18));},{passive:false});
 miniMapElement.addEventListener('pointerdown',e=>{if(e.target.closest('#mapControls'))return;e.preventDefault();e.stopPropagation();if(document.pointerLockElement===renderer.domElement)document.exitPointerLock();miniMapElement.setPointerCapture(e.pointerId);mapPointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(mapPointers.size===1)mapDrag={x:e.clientX,y:e.clientY,panRight:mapPanRight,panForward:mapPanForward,moved:false};else if(mapPointers.size===2){const p=[...mapPointers.values()];mapDrag={pinch:Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y),zoom:mapZoom};}});
-miniMapElement.addEventListener('pointermove',e=>{if(!mapPointers.has(e.pointerId))return;e.preventDefault();e.stopPropagation();mapPointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(mapPointers.size===2){const p=[...mapPointers.values()],dist=Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y);if(mapDrag?.pinch)setMapZoom(mapDrag.zoom*dist/mapDrag.pinch);suppressMapClick=true;return;}if(mapPointers.size===1&&mapDrag){const dx=e.clientX-mapDrag.x,dy=e.clientY-mapDrag.y;if(Math.abs(dx)+Math.abs(dy)>4)mapDrag.moved=true;if(mapDrag.moved){const rect=miniMapElement.getBoundingClientRect(),span=(miniMapElement.classList.contains('expanded')?HALF_X:1100)/mapZoom;mapPanRight=mapDrag.panRight-dx/rect.width*2*span;mapPanForward=mapDrag.panForward+dy/rect.height*2*span;invalidateMap();suppressMapClick=true;}}},{passive:false});
+miniMapElement.addEventListener('pointermove',e=>{if(!mapPointers.has(e.pointerId))return;e.preventDefault();e.stopPropagation();mapPointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(mapPointers.size===2){const p=[...mapPointers.values()],dist=Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y);if(mapDrag?.pinch)setMapZoom(mapDrag.zoom*dist/mapDrag.pinch);suppressMapClick=true;return;}if(mapPointers.size===1&&mapDrag){const dx=e.clientX-mapDrag.x,dy=e.clientY-mapDrag.y;if(Math.abs(dx)+Math.abs(dy)>4)mapDrag.moved=true;if(mapDrag.moved){const rect=miniMapElement.getBoundingClientRect(),expanded=miniMapElement.classList.contains('expanded'),spanX=(expanded?HALF_X:1100)/mapZoom,spanZ=(expanded?HALF_Z:1100)/mapZoom;mapPanRight=mapDrag.panRight-dx/rect.width*2*spanX;mapPanForward=mapDrag.panForward+dy/rect.height*2*spanZ;invalidateMap();suppressMapClick=true;}}},{passive:false});
 function endMapPointer(e){e.stopPropagation();mapPointers.delete(e.pointerId);if(mapPointers.size===0)mapDrag=null;else if(mapPointers.size===1){const p=[...mapPointers.values()][0];mapDrag={x:p.x,y:p.y,panRight:mapPanRight,panForward:mapPanForward,moved:true};}}
 miniMapElement.addEventListener('pointerup',endMapPointer);miniMapElement.addEventListener('pointercancel',endMapPointer);miniMapElement.addEventListener('lostpointercapture',endMapPointer);
 
