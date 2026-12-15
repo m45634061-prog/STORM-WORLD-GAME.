@@ -486,7 +486,39 @@ for(let i=0;i<650;i++){const x=(rand()-.5)*(SIZE_X-400),z=(rand()-.5)*(SIZE_Z-40
 const sky=new THREE.Group();scene.add(sky);const skyStats=await createTempestasStarfield(THREE,sky,TEMPESTAS_4_CONFIG);sky.traverse(o=>{if(o.material)(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.fog=false);});
 let constellationsVisible=false;
 $('constellationsToggle').addEventListener('click',()=>{constellationsVisible=!constellationsVisible;const button=$('constellationsToggle');button.classList.toggle('active',constellationsVisible);button.setAttribute('aria-pressed',String(constellationsVisible));button.textContent=constellationsVisible?'✨ إخفاء الكوكبات':'✨ إظهار الكوكبات';skyStats.updateConstellationVisibility(camera,constellationsVisible);skyStats.constellationGroup.visible=constellationsVisible;});
-const sunDisc=new THREE.Mesh(new THREE.SphereGeometry(2100,32,24),new THREE.MeshBasicMaterial({color:0xffd18a,toneMapped:false})),moonDisc=new THREE.Mesh(new THREE.SphereGeometry(920,32,24),new THREE.MeshBasicMaterial({color:0xe2e8ff,toneMapped:false}));moonDisc.material.fog=false;scene.add(sunDisc,moonDisc);
+const sunDisc=new THREE.Mesh(new THREE.SphereGeometry(2100,32,24),new THREE.MeshBasicMaterial({color:0xffd18a,toneMapped:false}));
+function createAcidMoonTexture(){
+ const canvas=document.createElement('canvas');canvas.width=512;canvas.height=256;
+ const ctx=canvas.getContext('2d');
+ const base=ctx.createLinearGradient(0,0,512,256);
+ base.addColorStop(0,'#dce96a');base.addColorStop(.48,'#c5d64a');base.addColorStop(1,'#a9bd38');
+ ctx.fillStyle=base;ctx.fillRect(0,0,512,256);
+ // Subtle broad mineral plains give the moon a distinctive yellow-green surface.
+ for(const [x,y,rx,ry,a] of [[105,82,82,34,.12],[310,165,105,43,.10],[430,55,60,26,.09],[205,220,72,25,.08]]){
+  ctx.fillStyle='rgba(92,112,35,'+a+')';ctx.beginPath();ctx.ellipse(x,y,rx,ry,-.25,0,Math.PI*2);ctx.fill();
+ }
+ let seed=74821;const random=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
+ // Irregular overlapping crater basins, raised rims and dark inner floors.
+ for(let i=0;i<92;i++){
+  const x=random()*512,y=18+random()*220,r=2.5+Math.pow(random(),2)*19;
+  const shade=.72+random()*.28;
+  const rim=ctx.createRadialGradient(x-r*.22,y-r*.28,r*.48,x,y,r*1.22);
+  rim.addColorStop(0,'rgba(93,105,39,'+(0.25*shade)+')');
+  rim.addColorStop(.68,'rgba(113,128,48,'+(0.10*shade)+')');
+  rim.addColorStop(.84,'rgba(239,244,151,'+(0.58*shade)+')');
+  rim.addColorStop(1,'rgba(112,127,45,0)');
+  ctx.fillStyle=rim;ctx.beginPath();ctx.arc(x,y,r*1.22,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='rgba(91,105,39,'+(.22+random()*.20)+')';
+  ctx.beginPath();ctx.ellipse(x,y,r*.72,r*(.58+random()*.18),random()*.3,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle='rgba(241,245,157,.36)';ctx.lineWidth=Math.max(1,r*.075);
+  ctx.beginPath();ctx.ellipse(x-r*.08,y-r*.07,r*.82,r*.68,-.12,Math.PI*1.05,Math.PI*1.92);ctx.stroke();
+ }
+ const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
+ texture.anisotropy=renderer.capabilities.getMaxAnisotropy();return texture;
+}
+const moonTexture=createAcidMoonTexture();
+const moonDisc=new THREE.Mesh(new THREE.SphereGeometry(920,48,32),new THREE.MeshBasicMaterial({map:moonTexture,color:0xffffff,toneMapped:false}));
+moonDisc.material.fog=false;scene.add(sunDisc,moonDisc);
 const astronaut=new THREE.Group();scene.add(astronaut);
 const buildMaterial=new THREE.MeshStandardMaterial({color:0x8bb7c7,metalness:.48,roughness:.55}),ghostMaterial=new THREE.MeshBasicMaterial({color:0x70f0c8,transparent:true,opacity:.42,wireframe:true,depthWrite:false});
 let buildMode=false,buildType=1,buildingCount=0;const buildings=[];const buildGhost=new THREE.Mesh(new THREE.BoxGeometry(12,1,12),ghostMaterial);buildGhost.visible=false;scene.add(buildGhost);
@@ -616,7 +648,7 @@ const planetMoon=new THREE.Vector3(1.65+.18*Math.cos(state.lunarPhase*Math.PI*2)
 moonDir.set(planetMoon.z,planetMoon.x,planetMoon.y).normalize();moonDisc.position.copy(camera.position).addScaledVector(moonDir,52000);moonLight.position.copy(camera.position).addScaledVector(moonDir,6800);moonLight.target.position.copy(camera.position);const moonAbove=THREE.MathUtils.smoothstep(moonDir.y,-.10,.28);moonLight.intensity=.82*nightMix*moonAbove;moonLight.color.set(0xb9c9ff);sky.position.copy(camera.position);
 const insideHabitat=Math.hypot(astronaut.position.x,astronaut.position.z)<habitatRadius-12;
 helmet.visible=!insideHabitat;visor.visible=!insideHabitat;suit.color.set(insideHabitat?0x82947c:0xd8ddd9);
-if(insideHabitat){scene.background.set(0x83c7ee);scene.fog.color.set(0x9bcde8);scene.fog.density=.0000007;ambient.color.set(0xd9efff);ambient.groundColor.set(0x58734e);ambient.intensity=1.65;sunLight.color.set(0xffd49b);sunLight.intensity=2.45;dustMaterial.opacity=0;lightning.intensity=0;}
+if(insideHabitat){scene.background.copy(atmosphereColors.nightSky).lerp(atmosphereColors.daySky,daylight);scene.fog.color.copy(atmosphereColors.nightFog).lerp(atmosphereColors.dayFog,daylight);scene.fog.density=.0000007;ambient.color.copy(atmosphereColors.nightAmbient).lerp(atmosphereColors.dayAmbient,daylight);ambient.groundColor.copy(atmosphereColors.nightGround).lerp(atmosphereColors.dayGround,daylight);ambient.intensity=THREE.MathUtils.lerp(.72,1.55,daylight);sunLight.color.copy(atmosphereColors.nightSun).lerp(atmosphereColors.daySun,daylight);sunLight.intensity=THREE.MathUtils.lerp(.035,2.45,daylight);habitatSun.intensity=THREE.MathUtils.lerp(.025,1.1,daylight);habitatSun.color.copy(atmosphereColors.nightAmbient).lerp(new THREE.Color(0xffd59a),daylight);dustMaterial.opacity=0;lightning.intensity=0;}
 const stormPower=THREE.MathUtils.clamp(storm.stormIntensity||0,0,1);scene.fog.density=insideHabitat ? 0.0000007 :THREE.MathUtils.lerp(.00062,.00044,daylight)+stormPower*.00010;const outsideShield=Math.hypot(astronaut.position.x,astronaut.position.z)>shieldRadius-8,protectedByShield=!outsideShield;
 const shieldPulse=.5+.5*Math.sin(clock.elapsed*2.1);shieldMaterial.opacity=.045+stormPower*.025+shieldPulse*.012;shieldWire.material.opacity=.075+stormPower*.12+shieldPulse*.035;shieldMaterial.color.set(protectedByShield?0xffd34e:0xff8a45);
 if(outsideShield&&stormPower>.02){windVelocity.addScaledVector(windDirection,stormPower*24*dt);windVelocity.clampLength(0,38);damageAccumulator+=dt*stormPower;if(damageAccumulator>=1){playerHealth=Math.max(0,playerHealth-4);damageAccumulator=0;}}else{if(protectedByShield)windVelocity.set(0,0,0);else windVelocity.multiplyScalar(Math.exp(-dt*1.2));damageAccumulator=0;}
