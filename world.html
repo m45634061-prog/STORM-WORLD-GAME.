@@ -315,29 +315,14 @@ const shellCrown=new THREE.Mesh(new THREE.SphereGeometry(10,20,12),new THREE.Mes
 // The circular spawn marker and its markings were removed; spawn coordinates and floor height remain unchanged.
 // All previously placed research-outpost instruments and fixtures removed.
 
-// THE YELLOW SHELL: continuous procedural terrain, winding dirt roads and climate-based flora.
+// THE YELLOW SHELL: continuous procedural terrain and climate-based flora.
 const habitatRoot=new THREE.Group();habitatRoot.position.set(0,baseLevel+.16,0);scene.add(habitatRoot);
 const INNER_COLORS={
  waterBed:new THREE.Color(0x3a5a6b),grass:new THREE.Color(0x3d7a37),
  savanna:new THREE.Color(0x9ca348),desert:new THREE.Color(0xd9b36c),
- rock:new THREE.Color(0x6e6a66),dirtRoad:new THREE.Color(0x7c583a)
+ rock:new THREE.Color(0x6e6a66)
 };
 function pseudoNoise(x,z){return (Math.sin(x*.015)*Math.cos(z*.015)+Math.sin((x+z)*.008))*.5;}
-const innerRoadCurve=new THREE.CatmullRomCurve3([
- new THREE.Vector3(-180,0,-150),new THREE.Vector3(-60,0,-40),
- new THREE.Vector3(20,0,30),new THREE.Vector3(140,0,120),
- new THREE.Vector3(200,0,-80)
-],false,'centripetal');
-const innerRoadPoints=innerRoadCurve.getPoints(48);
-function innerRoadDistance(x,z){
- let best=Infinity;
- for(let i=1;i<innerRoadPoints.length;i++){
-  const a=innerRoadPoints[i-1],b=innerRoadPoints[i],dx=b.x-a.x,dz=b.z-a.z,den=dx*dx+dz*dz||1;
-  const t=THREE.MathUtils.clamp(((x-a.x)*dx+(z-a.z)*dz)/den,0,1);
-  best=Math.min(best,Math.hypot(x-a.x-dx*t,z-a.z-dz*t));
- }
- return best;
-}
 function sampleInnerTerrain(x,z){
  const n=pseudoNoise(x,z),mountainFactor=THREE.MathUtils.clamp((z+200)/1600,0,1);
  const height=n*12+Math.pow(mountainFactor,2)*35;
@@ -354,9 +339,7 @@ function sampleInnerTerrain(x,z){
  else if(moisture<.35)color.copy(INNER_COLORS.desert).lerp(INNER_COLORS.savanna,moisture/.35);
  else if(moisture<.7)color.copy(INNER_COLORS.savanna).lerp(INNER_COLORS.grass,(moisture-.35)/.35);
  else color.copy(INNER_COLORS.grass);
- const roadDistance=innerRoadDistance(x,z);
- if(roadDistance<9){const blend=1-THREE.MathUtils.smoothstep(roadDistance,6,9);color.lerp(INNER_COLORS.dirtRoad,blend);}
- return {height,moisture,color,isRoad:roadDistance<7};
+ return {height,moisture,color};
 }
 // A clipped grid gives the dome a real, smoothly blended height field instead of flat sector discs.
 const innerSegments=144,innerPositions=[],innerColors=[],innerIndices=[];
@@ -384,21 +367,6 @@ function innerTerrainHeightAt(x,z){
  const a=(iz*row+ix)*3+1,b=a+3,c=a+row*3,d=c+3;
  const ya=innerPositions[a],yb=innerPositions[b],yc=innerPositions[c],yd=innerPositions[d];
  return tx+tz<=1?ya*(1-tx-tz)+yb*tx+yc*tz:yb*(1-tz)+yc*(1-tx)+yd*(tx+tz-1);
-}
-function innerRoadHeight(x,z){return innerTerrainHeightAt(x,z)+.16;}
-const roadMaterial=new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:1});
-{
- const samples=innerRoadCurve.getPoints(180),verts=[],colors=[],indices=[];
- for(let i=0;i<samples.length;i++){
-  const p=samples[i],t=innerRoadCurve.getTangent(i/(samples.length-1)),nx=-t.z,nz=t.x;
-  for(const side of [-1,1]){
-   const x=p.x+nx*side*4.5,z=p.z+nz*side*4.5,terrain=sampleInnerTerrain(x,z);
-   verts.push(x,terrain.height+.18,z);colors.push(.49,.35,.22);
-  }
-  if(i<samples.length-1){const a=i*2;indices.push(a,a+1,a+2,a+1,a+3,a+2);}
- }
- const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));g.setIndex(indices);g.computeVertexNormals();
- const road=new THREE.Mesh(g,roadMaterial);road.receiveShadow=true;habitatRoot.add(road);
 }
 // ALON roof and its fine structural lattice remain intact.
 const alonMaterial=new THREE.MeshPhysicalMaterial({color:0x9bdcff,transparent:true,opacity:.105,roughness:.12,metalness:.08,side:THREE.BackSide,depthWrite:false,clearcoat:1,clearcoatRoughness:.08});
@@ -429,7 +397,7 @@ function forestSpeciesAt(x,z,moisture){
 for(let attempt=0,placed=0;attempt<14500&&placed<780;attempt++){
  const angle=floraRandom()*Math.PI*2,radius=190+Math.pow(floraRandom(),1.12)*(habitatRadius-260),x=Math.cos(angle)*radius,z=Math.sin(angle)*radius;
  const terrain=sampleInnerTerrain(x,z);
- if(terrain.isRoad||terrain.height<0||terrain.height>42)continue;
+ if(terrain.height<0||terrain.height>42)continue;
  // Use the exact moisture and elevation that define the visible ground biome.
  // This prevents forest species from appearing on visibly dry desert soil.
  const moisture=terrain.moisture;
@@ -571,7 +539,7 @@ function refreshGrass(cx,cz){
     let y,biomeHeight=1,biomeColor;
     if(r<habitatRadius-35){
       const local=sampleInnerTerrain(x,z);
-      if(local.height<0||local.height>26||local.moisture<.22||local.isRoad)continue;
+      if(local.height<0||local.height>26||local.moisture<.22)continue;
       y=baseLevel+.16+innerTerrainHeightAt(x,z);
       const patch=noise(x*.018+83,z*.018-47);
       if(local.height>18){biomeHeight=.34+patch*.34;biomeColor=[.34,.43,.20];}
