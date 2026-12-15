@@ -295,8 +295,8 @@ function surfaceHeightAt(x,z){
 }
 // Protected human research outpost: compact, quiet and scientifically grounded.
 const shieldRadius=1250,baseLevel=surfaceHeightAt(0,0),shieldRoot=new THREE.Group();shieldRoot.position.set(0,baseLevel,0);scene.add(shieldRoot);
-const spawnPadRadius=34,spawnPadTop=baseLevel+1.15;
-function worldFloorAt(x,z){return Math.hypot(x,z)<spawnPadRadius-1?Math.max(surfaceHeightAt(x,z),spawnPadTop):surfaceHeightAt(x,z);}
+const spawnPadRadius=34,spawnPadTop=baseLevel+1.15,habitatRadius=1080;
+function worldFloorAt(x,z){const r=Math.hypot(x,z);return r<spawnPadRadius-1?Math.max(surfaceHeightAt(x,z),spawnPadTop):r<habitatRadius?Math.max(surfaceHeightAt(x,z),baseLevel+.16):surfaceHeightAt(x,z);}
 const shieldMaterial=new THREE.MeshBasicMaterial({color:0xffd34e,transparent:true,opacity:.055,side:THREE.DoubleSide,depthWrite:false,toneMapped:false});
 const shield=new THREE.Mesh(new THREE.SphereGeometry(shieldRadius,64,32,0,Math.PI*2,0,Math.PI/2),shieldMaterial);shield.renderOrder=2;shieldRoot.add(shield);
 const shieldWire=new THREE.Mesh(new THREE.SphereGeometry(shieldRadius*1.002,48,24,0,Math.PI*2,0,Math.PI/2),new THREE.MeshBasicMaterial({color:0xffdf73,wireframe:true,transparent:true,opacity:.085,depthWrite:false,toneMapped:false}));shieldWire.renderOrder=3;shieldRoot.add(shieldWire);
@@ -327,6 +327,34 @@ for(let i=0;i<6;i++){const panel=new THREE.Mesh(new THREE.BoxGeometry(3.65,.12,8
 const solarStatus=new THREE.Mesh(new THREE.BoxGeometry(2,.45,1.4),instrumentGlow);solarStatus.position.set(0,1.8,6);solarGroup.add(solarStatus);
 // Removed the remaining vertical sensor mast inside the protective dome.
 const outpostLight=new THREE.PointLight(0x8adff0,.75,95,2);outpostLight.position.set(0,spawnPadTop+8,0);scene.add(outpostLight);
+
+// THE YELLOW SHELL: a protected Earth-like habitat with an ALON transparent roof.
+const habitatRoot=new THREE.Group();habitatRoot.position.set(0,baseLevel+.16,0);scene.add(habitatRoot);
+const habitatGround=new THREE.Mesh(new THREE.CircleGeometry(habitatRadius,160),new THREE.MeshStandardMaterial({color:0x397d43,roughness:1,metalness:0}));
+habitatGround.rotation.x=-Math.PI/2;habitatGround.position.y=-.055;habitatGround.receiveShadow=true;habitatRoot.add(habitatGround);
+// Subtle layered grass clearings give the interior a natural, living landscape.
+for(let i=0;i<7;i++){const patch=new THREE.Mesh(new THREE.CircleGeometry(115+i*24,64),new THREE.MeshStandardMaterial({color:i%2?0x4c914b:0x438748,roughness:1,transparent:true,opacity:.22,depthWrite:false}));patch.rotation.x=-Math.PI/2;const a=i*2.399;patch.position.set(Math.cos(a)*360,.012+i*.001,Math.sin(a)*360);habitatRoot.add(patch);}
+// ALON roof: six broad transparent curved sectors with a fine structural lattice.
+const alonMaterial=new THREE.MeshPhysicalMaterial({color:0x9bdcff,transparent:true,opacity:.105,roughness:.12,metalness:.08,side:THREE.BackSide,depthWrite:false,clearcoat:1,clearcoatRoughness:.08});
+const alonDome=new THREE.Mesh(new THREE.SphereGeometry(habitatRadius,6,24,0,Math.PI*2,0,Math.PI/2),alonMaterial);alonDome.position.y=0;alonDome.renderOrder=1;habitatRoot.add(alonDome);
+const alonFrame=new THREE.Mesh(new THREE.SphereGeometry(habitatRadius*1.002,6,24,0,Math.PI*2,0,Math.PI/2),new THREE.MeshBasicMaterial({color:0xc6edff,wireframe:true,transparent:true,opacity:.20,depthWrite:false}));alonFrame.position.y=0;alonFrame.renderOrder=2;habitatRoot.add(alonFrame);
+// Freshwater pond with a natural shoreline.
+const pondGroup=new THREE.Group();pondGroup.position.set(355,.02,265);habitatRoot.add(pondGroup);
+const pondBank=new THREE.Mesh(new THREE.CircleGeometry(118,64),new THREE.MeshStandardMaterial({color:0x8c9a61,roughness:1}));pondBank.rotation.x=-Math.PI/2;pondBank.position.y=-.012;pondGroup.add(pondBank);
+const pondWater=new THREE.Mesh(new THREE.CircleGeometry(94,64),new THREE.MeshPhysicalMaterial({color:0x3d9fbd,roughness:.16,metalness:.08,transparent:true,opacity:.86,clearcoat:1}));pondWater.rotation.x=-Math.PI/2;pondWater.position.y=.025;pondGroup.add(pondWater);
+// Deterministic trees: trunks, rounded canopies and occasional fruit-bearing crowns.
+const treeTrunkMat=new THREE.MeshStandardMaterial({color:0x65452d,roughness:1}),leafMats=[new THREE.MeshStandardMaterial({color:0x2e713b,roughness:1}),new THREE.MeshStandardMaterial({color:0x438b48,roughness:1}),new THREE.MeshStandardMaterial({color:0x5b9849,roughness:1})];
+let habitatSeed=24681357;const habitatRand=()=>{habitatSeed=(habitatSeed*1664525+1013904223)>>>0;return habitatSeed/4294967296;};
+for(let i=0;i<92;i++){const a=habitatRand()*Math.PI*2,r=145+Math.sqrt(habitatRand())*790,x=Math.cos(a)*r,z=Math.sin(a)*r;if(Math.hypot(x-355,z-265)<155||Math.hypot(x,z)<95)continue;const tree=new THREE.Group();tree.position.set(x,0,z);const h=5+habitatRand()*5,trunk=new THREE.Mesh(new THREE.CylinderGeometry(.65,.95,h,7),treeTrunkMat);trunk.position.y=h/2;trunk.castShadow=true;tree.add(trunk);const crown=new THREE.Mesh(new THREE.IcosahedronGeometry(3.5+habitatRand()*2.8,1),leafMats[Math.floor(habitatRand()*leafMats.length)]);crown.position.y=h+2.2;crown.scale.set(1,1.05,.92);crown.castShadow=true;tree.add(crown);if(i%5===0){const crown2=new THREE.Mesh(new THREE.IcosahedronGeometry(2.6,1),leafMats[1]);crown2.position.set(2.1,h+1.2,.7);tree.add(crown2);}habitatRoot.add(tree);}
+// Three cultivated fields with visible crop rows.
+const soilMat=new THREE.MeshStandardMaterial({color:0x72583a,roughness:1}),cropMat=new THREE.MeshStandardMaterial({color:0x7eb64e,roughness:.9});
+for(let field=0;field<3;field++){const fg=new THREE.Group();fg.position.set(-390+field*125,.015,-300);fg.rotation.y=(field-1)*.12;habitatRoot.add(fg);const soil=new THREE.Mesh(new THREE.BoxGeometry(88,.18,118),soilMat);soil.position.y=.02;fg.add(soil);for(let row=0;row<7;row++){for(let col=0;col<12;col++){const crop=new THREE.Mesh(new THREE.ConeGeometry(.72,3.4,5),cropMat);crop.position.set(-36+col*6,.18,-49+row*15);crop.rotation.z=(habitatRand()-.5)*.18;fg.add(crop);}}}
+// A modest habitat greenhouse and three science modules mark the first settlement.
+const moduleMat=new THREE.MeshStandardMaterial({color:0xd8e4df,metalness:.28,roughness:.42}),glassMat=new THREE.MeshPhysicalMaterial({color:0x79cde4,transparent:true,opacity:.34,roughness:.12,metalness:.12,clearcoat:1});
+function addHabitatModule(x,z,labelColor){const g=new THREE.Group();g.position.set(x,0,z);const body=new THREE.Mesh(new THREE.CylinderGeometry(18,20,15,12),moduleMat);body.position.y=7.5;body.castShadow=true;g.add(body);const roof=new THREE.Mesh(new THREE.SphereGeometry(18,16,8,0,Math.PI*2,0,Math.PI/2),glassMat);roof.position.y=15;g.add(roof);const band=new THREE.Mesh(new THREE.TorusGeometry(18,.65,8,48),new THREE.MeshBasicMaterial({color:labelColor,toneMapped:false}));band.rotation.x=Math.PI/2;band.position.y=8;g.add(band);habitatRoot.add(g);}
+addHabitatModule(-190,190,0x62d9ef);addHabitatModule(180,-190,0x8de49b);addHabitatModule(-210,-185,0xe6c46d);
+const habitatSun=new THREE.PointLight(0xffd59a,1.1,1250,1.6);habitatSun.position.set(-260,720,-180);habitatRoot.add(habitatSun);
+
 // A buildable launch vehicle is assembled at the protected base after collecting 12 energy crystals.
 const launchVehicle=new THREE.Group();launchVehicle.position.set(38,baseLevel+16,0);scene.add(launchVehicle);launchVehicle.visible=false;
 const rocketHull=new THREE.Mesh(new THREE.CylinderGeometry(2.2,3.1,22,14),new THREE.MeshStandardMaterial({color:0xd5dde4,metalness:.72,roughness:.26}));launchVehicle.add(rocketHull);
@@ -339,7 +367,7 @@ for(let i=0;i<1250;i++){const x=(rand()-.5)*(SIZE_X-400),z=(rand()-.5)*(SIZE_Z-4
 // Exact same HYG catalogue vectors and constellation geometry as the orbital scene; no coordinate edits.
 const sky=new THREE.Group();scene.add(sky);const skyStats=await createTempestasStarfield(THREE,sky,TEMPESTAS_4_CONFIG);sky.traverse(o=>{if(o.material)(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.fog=false);});
 let constellationsVisible=false;
-constellationsToggle').addEventListener('click',()=>{constellationsVisible=!constellationsVisible;const button=$('constellationsToggle');button.classList.toggle('active',constellationsVisible);button.setAttribute('aria-pressed',String(constellationsVisible));button.textContent=constellationsVisible?'✨ إخفاء الكوكبات':'✨ إظهار الكوكبات';skyStats.updateConstellationVisibility(camera,constellationsVisible);skyStats.constellationGroup.visible=constellationsVisible;});
+$('constellationsToggle').addEventListener('click',()=>{constellationsVisible=!constellationsVisible;const button=$('constellationsToggle');button.classList.toggle('active',constellationsVisible);button.setAttribute('aria-pressed',String(constellationsVisible));button.textContent=constellationsVisible?'✨ إخفاء الكوكبات':'✨ إظهار الكوكبات';skyStats.updateConstellationVisibility(camera,constellationsVisible);skyStats.constellationGroup.visible=constellationsVisible;});
 const sunDisc=new THREE.Mesh(new THREE.SphereGeometry(2100,32,24),new THREE.MeshBasicMaterial({color:0xffd18a,toneMapped:false})),moonDisc=new THREE.Mesh(new THREE.SphereGeometry(920,32,24),new THREE.MeshBasicMaterial({color:0xe2e8ff,toneMapped:false}));moonDisc.material.fog=false;scene.add(sunDisc,moonDisc);
 const astronaut=new THREE.Group();scene.add(astronaut);
 // Energy crystals are the first collectible resource in the survival loop.
@@ -397,6 +425,9 @@ lightning.color.copy(atmosphereColors.nightBolt).lerp(atmosphereColors.dayBolt,d
 sunDisc.position.copy(camera.position).addScaledVector(sunDir,85000);sunLight.position.copy(camera.position).addScaledVector(sunDir,7000);sunLight.target.position.copy(camera.position);
 const planetMoon=new THREE.Vector3(1.65+.18*Math.cos(state.lunarPhase*Math.PI*2),0,0).applyAxisAngle(new THREE.Vector3(0,0,1),THREE.MathUtils.degToRad(7.2)).applyAxisAngle(up,lunarAngle).applyAxisAngle(up,-planetSpin);
 moonDir.set(planetMoon.z,planetMoon.x,planetMoon.y).normalize();moonDisc.position.copy(camera.position).addScaledVector(moonDir,52000);moonLight.position.copy(camera.position).addScaledVector(moonDir,6800);moonLight.target.position.copy(camera.position);const moonAbove=THREE.MathUtils.smoothstep(moonDir.y,-.10,.28);moonLight.intensity=.82*nightMix*moonAbove;moonLight.color.set(0xb9c9ff);sky.position.copy(camera.position);
+const insideHabitat=Math.hypot(astronaut.position.x,astronaut.position.z)<habitatRadius-12;
+helmet.visible=!insideHabitat;visor.visible=!insideHabitat;suit.color.set(insideHabitat?0x82947c:0xd8ddd9);
+if(insideHabitat){scene.background.set(0x83c7ee);scene.fog.color.set(0x9bcde8);scene.fog.density=.0000007;ambient.color.set(0xd9efff);ambient.groundColor.set(0x58734e);ambient.intensity=1.65;sunLight.color.set(0xffd49b);sunLight.intensity=2.45;dustMaterial.opacity=0;lightning.intensity=0;}
 const stormPower=THREE.MathUtils.clamp(storm.stormIntensity||0,0,1);scene.fog.density=THREE.MathUtils.lerp(.00062,.00044,daylight)+stormPower*.00010;const outsideShield=Math.hypot(astronaut.position.x,astronaut.position.z)>shieldRadius-8,protectedByShield=!outsideShield;
 const shieldPulse=.5+.5*Math.sin(clock.elapsed*2.1);shieldMaterial.opacity=.045+stormPower*.025+shieldPulse*.012;shieldWire.material.opacity=.075+stormPower*.12+shieldPulse*.035;shieldMaterial.color.set(protectedByShield?0xffd34e:0xff8a45);
 if(outsideShield&&stormPower>.02){windVelocity.addScaledVector(windDirection,stormPower*24*dt);windVelocity.clampLength(0,38);damageAccumulator+=dt*stormPower;if(damageAccumulator>=1){playerHealth=Math.max(0,playerHealth-4);damageAccumulator=0;}}else{if(protectedByShield)windVelocity.set(0,0,0);else windVelocity.multiplyScalar(Math.exp(-dt*1.2));damageAccumulator=0;}
