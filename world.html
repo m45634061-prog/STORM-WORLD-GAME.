@@ -345,10 +345,7 @@ for(let i=0;i<7;i++){const patch=new THREE.Mesh(new THREE.CircleGeometry(115+i*2
 const alonMaterial=new THREE.MeshPhysicalMaterial({color:0x9bdcff,transparent:true,opacity:.105,roughness:.12,metalness:.08,side:THREE.BackSide,depthWrite:false,clearcoat:1,clearcoatRoughness:.08});
 const alonDome=new THREE.Mesh(new THREE.SphereGeometry(habitatRadius,6,24,0,Math.PI*2,0,Math.PI/2),alonMaterial);alonDome.position.y=0;alonDome.renderOrder=1;habitatRoot.add(alonDome);
 const alonFrame=new THREE.Mesh(new THREE.SphereGeometry(habitatRadius*1.002,6,24,0,Math.PI*2,0,Math.PI/2),new THREE.MeshBasicMaterial({color:0xc6edff,wireframe:true,transparent:true,opacity:.20,depthWrite:false}));alonFrame.position.y=0;alonFrame.renderOrder=2;habitatRoot.add(alonFrame);
-// Freshwater pond with a natural shoreline.
-const pondGroup=new THREE.Group();pondGroup.position.set(355,.02,265);habitatRoot.add(pondGroup);
-const pondBank=new THREE.Mesh(new THREE.CircleGeometry(118,64),new THREE.MeshStandardMaterial({color:0x8c9a61,roughness:1}));pondBank.rotation.x=-Math.PI/2;pondBank.position.y=-.012;pondGroup.add(pondBank);
-const pondWater=new THREE.Mesh(new THREE.CircleGeometry(94,64),new THREE.MeshPhysicalMaterial({color:0x3d9fbd,roughness:.16,metalness:.08,transparent:true,opacity:.86,clearcoat:1}));pondWater.rotation.x=-Math.PI/2;pondWater.position.y=.025;pondGroup.add(pondWater);
+// The previous freshwater pond has been removed.
 let habitatSeed=24681357;const habitatRand=()=>{habitatSeed=(habitatSeed*1664525+1013904223)>>>0;return habitatSeed/4294967296;};
 // Seven ecological regions arranged around the expanded habitat.
 // Each region has its own real tree species and a subtle ground tint.
