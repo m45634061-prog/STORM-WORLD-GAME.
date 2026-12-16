@@ -1,0 +1,63 @@
+name: Optimize GLB models with Meshopt
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  optimize-models:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Compress GLB geometry
+        shell: bash
+        run: |
+          set -euo pipefail
+          count=0
+          saved=0
+          while IFS= read -r -d '' file; do
+            tmp="${file%.glb}.meshopt.tmp.glb"
+            before=$(stat -c%s "$file")
+            npx --yes @gltf-transform/cli@4.5.1 meshopt "$file" "$tmp" --target size
+            after=$(stat -c%s "$tmp")
+            if [ "$after" -lt "$before" ]; then
+              mv "$tmp" "$file"
+              saved=$((saved + before - after))
+              echo "Compressed $file: $before -> $after bytes"
+            else
+              rm -f "$tmp"
+              echo "Kept original $file (optimized output was not smaller)"
+            fi
+            count=$((count + 1))
+          done < <(find models -type f -iname '*.glb' -print0)
+          echo "Processed $count GLB files; saved $saved bytes."
+          if [ "$count" -eq 0 ]; then
+            echo "No GLB files found." >&2
+            exit 1
+          fi
+
+      - name: Commit optimized models
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add models
+          if git diff --cached --quiet; then
+            echo "No smaller optimized models to commit."
+            exit 0
+          fi
+          git commit -m "Optimize GLB model geometry with Meshopt"
+          git push origin HEAD:main
