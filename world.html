@@ -844,6 +844,38 @@ Promise.all(groundDetailFiles.map(async file=>{
   }
   console.info('Aquatic asset placed',file,placed);
  }
+
+ // Damp soil accents: small irregular patches placed only on moist ground beside real lake edges.
+ try{
+  const wetSoilSource=(await forestLoader.loadAsync('./models/watered-soil-tile.glb')).scene;
+  wetSoilSource.updateMatrixWorld(true);
+  const wetBounds=new THREE.Box3().setFromObject(wetSoilSource),wetSize=new THREE.Vector3();
+  wetBounds.getSize(wetSize);
+  const wetMaxDim=Math.max(wetSize.x,wetSize.y,wetSize.z,.01),wetMinY=wetBounds.min.y;
+  const wetPatches=[];let wetPlaced=0;
+  for(let attempt=0;attempt<2600&&wetPlaced<22;attempt++){
+   const angle=rand()*Math.PI*2,radius=100+Math.sqrt(rand())*(habitatRadius-150);
+   const x=Math.cos(angle)*radius,z=Math.sin(angle)*radius,soil=sampleInnerTerrain(x,z);
+   const shoreHeight=soil.height-INNER_WATER_LEVEL;
+   if(shoreHeight<.08||shoreHeight>2.7||soil.moisture<.38)continue;
+   let nearbyWater=0;
+   for(let k=0;k<8;k++){
+    const a=k*Math.PI/4,edge=sampleInnerTerrain(x+Math.cos(a)*2.8,z+Math.sin(a)*2.8);
+    if(edge.height<INNER_WATER_LEVEL+.02)nearbyWater++;
+   }
+   if(nearbyWater<2)continue;
+   if(wetPatches.some(p=>(p.x-x)**2+(p.z-z)**2<20))continue;
+   const scale=5.2*(.78+rand()*.42)/wetMaxDim,model=wetSoilSource.clone(true);
+   model.scale.setScalar(scale);model.position.y=-wetMinY*scale;model.rotation.y=rand()*Math.PI*2;
+   model.traverse(node=>{if(node.isMesh){node.castShadow=false;node.receiveShadow=false;}});
+   const patch=new THREE.Group();patch.add(model);
+   patch.position.set(x,innerTerrainMeshHeightAt(x,z)+.045,z);
+   patch.rotation.y=rand()*Math.PI*2;habitatRoot.add(patch);
+   wetPatches.push({x,z});wetPlaced++;
+  }
+  console.info('Damp shoreline soil patches placed',wetPlaced);
+ }catch(error){console.warn('Optional watered soil asset unavailable',error);}
+
 })().catch(error=>console.warn('Optional ecosystem placement failed',error));
 
 // Underwater lake life: models are normalized by their real GLB bounds, then models are normalized by their real GLB bounds, then
