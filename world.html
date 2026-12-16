@@ -622,8 +622,8 @@ const underwaterFiles=[
  ['coral-brain-round.glb',42,5.8,1.8],
  ['coral-branch.glb',42,6.8,2.0],
  ['coral-table-orange.glb',24,8.2,2.6],
- ['sea-rock-arch.glb',8,15.0,5.0],
- ['underwater-cave-entrance.glb',6,14.0,5.5]
+ ['sea-rock-arch.glb',12,28.0,5.0],
+ ['underwater-cave-entrance.glb',10,24.0,5.5]
 ];
 Promise.all(underwaterFiles.map(async entry=>{
  const [file]=entry;
@@ -651,15 +651,17 @@ Promise.all(underwaterFiles.map(async entry=>{
    const terrain=sampleInnerTerrain(x,z),depth=INNER_WATER_LEVEL-terrain.height;
    if(depth<minDepth||terrain.height>INNER_WATER_LEVEL-1.4)continue;
    const large=file.includes('arch')||file.includes('cave');
-   const spacing=large?27: file.includes('seagrass')?7:11;
+   const spacing=large?44: file.includes('seagrass')?7:11;
    let crowded=false;
    for(let j=0;j<occupied.length;j++){
     const dx=x-occupied[j].x,dz=z-occupied[j].z;
     if(dx*dx+dz*dz<Math.pow(Math.max(spacing,occupied[j].spacing),2)){crowded=true;break;}
    }
    if(crowded)continue;
-   const desiredSize=targetHeight*(.82+rand()*.36),maxSubmergedHeight=Math.max(1,depth-.55)*.88;
-   const scale=Math.min(desiredSize/bounds.maxDimension,maxSubmergedHeight/bounds.height);
+   const desiredSize=targetHeight*(.88+rand()*.30);
+   // Large stone arches and cave mouths deliberately break the lake surface;
+   // corals and seagrass remain fully underwater.
+   const scale=large?desiredSize/bounds.maxDimension:Math.min(desiredSize/bounds.maxDimension,Math.max(1,depth-.55)*.88/bounds.height);
    const group=new THREE.Group(),model=source.clone(true);
    model.scale.setScalar(scale);
    model.position.set(-bounds.centerX*scale,-bounds.minY*scale,-bounds.centerZ*scale);
@@ -832,7 +834,7 @@ grassMaterial.onBeforeCompile=shader=>{
   transformed.x += grassWind * transformed.y * 0.055;
   transformed.z += cos(uGrassTime*0.58 + instanceMatrix[3][0]*0.014) * transformed.y * 0.025;`);
 };
-const grassCapacity=3200;
+const grassCapacity=6500;
 const grassField=new THREE.InstancedMesh(grassBladeGeometry,grassMaterial,grassCapacity);
 grassField.count=0;grassField.frustumCulled=false;grassField.castShadow=false;grassField.receiveShadow=true;scene.add(grassField);
 const grassDummy=new THREE.Object3D(),grassColor=new THREE.Color();
@@ -843,7 +845,7 @@ function refreshGrass(cx,cz){
   let placed=0,attempts=0;
   while(placed<grassCapacity&&attempts<grassCapacity*7){
     attempts++;
-    const angle=grassRandom()*Math.PI*2,radius=Math.sqrt(grassRandom())*155;
+    const angle=grassRandom()*Math.PI*2,radius=Math.sqrt(grassRandom())*225;
     const x=cx+Math.cos(angle)*radius,z=cz+Math.sin(angle)*radius,r=Math.hypot(x,z);
     const [land,green]=sampleGeography(x,z);
     if(land<.58)continue;
@@ -865,8 +867,8 @@ function refreshGrass(cx,cz){
       biomeHeight=.62+green*1.15+patch*.72;
       biomeColor=[.18+green*.08,.43+green*.20,.10+green*.035];
     }
-    const height=biomeHeight*(.52+grassRandom()*.28);
-    const width=.82+grassRandom()*.32;
+    const height=biomeHeight*(1.05+grassRandom()*.48);
+    const width=1.18+grassRandom()*.52;
     grassDummy.position.set(x,y+.018,z);
     grassDummy.rotation.set(0,grassRandom()*Math.PI,0);
     grassDummy.scale.set(width,height,width);
