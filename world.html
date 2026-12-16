@@ -600,6 +600,10 @@ const worldModelQueue=[],worldModelCache=new Map(),worldModelLoadStats={requeste
  // Background GLBs must not compete with terrain, water, and the first playable frame.
  // Requests may be registered during setup, but the loader stays paused until startup is ready.
  const MAX_WORLD_MODEL_LOADS=2;
+// Keep this empty until the R2 bucket has a public custom-domain URL and CORS is verified.
+// Expected bucket layout: <asset-base>/models/<filename>.glb
+const WORLD_ASSET_BASE_URL='';
+function worldModelAssetUrl(file){const base=WORLD_ASSET_BASE_URL.trim().replace(/\\/+$/,'');return base?base+'/models/'+encodeURIComponent(file):'./models/'+file;}
 function loadWorldModel(file,label){
  if(worldModelCache.has(file))return worldModelCache.get(file);
  worldModelLoadStats.requested++;
@@ -611,7 +615,7 @@ function pumpWorldModelQueue(){
  if(!worldModelsBackgroundEnabled)return;
  while(activeWorldModelLoads<MAX_WORLD_MODEL_LOADS&&worldModelQueue.length){
   const job=worldModelQueue.shift();activeWorldModelLoads++;const loadStartedAt=performance.now();
-  forestLoader.loadAsync('./models/'+job.file).then(asset=>{worldModelLoadStats.loaded++;worldModelLoadStats.totalLoadMs+=performance.now()-loadStartedAt;job.resolve(asset);}).catch(error=>{
+  forestLoader.loadAsync(worldModelAssetUrl(job.file)).then(asset=>{worldModelLoadStats.loaded++;worldModelLoadStats.totalLoadMs+=performance.now()-loadStartedAt;job.resolve(asset);}).catch(error=>{
    worldModelLoadStats.failed++;worldModelLoadStats.totalLoadMs+=performance.now()-loadStartedAt;console.warn('Could not load '+job.label+' model '+job.file,error);job.resolve(null);
   }).finally(()=>{activeWorldModelLoads--;pumpWorldModelQueue();});
  }
