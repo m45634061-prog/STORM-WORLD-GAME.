@@ -1317,7 +1317,8 @@ function buildWorldGrass(){
     const climateDensity=THREE.MathUtils.smoothstep(soil.moisture,.16,.29);
     const shoreDensity=THREE.MathUtils.lerp(1.0,.62,THREE.MathUtils.smoothstep(shoreDistance,12,40));
     const mountainDensity=1-THREE.MathUtils.smoothstep(soil.height,18,36)*.72;
-    const density=THREE.MathUtils.clamp(climateDensity*shoreDensity*mountainDensity*1.18,0,1);
+    const patchDensity=THREE.MathUtils.lerp(.55,1.45,THREE.MathUtils.smoothstep(patchNoise,.22,.78));
+    const density=THREE.MathUtils.clamp(climateDensity*shoreDensity*mountainDensity*patchDensity*1.18,0,1);
     if(worldGrassRandom()>density)continue;
     const h=(.62+Math.pow(worldGrassRandom(),.72)*.82)*.82;
     const w=2.15+worldGrassRandom()*2.15;
@@ -1375,7 +1376,8 @@ function refreshGrassField(cx,cz){
     const climateDensity=THREE.MathUtils.smoothstep(soil.moisture,.20,.60);
     const shoreDensity=1-THREE.MathUtils.smoothstep(shoreDistance,11.8,45)*.42;
     const mountainDensity=1-THREE.MathUtils.smoothstep(soil.height,18,36)*.78;
-    const grassDensity=THREE.MathUtils.clamp(climateDensity*shoreDensity*mountainDensity*1.42,0,1);
+    const patchDensity=THREE.MathUtils.lerp(.55,1.45,THREE.MathUtils.smoothstep(patchNoise,.22,.78));
+    const grassDensity=THREE.MathUtils.clamp(climateDensity*shoreDensity*mountainDensity*patchDensity*1.42,0,1);
     if(grassRandom()>grassDensity||patchNoise<.004)continue;
     const distanceFromExplorer=Math.hypot(x-cx,z-cz);
     const distanceFade=1-THREE.MathUtils.smoothstep(distanceFromExplorer,220,410);
