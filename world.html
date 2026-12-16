@@ -584,6 +584,7 @@ const alonFrame=new THREE.Mesh(new THREE.SphereGeometry(habitatRadius*1.002,6,24
 // All three previously added habitat buildings removed.
 // Existing uploaded tree assets are reused, but placement is now selected per local soil and moisture.
 const forestLoader=new GLTFLoader(),innerTreeModels={},animatedPlants=[],floraModelInfo={};
+let forestSwingPlaced=false;
 const innerTreeFiles=['birch-tree.glb','oak-tree.glb','cherry-blossom-tree.glb','apple-tree.glb','baobab-tree.glb','dead-tree.glb','autumn-tree.glb','barrel-cactus.glb','prickly-pear.glb','palm-tree.glb','tumbleweed.glb'];
 Promise.all(innerTreeFiles.map(async file=>{try{const asset=await forestLoader.loadAsync('./models/'+file);innerTreeModels[file]=asset.scene;}catch(error){console.warn('Could not load flora model '+file,error);}})).then(()=>{
 let floraSeed=91357;const floraRandom=()=>{floraSeed=(floraSeed*1664525+1013904223)>>>0;return floraSeed/4294967296;};
@@ -640,7 +641,32 @@ for(let attempt=0,placed=0;attempt<18000&&placed<1100;attempt++){
  const scale=targetHeight*(.78+floraRandom()*.42)/height;
  model.scale.setScalar(scale);model.position.y=-info.minY*scale;
  model.traverse(node=>{if(node.isMesh){node.castShadow=false;node.receiveShadow=false;}});
+ // Natural variation: a minority of trees grow with a visible lean, in different directions.
+ if(!file.includes('cactus')&&!file.includes('tumbleweed')&&floraRandom()<.34){
+  const lean=(.075+floraRandom()*.17)*(floraRandom()<.5?-1:1);
+  model.rotation.z=lean;
+  model.rotation.x=(floraRandom()-.5)*.12;
+ }
  plant.add(model);plant.position.set(x,terrain.height,z);plant.rotation.y=floraRandom()*Math.PI*2;
+ // One woodland tree gets a small hanging wooden swing as a quiet environmental detail.
+ if(!forestSwingPlaced&&forestBlend>.62&&(file==='oak-tree.glb'||file==='birch-tree.glb')&&targetHeight>11){
+  forestSwingPlaced=true;
+  const swing=new THREE.Group();
+  const ropeMat=new THREE.MeshStandardMaterial({color:0x66503a,roughness:.95});
+  const seatMat=new THREE.MeshStandardMaterial({color:0x8b5a32,roughness:.88});
+  const topY=targetHeight*.70,seatY=targetHeight*.43,frontZ=.58;
+  for(const side of [-.62,.62]){
+   const a=new THREE.Vector3(side,topY,0),b=new THREE.Vector3(side,seatY,frontZ);
+   const rope=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,a.distanceTo(b),6),ropeMat);
+   rope.position.copy(a).add(b).multiplyScalar(.5);
+   rope.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),b.sub(a).normalize());
+   swing.add(rope);
+  }
+  const seat=new THREE.Mesh(new THREE.BoxGeometry(1.42,.16,.48),seatMat);
+  seat.position.set(0,seatY,frontZ);swing.add(seat);
+  swing.traverse(node=>{if(node.isMesh){node.castShadow=false;node.receiveShadow=false;}});
+  plant.add(swing);
+ }
  plant.userData.windOffset=floraRandom()*10;plant.userData.windStiffness=file.includes('tumbleweed')?.12:file.includes('dead-tree')||file.includes('palm')?.018:.045;plant.userData.isTumbleweed=file.includes('tumbleweed');
  if(plant.userData.isTumbleweed){const direction=floraRandom()*Math.PI*2;plant.userData.rollDirection=new THREE.Vector3(Math.sin(direction),0,Math.cos(direction));plant.userData.rollSpeed=2.2+floraRandom()*2.4;plant.userData.rollModel=model;plant.userData.rollRadius=Math.max(targetHeight*.42,1.5);plant.rotation.y=direction;}
  habitatRoot.add(plant);animatedPlants.push(plant);placed++;
