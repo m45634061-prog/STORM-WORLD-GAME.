@@ -1470,13 +1470,13 @@ function refreshGroundClutter(cx,cz){
    placed++;
   }
   for(const field of [flowerPetals,flowerStems,flowerCenters]){
-   field.count=placed;field.instanceMatrix.needsUpdate=true;
+   field.instanceMatrix.needsUpdate=true;
    if(field.instanceColor)field.instanceColor.needsUpdate=true;
   }
   if(attempts<flowerCapacity*4&&placed<flowerCapacity)requestAnimationFrame(buildChunk);
-  else{for(const field of [flowerPetals,flowerStems,flowerCenters])field.computeBoundingSphere();resolve();}
+  else{for(const field of [flowerPetals,flowerStems,flowerCenters]){field.count=placed;field.computeBoundingSphere();}resolve();}
  };
- for(const field of [flowerPetals,flowerStems,flowerCenters])field.count=0;
+ // Keep the previous flower patch visible while the replacement is generated.
  requestAnimationFrame(buildChunk);
  });
 }
