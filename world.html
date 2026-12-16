@@ -661,7 +661,7 @@ const placeFloraChunk=()=>{
    model.scale.multiplyScalar(1.04);
   }
  }
- plant.add(model);plant.position.set(x,terrain.height,z);plant.rotation.y=floraRandom()*Math.PI*2;
+ plant.add(model);plant.position.set(x,innerTerrainMeshHeightAt(x,z),z);plant.rotation.y=floraRandom()*Math.PI*2;
  // One woodland tree gets a small hanging wooden swing as a quiet environmental detail.
  if(!forestSwingPlaced&&forestBlend>.62&&(file==='oak-tree.glb'||file==='birch-tree.glb')&&targetHeight>11){
   forestSwingPlaced=true;
@@ -726,7 +726,7 @@ Promise.all(groundDetailFiles.map(async file=>{
    const model=source.clone(true);model.scale.setScalar(scale);model.position.y=-info.minY*scale;
    model.rotation.y=detailRandom()*Math.PI*2;
    model.traverse(node=>{if(node.isMesh){node.castShadow=false;node.receiveShadow=true;}});
-   const prop=new THREE.Group();prop.add(model);prop.position.set(x,soil.height+.025,z);
+   const prop=new THREE.Group();prop.add(model);prop.position.set(x,innerTerrainMeshHeightAt(x,z)+.025,z);
    prop.rotation.y=detailRandom()*Math.PI*2;habitatRoot.add(prop);placed++;
   }
  }
@@ -757,7 +757,7 @@ Promise.all(groundDetailFiles.map(async file=>{
     stalk.traverse(node=>{if(node.isMesh){node.castShadow=false;node.receiveShadow=true;}});
     group.add(stalk);
    }
-   group.position.set(x,soil.height,z);group.rotation.y=detailRandom()*Math.PI*2;
+   group.position.set(x,innerTerrainMeshHeightAt(x,z),z);group.rotation.y=detailRandom()*Math.PI*2;
    habitatRoot.add(group);clusters++;
   }
   console.info('Bamboo grove placed',{clusters,center:[Math.round(groveX),Math.round(groveZ)]});
@@ -1020,7 +1020,7 @@ Promise.all(underwaterFiles.map(async entry=>{
     }
    });
    group.add(model);
-   group.position.set(x,terrain.height+.035,z);
+   group.position.set(x,innerTerrainMeshHeightAt(x,z)+.035,z);
    group.rotation.y=rand()*Math.PI*2;
    habitatRoot.add(group);
    occupied.push({x,z,spacing});
@@ -1393,7 +1393,7 @@ function refreshGroundClutter(cx,cz){
    const bloom=noise(x*.026+117,z*.026-53);
    if(bloom<THREE.MathUtils.lerp(.64,.28,bloomDensity)||clutterRandom()>bloomDensity)continue;
    const scale=.72+clutterRandom()*.62,rotation=clutterRandom()*Math.PI*2;
-   const y=baseLevel+.16+innerTerrainHeightAt(x,z);
+   const y=baseLevel+.16+innerTerrainMeshHeightAt(x,z);
    flowerDummy.position.set(x,y,z);flowerDummy.rotation.set(0,rotation,0);flowerDummy.scale.setScalar(scale);flowerDummy.updateMatrix();
    flowerPetals.setMatrixAt(placed,flowerDummy.matrix);
    flowerTint.setHex(flowerPalette[Math.floor(clutterRandom()*flowerPalette.length)]);
