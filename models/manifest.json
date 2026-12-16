@@ -1,0 +1,359 @@
+{
+  "schemaVersion": 1,
+  "assetSet": "storm-world-world",
+  "version": "1.0.0",
+  "description": "Central inventory for GLB assets referenced by world.html. Upload these files preserving the models/ paths.",
+  "basePath": "models/",
+  "assets": [
+    {
+      "file": "acorn.glb",
+      "path": "models/acorn.glb",
+      "format": "glb",
+      "contentType": "model/gltf-binary",
+      "cacheControl": "public, max-age=31536000, immutable"
+    },
+    {
+      "file": "apple-tree.glb",
+      "path": "models/apple-tree.glb",
+      "format": "glb",
+      "contentType": "model/gltf-binary",
+      "cacheControl": "public, max-age=31536000, immutable"
+    },
+    {
+      "file": "autumn-tree.glb",
+      "path": "models/autumn-tree.glb",
+      "format": "glb",
+      "contentType": "model/gltf-binary",
+      "cacheControl": "public, max-age=31536000, immutable"
+    },
+    {
+      "file": "bamboo-stalk.glb",
+      "path": "models/bamboo-stalk.glb",
+      "format": "glb",
+      "contentType": "model/gltf-binary",
+      "cacheControl": "public, max-age=31536000, immutable"
+    },
+    {
+      "file": "baobab-tree.glb",
+      "path": "models/baobab-tree.glb",
+      "format": "glb",
+      "contentType": "model/gltf-binary",
+      "cacheControl": "public, max-age=31536000, immutable"
+    },
+    {
+      "file": "barrel-cactus.glb",
+      "path": "models/barrel-cactus.glb",
+      "format": "glb",
+      "contentType": "model/gltf-binary",
+      "cacheControl": "public, max-age=31536000, immutable"
+    },
+    {
+      "file": "berry-bush.glb",
+      "path": "models/berry-bush.glb",
+      "format": "glb",
+      "contentType": "model/gltf-binary",
+      "cacheControl": "public, max-age=31536000, immutable"
+    },
+    {
+      "file": "bioluminescent-coral-lamp.glb",
+      "path": "models/bioluminescent-coral-lamp.glb",
+      "format": "glb",
+      "contentType": "model/gltf-binary",
+      "cacheControl": "public, max-age=31536000, immutable"
+    },
+    {
+      "file": "birch-grove.glb",
+      "path": "models/birch-grove.glb",
+      "format": "glb",
+      "contentType": "model/gltf-binary",
+      "cacheControl": "public, max-age=31536000, immutable"
+    },
+    {
+      "file": "birch-tree.glb",
+      "path": "models/birch-tree.glb",
+      "format": "glb",
+      "contentType": "model/gltf-binary",
+      "cacheControl": "public, max-age=31536000, immutable"
+    },
+    {
+      "file": "bracket-fungus.glb",
+      "path": "models/bracket-fungus.glb",
+      "format": "glb",
+      "contentType": "model/gltf-binary",
+      "cacheControl": "public, max-age=31536000, immutable"
+    },
+    {
+      "file": "bubble-vent-rocks.glb",
+      "path": "models/bubble-vent-rocks.glb",
+      "format": "glb",
+      "contentType": "model/gltf-binary",
+      "cacheControl": "public, max-age=31536000, immutable"
+    },
+    {
+      "file": "cave-entrance.glb",
+      "path": "models/cave-entrance.glb",
+      "format": "glb",
+      "contentType": "model/gltf-binary",
+      "cacheControl": "public, max-age=31536000, immutable"
+    },
+    {
+      "file": "cherry-blossom-tree.glb",
+      "path": "models/cherry-blossom-tree.glb",
+      "format": "glb",
+      "contentType": "model/gltf-binary",
+      "cacheControl": "public, max-age=31536000, immutable"
+    },
+    {
+      "file": "cliff-face.glb",
+      "path": "models/cliff-face.glb",
+      "format": "glb",
+      "contentType": "model/gltf-binary",
+      "cacheControl": "public, max-age=31536000, immutable"
+    },
+    {
+      "file": "clover-patch.glb",
+      "path": "models/clover-patch.glb",
+      "format": "glb",
+      "contentType": "model/gltf-binary",
+      "cacheControl": "public, max-age=31536000, immutable"
+    },
+    {
+      "file": "coral-brain-round.glb",
+      "path": "models/coral-brain-round.glb",
+      "format": "glb",
+      "contentType": "model/gltf-binary",
+      "cacheControl": "public, max-age=31536000, immutable"
+    },
+    {
+      "file": "coral-branch.glb",
+      "path": "models/coral-branch.glb",
+      "format": "glb",
+      "contentType": "model/gltf-binary",
+      "cacheControl": "public, max-age=31536000, immutable"
+    },
+    {
+      "file": "coral-reef-cluster.glb",
+      "path": "models/coral-reef-cluster.glb",
+      "format": "glb",
+      "contentType": "model/gltf-binary",
+      "cacheControl": "public, max-age=31536000, immutable"
+    },
+    {
+      "file": "coral-table-orange.glb",
+      "path": "models/coral-table-orange.glb",
+      "format": "glb",
+      "contentType": "model/gltf-binary",
+      "cacheControl": "public, max-age=31536000, immutable"
+    },
+    {
+      "file": "dandelion.glb",
+      "path": "models/dandelion.glb",
+      "format": "glb",
+      "contentType": "model/gltf-binary",
+      "cacheControl": "public, max-age=31536000, immutable"
+    },
+    {
+      "file": "dead-tree.glb",
+      "path": "models/dead-tree.glb",
+      "format": "glb",
+      "contentType": "model/gltf-binary",
+      "cacheControl": "public, max-age=31536000, immutable"
+    },
+    {
+      "file": "foxglove.glb",
+      "path": "models/foxglove.glb",
+      "format": "glb",
+      "contentType": "model/gltf-binary",
+      "cacheControl": "public, max-age=31536000, immutable"
+    },
+    {
+      "file": "glowing-mushroom-log.glb",
+      "path": "models/glowing-mushroom-log.glb",
+      "format": "glb",
+      "contentType": "model/gltf-binary",
+      "cacheControl": "public, max-age=31536000, immutable"
+    },
+    {
+      "file": "jungle-tree.glb",
+      "path": "models/jungle-tree.glb",
+      "format": "glb",
+      "contentType": "model/gltf-binary",
+      "cacheControl": "public, max-age=31536000, immutable"
+    },
+    {
+      "file": "kelp-forest-cluster.glb",
+      "path": "models/kelp-forest-cluster.glb",
+      "format": "glb",
+      "contentType": "model/gltf-binary",
+      "cacheControl": "public, max-age=31536000, immutable"
+    },
+    {
+      "file": "leaf.glb",
+      "path": "models/leaf.glb",
+      "format": "glb",
+      "contentType": "model/gltf-binary",
+      "cacheControl": "public, max-age=31536000, immutable"
+    },
+    {
+      "file": "lily-pad.glb",
+      "path": "models/lily-pad.glb",
+      "format": "glb",
+      "contentType": "model/gltf-binary",
+      "cacheControl": "public, max-age=31536000, immutable"
+    },
+    {
+      "file": "moss-patch.glb",
+      "path": "models/moss-patch.glb",
+      "format": "glb",
+      "contentType": "model/gltf-binary",
+      "cacheControl": "public, max-age=31536000, immutable"
+    },
+    {
+      "file": "oak-tree.glb",
+      "path": "models/oak-tree.glb",
+      "format": "glb",
+      "contentType": "model/gltf-binary",
+      "cacheControl": "public, max-age=31536000, immutable"
+    },
+    {
+      "file": "palm-tree.glb",
+      "path": "models/palm-tree.glb",
+      "format": "glb",
+      "contentType": "model/gltf-binary",
+      "cacheControl": "public, max-age=31536000, immutable"
+    },
+    {
+      "file": "pebble-scatter.glb",
+      "path": "models/pebble-scatter.glb",
+      "format": "glb",
+      "contentType": "model/gltf-binary",
+      "cacheControl": "public, max-age=31536000, immutable"
+    },
+    {
+      "file": "pine-cone.glb",
+      "path": "models/pine-cone.glb",
+      "format": "glb",
+      "contentType": "model/gltf-binary",
+      "cacheControl": "public, max-age=31536000, immutable"
+    },
+    {
+      "file": "poppy.glb",
+      "path": "models/poppy.glb",
+      "format": "glb",
+      "contentType": "model/gltf-binary",
+      "cacheControl": "public, max-age=31536000, immutable"
+    },
+    {
+      "file": "prickly-pear.glb",
+      "path": "models/prickly-pear.glb",
+      "format": "glb",
+      "contentType": "model/gltf-binary",
+      "cacheControl": "public, max-age=31536000, immutable"
+    },
+    {
+      "file": "puddle.glb",
+      "path": "models/puddle.glb",
+      "format": "glb",
+      "contentType": "model/gltf-binary",
+      "cacheControl": "public, max-age=31536000, immutable"
+    },
+    {
+      "file": "reed.glb",
+      "path": "models/reed.glb",
+      "format": "glb",
+      "contentType": "model/gltf-binary",
+      "cacheControl": "public, max-age=31536000, immutable"
+    },
+    {
+      "file": "reef-rock-cluster.glb",
+      "path": "models/reef-rock-cluster.glb",
+      "format": "glb",
+      "contentType": "model/gltf-binary",
+      "cacheControl": "public, max-age=31536000, immutable"
+    },
+    {
+      "file": "rocky-outcrop.glb",
+      "path": "models/rocky-outcrop.glb",
+      "format": "glb",
+      "contentType": "model/gltf-binary",
+      "cacheControl": "public, max-age=31536000, immutable"
+    },
+    {
+      "file": "rose.glb",
+      "path": "models/rose.glb",
+      "format": "glb",
+      "contentType": "model/gltf-binary",
+      "cacheControl": "public, max-age=31536000, immutable"
+    },
+    {
+      "file": "sea-rock-arch.glb",
+      "path": "models/sea-rock-arch.glb",
+      "format": "glb",
+      "contentType": "model/gltf-binary",
+      "cacheControl": "public, max-age=31536000, immutable"
+    },
+    {
+      "file": "seaweed.glb",
+      "path": "models/seaweed.glb",
+      "format": "glb",
+      "contentType": "model/gltf-binary",
+      "cacheControl": "public, max-age=31536000, immutable"
+    },
+    {
+      "file": "sunken-cargo-crates.glb",
+      "path": "models/sunken-cargo-crates.glb",
+      "format": "glb",
+      "contentType": "model/gltf-binary",
+      "cacheControl": "public, max-age=31536000, immutable"
+    },
+    {
+      "file": "tree-stump.glb",
+      "path": "models/tree-stump.glb",
+      "format": "glb",
+      "contentType": "model/gltf-binary",
+      "cacheControl": "public, max-age=31536000, immutable"
+    },
+    {
+      "file": "tumbleweed.glb",
+      "path": "models/tumbleweed.glb",
+      "format": "glb",
+      "contentType": "model/gltf-binary",
+      "cacheControl": "public, max-age=31536000, immutable"
+    },
+    {
+      "file": "underwater-amphora-pile.glb",
+      "path": "models/underwater-amphora-pile.glb",
+      "format": "glb",
+      "contentType": "model/gltf-binary",
+      "cacheControl": "public, max-age=31536000, immutable"
+    },
+    {
+      "file": "underwater-cave-entrance.glb",
+      "path": "models/underwater-cave-entrance.glb",
+      "format": "glb",
+      "contentType": "model/gltf-binary",
+      "cacheControl": "public, max-age=31536000, immutable"
+    },
+    {
+      "file": "underwater-rock-pillar.glb",
+      "path": "models/underwater-rock-pillar.glb",
+      "format": "glb",
+      "contentType": "model/gltf-binary",
+      "cacheControl": "public, max-age=31536000, immutable"
+    },
+    {
+      "file": "watered-soil-tile.glb",
+      "path": "models/watered-soil-tile.glb",
+      "format": "glb",
+      "contentType": "model/gltf-binary",
+      "cacheControl": "public, max-age=31536000, immutable"
+    },
+    {
+      "file": "willow-tree.glb",
+      "path": "models/willow-tree.glb",
+      "format": "glb",
+      "contentType": "model/gltf-binary",
+      "cacheControl": "public, max-age=31536000, immutable"
+    }
+  ]
+}
