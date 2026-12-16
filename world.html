@@ -868,7 +868,7 @@ function updateFloraVisibility(time){
  // Keep nearby GLTF vegetation detailed, but skip rendering distant multi-mesh tree models.
  if(time-lastFloraVisibilityUpdate<.25)return;
  lastFloraVisibilityUpdate=time;
- const px=astronaut.position.x,pz=astronaut.position.z,rangeSq=850*850;
+ const px=astronaut.position.x,pz=astronaut.position.z,rangeSq=600*600;
  for(let i=0;i<animatedPlants.length;i++){
   const plant=animatedPlants[i],dx=plant.position.x-px,dz=plant.position.z-pz;
   plant.visible=dx*dx+dz*dz<rangeSq;
@@ -878,7 +878,7 @@ function updateWindAnimation(time){
  // Animate only nearby vegetation at 10 Hz; distant trees remain static.
  if(time-lastWindUpdate<.1)return;
  const dt=lastWindUpdate<0?0:Math.min(time-lastWindUpdate,.15);lastWindUpdate=time;
- const px=astronaut.position.x,pz=astronaut.position.z,rangeSq=420*420;
+ const px=astronaut.position.x,pz=astronaut.position.z,rangeSq=300*300;
  for(let i=0;i<animatedPlants.length;i++){
   const plant=animatedPlants[i],dx=plant.position.x-px,dz=plant.position.z-pz;
   if(dx*dx+dz*dz>rangeSq)continue;
@@ -1104,7 +1104,7 @@ function refreshGrassField(cx,cz){
  let placed=0;
  // Uneven meadow patches: many small clusters overlap, leaving natural breathing spaces.
  for(let cluster=0;cluster<1100&&placed<grassCapacity;cluster++){
-  const a=grassRandom()*Math.PI*2,r=Math.sqrt(grassRandom())*175;
+  const a=grassRandom()*Math.PI*2,r=Math.sqrt(grassRandom())*220;
   const clusterX=cx+Math.cos(a)*r,clusterZ=cz+Math.sin(a)*r;
   const clusterSize=20+Math.floor(grassRandom()*24);
   for(let blade=0;blade<clusterSize&&placed<grassCapacity;blade++){
@@ -1118,9 +1118,7 @@ function refreshGrassField(cx,cz){
    const shoreDistance=Math.max(0,soil.height-INNER_WATER_LEVEL+shorelineWarp);
    if(soil.height<INNER_WATER_LEVEL+1.65||soil.height>36||soil.moisture<.285)continue;
    if(soil.height<INNER_WATER_LEVEL+14.5&&shoreDistance<2.35)continue;
-   const slopeX=Math.abs(sampleInnerTerrain(x+2,z).height-sampleInnerTerrain(x-2,z).height);
-   const slopeZ=Math.abs(sampleInnerTerrain(x,z+2).height-sampleInnerTerrain(x,z-2).height);
-   if(slopeX+slopeZ>4.2)continue;
+   // Avoid four additional terrain-noise evaluations per candidate; existing height and biome checks already exclude unsuitable ground.
    const patchNoise=noise(x*.018+37,z*.018-91);
    const climateDensity=THREE.MathUtils.smoothstep(soil.moisture,.20,.60);
    const shoreDensity=1-THREE.MathUtils.smoothstep(shoreDistance,11.8,45)*.42;
@@ -1129,7 +1127,7 @@ function refreshGrassField(cx,cz){
    if(grassRandom()>grassDensity||patchNoise<.004)continue;
    // Close-up grass stays full-sized; distant blades gently shrink into the green ground cover.
    const distanceFromExplorer=Math.hypot(x-cx,z-cz);
-   const distanceFade=1-THREE.MathUtils.smoothstep(distanceFromExplorer,95,175);
+   const distanceFade=1-THREE.MathUtils.smoothstep(distanceFromExplorer,145,220);
    if(distanceFade<.035||grassRandom()>THREE.MathUtils.lerp(.12,1,distanceFade))continue;
    const naturalScale=.80+grassRandom()*.50;
     const height=naturalScale*THREE.MathUtils.lerp(.24,1,distanceFade);
@@ -1243,7 +1241,7 @@ document.addEventListener('keyup',e=>keys.delete(e.code));
 $('rocket').addEventListener('click',()=>{if(launchState)return;$('rocket').disabled=true;$('rocket').textContent='🚀 الصاروخ يغادر الغلاف الجوي...';launchVehicle.visible=true;launchFlame.visible=true;launchState={elapsed:0,startY:launchVehicle.position.y,baseFog:scene.fog.density};if(document.pointerLockElement===renderer.domElement)document.exitPointerLock();});
 function animate(){requestAnimationFrame(animate);const dt=Math.min(timer.getDelta(),.05),state=clock.update(dt);const storm=weather.update(dt,state);for(const wm of waterMaterials){wm.uniforms.uTime.value=clock.elapsed;if(wm.uniforms.uCamera)wm.uniforms.uCamera.value.copy(camera.position);if(wm.uniforms.uCamPos)wm.uniforms.uCamPos.value.copy(camera.position);}crystalWaterNormal.offset.x=(clock.elapsed*.16)%1;crystalWaterNormal.offset.y=(clock.elapsed*.12)%1;const lakeShader=innerWaterMaterial.userData.lakeShader;if(lakeShader){lakeShader.uniforms.uLakeTime.value=clock.elapsed;const gh=clock.gameHour;const night=THREE.MathUtils.clamp(1-THREE.MathUtils.smoothstep(gh,5,8)+THREE.MathUtils.smoothstep(gh,17,20),0,1);lakeShader.uniforms.uLakeNight.value=night;}
 for(const material of flowerWindMaterials){const flowerShader=material.userData.flowerShader;if(flowerShader)flowerShader.uniforms.uFlowerTime.value=clock.elapsed;}const grassShader=grassMaterial.userData.grassShader;if(grassShader)grassShader.uniforms.uGrassTime.value=clock.elapsed;
-if(Math.hypot(astronaut.position.x-clutterCenterX,astronaut.position.z-clutterCenterZ)>150)refreshGroundClutter(astronaut.position.x,astronaut.position.z);if(Math.hypot(astronaut.position.x-grassCenterX,astronaut.position.z-grassCenterZ)>48)refreshGrassField(astronaut.position.x,astronaut.position.z);
+if(Math.hypot(astronaut.position.x-clutterCenterX,astronaut.position.z-clutterCenterZ)>150)refreshGroundClutter(astronaut.position.x,astronaut.position.z);if(Math.hypot(astronaut.position.x-grassCenterX,astronaut.position.z-grassCenterZ)>100)refreshGrassField(astronaut.position.x,astronaut.position.z);
 updateFloraVisibility(clock.elapsed);
 updateWindAnimation(clock.elapsed);
 if(Math.floor(clock.elapsed)!==Math.floor(clock.elapsed-dt)){try{localStorage.setItem(KEY,JSON.stringify({elapsed:clock.elapsed,savedAt:Date.now()}));}catch(e){}}
