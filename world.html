@@ -18,6 +18,7 @@
 <script type="module">
 import * as THREE from 'three';
 import {GLTFLoader} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
+import {MeshoptDecoder} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/meshopt_decoder.module.js';
 import {PlanetaryClock,PlanetWeatherSystem} from './js/planet/PlanetEnvironment.js';
 import {TEMPESTAS_4_CONFIG} from './js/planet/planet-config.js';
 import {createTempestasStarfield} from './js/planet/Starfield.js';
@@ -588,6 +589,7 @@ const alonFrame=new THREE.Mesh(new THREE.SphereGeometry(habitatRadius*1.002,6,24
 // All three previously added habitat buildings removed.
 // Existing uploaded tree assets are reused, but placement is now selected per local soil and moisture.
 const forestLoader=new GLTFLoader(),innerTreeModels={},animatedPlants=[],floraModelInfo={};
+forestLoader.setMeshoptDecoder(MeshoptDecoder);
 const worldModelQueue=[];let activeWorldModelLoads=0,worldModelsBackgroundEnabled=false;const MAX_WORLD_MODEL_LOADS=4;
 function loadWorldModel(file,label){
  return new Promise(resolve=>{worldModelQueue.push({file,label,resolve});pumpWorldModelQueue();});
