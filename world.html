@@ -588,7 +588,7 @@ const alonFrame=new THREE.Mesh(new THREE.SphereGeometry(habitatRadius*1.002,6,24
 const forestLoader=new GLTFLoader(),innerTreeModels={},animatedPlants=[],floraModelInfo={};
 let forestSwingPlaced=false;
 const innerTreeFiles=['birch-tree.glb','oak-tree.glb','cherry-blossom-tree.glb','apple-tree.glb','baobab-tree.glb','dead-tree.glb','autumn-tree.glb','barrel-cactus.glb','prickly-pear.glb','palm-tree.glb','tumbleweed.glb','willow-tree.glb'];
-Promise.all(innerTreeFiles.map(async file=>{try{const asset=await forestLoader.loadAsync('./models/'+file);innerTreeModels[file]=asset.scene;}catch(error){console.warn('Could not load flora model '+file,error);}})).then(()=>{
+(async()=>{for(const file of innerTreeFiles){try{const asset=await forestLoader.loadAsync('./models/'+file);innerTreeModels[file]=asset.scene;}catch(error){console.warn('Could not load flora model '+file,error);}await new Promise(resolve=>requestAnimationFrame(resolve));}
 let floraSeed=91357;const floraRandom=()=>{floraSeed=(floraSeed*1664525+1013904223)>>>0;return floraSeed/4294967296;};
 // Broad climate bands create coherent ecological regions instead of mixing unrelated species.
 const floraChoices={
@@ -607,10 +607,10 @@ function forestSpeciesAt(x,z,moisture){
  if(patch<.82)return 'autumn-tree.glb';
  return 'oak-tree.glb';
 }
-let floraAttempt=0,floraPlaced=0;
+let floraAttempt=0,floraPlaced=0;const floraTarget=1800,floraMaxAttempts=30000,floraAttemptsPerFrame=60;
 const placeFloraChunk=()=>{
- const stop=Math.min(10000,floraAttempt+180);
- for(;floraAttempt<stop&&floraPlaced<600;floraAttempt++){
+ const stop=Math.min(floraMaxAttempts,floraAttempt+floraAttemptsPerFrame);
+ for(;floraAttempt<stop&&floraPlaced<floraTarget;floraAttempt++){
   let attempt=floraAttempt,placed=floraPlaced;
  const angle=floraRandom()*Math.PI*2,radius=190+Math.pow(floraRandom(),1.12)*(habitatRadius-260),x=Math.cos(angle)*radius,z=Math.sin(angle)*radius;
  const terrain=sampleInnerTerrain(x,z);
@@ -687,18 +687,15 @@ const placeFloraChunk=()=>{
  if(plant.userData.isTumbleweed){const direction=floraRandom()*Math.PI*2;plant.userData.rollDirection=new THREE.Vector3(Math.sin(direction),0,Math.cos(direction));plant.userData.rollSpeed=2.2+floraRandom()*2.4;plant.userData.rollModel=model;plant.userData.rollRadius=Math.max(targetHeight*.42,1.5);plant.rotation.y=direction;}
  habitatRoot.add(plant);animatedPlants.push(plant);placed++;floraPlaced=placed;
  }
- if(floraAttempt<10000&&floraPlaced<600)requestAnimationFrame(placeFloraChunk);
+ if(floraAttempt<floraMaxAttempts&&floraPlaced<floraTarget)requestAnimationFrame(placeFloraChunk);
 };
 placeFloraChunk();
-}).catch(error=>console.warn('Flora background loading failed',error));
+})().catch(error=>console.warn('Flora background loading failed',error));
 
 // Fine ground details: small authored GLB props add scale and close-up life without
 // replacing the procedural ground cover or creating a heavy per-blade simulation.
 const groundDetailFiles=['acorn.glb','pine-cone.glb','leaf.glb','tree-stump.glb','bamboo-stalk.glb'];
-Promise.all(groundDetailFiles.map(async file=>{
- try{return [file,(await forestLoader.loadAsync('./models/'+file)).scene];}
- catch(error){console.warn('Could not load ground detail '+file,error);return [file,null];}
-})).then(entries=>{
+(async()=>{const entries=[];for(const file of groundDetailFiles){try{entries.push([file,(await forestLoader.loadAsync('./models/'+file)).scene]);}catch(error){console.warn('Could not load ground detail '+file,error);entries.push([file,null]);}await new Promise(resolve=>requestAnimationFrame(resolve));}})().then(async entries=>{
  const sources=Object.fromEntries(entries.filter(entry=>entry[1]));
  const bounds={};
  for(const [file,source] of Object.entries(sources)){
@@ -710,10 +707,10 @@ Promise.all(groundDetailFiles.map(async file=>{
  let detailSeed=481927;
  const detailRandom=()=>{detailSeed=(detailSeed*1664525+1013904223)>>>0;return detailSeed/4294967296;};
  const specs=[
-  {file:'acorn.glb',count:58,size:.62,moisture:.48,minHeight:1.2,maxHeight:26},
-  {file:'pine-cone.glb',count:52,size:.82,moisture:.40,minHeight:1.2,maxHeight:30},
-  {file:'leaf.glb',count:72,size:.88,moisture:.43,minHeight:1.2,maxHeight:28},
-  {file:'tree-stump.glb',count:14,size:2.8,moisture:.52,minHeight:2.0,maxHeight:25}
+  {file:'acorn.glb',count:174,size:.62,moisture:.48,minHeight:1.2,maxHeight:26},
+  {file:'pine-cone.glb',count:156,size:.82,moisture:.40,minHeight:1.2,maxHeight:30},
+  {file:'leaf.glb',count:216,size:.88,moisture:.43,minHeight:1.2,maxHeight:28},
+  {file:'tree-stump.glb',count:42,size:2.8,moisture:.52,minHeight:2.0,maxHeight:25}
  ];
  for(const spec of specs){
   const source=sources[spec.file],info=bounds[spec.file];if(!source||!info)continue;
@@ -731,6 +728,7 @@ Promise.all(groundDetailFiles.map(async file=>{
    const prop=new THREE.Group();prop.add(model);prop.position.set(x,innerTerrainMeshHeightAt(x,z)+.025,z);
    prop.rotation.y=detailRandom()*Math.PI*2;habitatRoot.add(prop);placed++;
   }
+  await new Promise(resolve=>requestAnimationFrame(resolve));
  }
  // Dedicated bamboo grove: locate a moist lowland and concentrate the plants there.
  const bamboo=sources['bamboo-stalk.glb'],bambooInfo=bounds['bamboo-stalk.glb'];
@@ -744,7 +742,7 @@ Promise.all(groundDetailFiles.map(async file=>{
    if(score>bestScore){bestScore=score;groveX=x;groveZ=z;}
   }
   let clusters=0;
-  for(let attempt=0;attempt<7200&&clusters<82;attempt++){
+  for(let attempt=0;attempt<21600&&clusters<246;attempt++){
    const angle=detailRandom()*Math.PI*2,radius=Math.sqrt(detailRandom())*235;
    const x=groveX+Math.cos(angle)*radius,z=groveZ+Math.sin(angle)*radius;
    if(Math.hypot(x,z)>habitatRadius-35)continue;
@@ -761,6 +759,7 @@ Promise.all(groundDetailFiles.map(async file=>{
    }
    group.position.set(x,innerTerrainMeshHeightAt(x,z),z);group.rotation.y=detailRandom()*Math.PI*2;
    habitatRoot.add(group);clusters++;
+   if(clusters%8===0)await new Promise(resolve=>requestAnimationFrame(resolve));
   }
   console.info('Bamboo grove placed',{clusters,center:[Math.round(groveX),Math.round(groveZ)]});
  }
@@ -769,22 +768,22 @@ Promise.all(groundDetailFiles.map(async file=>{
 // Newly uploaded ecosystem assets: sparse, biome-aware placement keeps the world rich without flooding draw calls.
 (async()=>{
  const additions=[
-  ['berry-bush.glb',10,2.4,.48,1,24],
-  ['birch-grove.glb',1,24,.62,2,30],
-  ['bracket-fungus.glb',8,.85,.58,1,28],
-  ['cave-entrance.glb',2,17,.30,8,38],
-  ['cliff-face.glb',2,22,.18,15,42],
-  ['clover-patch.glb',14,1.5,.52,1,20],
-  ['dandelion.glb',12,.75,.32,1,22],
-  ['foxglove.glb',8,1.7,.60,1,24],
-  ['glowing-mushroom-log.glb',3,5.5,.68,1,24],
-  ['jungle-tree.glb',5,13,.76,3,28],
-  ['moss-patch.glb',12,2.0,.62,1,26],
-  ['pebble-scatter.glb',10,2.2,.25,1,26],
-  ['poppy.glb',12,.85,.36,1,22],
-  ['puddle.glb',5,3.8,.58,1,20],
-  ['rocky-outcrop.glb',4,9.5,.20,9,44],
-  ['rose.glb',6,1.6,.58,1,22]
+  ['berry-bush.glb',30,2.4,.48,1,24],
+  ['birch-grove.glb',3,24,.62,2,30],
+  ['bracket-fungus.glb',24,.85,.58,1,28],
+  ['cave-entrance.glb',6,17,.30,8,38],
+  ['cliff-face.glb',6,22,.18,15,42],
+  ['clover-patch.glb',42,1.5,.52,1,20],
+  ['dandelion.glb',36,.75,.32,1,22],
+  ['foxglove.glb',24,1.7,.60,1,24],
+  ['glowing-mushroom-log.glb',9,5.5,.68,1,24],
+  ['jungle-tree.glb',15,13,.76,3,28],
+  ['moss-patch.glb',36,2.0,.62,1,26],
+  ['pebble-scatter.glb',30,2.2,.25,1,26],
+  ['poppy.glb',36,.85,.36,1,22],
+  ['puddle.glb',15,3.8,.58,1,20],
+  ['rocky-outcrop.glb',12,9.5,.20,9,44],
+  ['rose.glb',18,1.6,.58,1,22]
  ];
  let seed=602113;const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
  const loaded=new Map();
@@ -810,14 +809,15 @@ Promise.all(groundDetailFiles.map(async file=>{
    const prop=new THREE.Group();prop.add(model);
    prop.position.set(x,innerTerrainMeshHeightAt(x,z)+.035,z);
    prop.rotation.y=rand()*Math.PI*2;habitatRoot.add(prop);placed++;
+   if(placed%6===0)await new Promise(resolve=>requestAnimationFrame(resolve));
   }
   console.info('Ecosystem asset placed',file,placed);
  }
  // Aquatic additions: sample genuine lake cells only; never put floating props on dry ground.
  const aquatic=[
-  ['lily-pad.glb',8,2.4,1.0],
-  ['reed.glb',10,2.8,.25],
-  ['seaweed.glb',8,3.8,2.0]
+  ['lily-pad.glb',24,2.4,1.0],
+  ['reed.glb',30,2.8,.25],
+  ['seaweed.glb',24,3.8,2.0]
  ];
  for(const [file,count,targetSize,minDepth] of aquatic){
   let source;
@@ -843,6 +843,7 @@ Promise.all(groundDetailFiles.map(async file=>{
    const prop=new THREE.Group();prop.add(model);
    const y=file==='lily-pad.glb'?INNER_WATER_LEVEL+.10:innerTerrainMeshHeightAt(x,z)+.04;
    prop.position.set(x,y,z);habitatRoot.add(prop);placed++;
+   if(placed%6===0)await new Promise(resolve=>requestAnimationFrame(resolve));
   }
   console.info('Aquatic asset placed',file,placed);
  }
@@ -855,7 +856,7 @@ Promise.all(groundDetailFiles.map(async file=>{
   wetBounds.getSize(wetSize);
   const wetMaxDim=Math.max(wetSize.x,wetSize.y,wetSize.z,.01),wetMinY=wetBounds.min.y;
   const wetPatches=[];let wetPlaced=0;
-  for(let attempt=0;attempt<2600&&wetPlaced<22;attempt++){
+  for(let attempt=0;attempt<2600&&wetPlaced<66;attempt++){
    const angle=rand()*Math.PI*2,radius=100+Math.sqrt(rand())*(habitatRadius-150);
    const x=Math.cos(angle)*radius,z=Math.sin(angle)*radius,soil=sampleInnerTerrain(x,z);
    const shoreHeight=soil.height-INNER_WATER_LEVEL;
@@ -874,6 +875,7 @@ Promise.all(groundDetailFiles.map(async file=>{
    patch.position.set(x,innerTerrainMeshHeightAt(x,z)+.045,z);
    patch.rotation.y=rand()*Math.PI*2;habitatRoot.add(patch);
    wetPatches.push({x,z});wetPlaced++;
+   if(wetPlaced%6===0)await new Promise(resolve=>requestAnimationFrame(resolve));
   }
   console.info('Damp shoreline soil patches placed',wetPlaced);
  }catch(error){console.warn('Optional watered soil asset unavailable',error);}
@@ -884,28 +886,24 @@ Promise.all(groundDetailFiles.map(async file=>{
 // placed only on sufficiently deep lake-bed cells to keep every shoreline clear.
 const underwaterFiles=[
  // Soft vegetation and coral gardens.
- ['kelp-forest-cluster.glb',22,13.0,2.0],
- ['seagrass-patch.glb',34,7.5,1.8],
- ['coral-brain-round.glb',42,5.8,1.8],
- ['coral-branch.glb',42,6.8,2.0],
- ['coral-table-orange.glb',24,8.2,2.6],
- ['coral-reef-cluster.glb',22,12.0,2.8],
- ['bioluminescent-coral-lamp.glb',18,9.0,2.0],
+ ['kelp-forest-cluster.glb',66,13.0,2.0],
+ ['seagrass-patch.glb',102,7.5,1.8],
+ ['coral-brain-round.glb',126,5.8,1.8],
+ ['coral-branch.glb',126,6.8,2.0],
+ ['coral-table-orange.glb',72,8.2,2.6],
+ ['coral-reef-cluster.glb',66,12.0,2.8],
+ ['bioluminescent-coral-lamp.glb',54,9.0,2.0],
  // Rocky formations sized to remain visible above the lake surface.
- ['sea-rock-arch.glb',12,28.0,5.0],
- ['underwater-cave-entrance.glb',10,24.0,5.5],
- ['underwater-rock-pillar.glb',16,23.0,4.0],
- ['reef-rock-cluster.glb',20,19.0,3.5],
- ['bubble-vent-rocks.glb',16,16.0,3.0],
+ ['sea-rock-arch.glb',36,28.0,5.0],
+ ['underwater-cave-entrance.glb',30,24.0,5.5],
+ ['underwater-rock-pillar.glb',48,23.0,4.0],
+ ['reef-rock-cluster.glb',60,19.0,3.5],
+ ['bubble-vent-rocks.glb',48,16.0,3.0],
  // Small traces of a forgotten expedition, kept on the lake bed.
- ['sunken-cargo-crates.glb',10,8.0,2.0],
- ['underwater-amphora-pile.glb',14,6.5,1.8]
+ ['sunken-cargo-crates.glb',30,8.0,2.0],
+ ['underwater-amphora-pile.glb',42,6.5,1.8]
 ];
-Promise.all(underwaterFiles.map(async entry=>{
- const [file]=entry;
- try{return [file,(await forestLoader.loadAsync('./models/'+file)).scene];}
- catch(error){console.warn('Could not load underwater model '+file,error);return [file,null];}
-})).then(loaded=>{
+(async()=>{const loaded=[];for(const [file] of underwaterFiles){try{loaded.push([file,(await forestLoader.loadAsync('./models/'+file)).scene]);}catch(error){console.warn('Could not load underwater model '+file,error);loaded.push([file,null]);}await new Promise(resolve=>requestAnimationFrame(resolve));}})().then(async loaded=>{
  const models=Object.fromEntries(loaded.filter(entry=>entry[1]));
  const info={};
  for(const [file,source] of Object.entries(models)){
@@ -1058,6 +1056,7 @@ Promise.all(underwaterFiles.map(async entry=>{
    habitatRoot.add(group);
    occupied.push({x,z,spacing});
    placed++;
+   if(placed%4===0)await new Promise(resolve=>requestAnimationFrame(resolve));
   }
   if(placed<count)console.info('Underwater placement '+file+': '+placed+'/'+count);
  }
@@ -1108,8 +1107,8 @@ const rocketNose=new THREE.Mesh(new THREE.ConeGeometry(2.2,7,14),new THREE.MeshS
 const rocketWindow=new THREE.Mesh(new THREE.SphereGeometry(1.45,16,12),new THREE.MeshStandardMaterial({color:0x39c9e8,metalness:.4,roughness:.12,emissive:0x063344}));rocketWindow.position.set(0,5.5,2.2);launchVehicle.add(rocketWindow);
 for(const side of [-1,1]){const fin=new THREE.Mesh(new THREE.BoxGeometry(.65,6,3.5),new THREE.MeshStandardMaterial({color:0x34495e,metalness:.6,roughness:.4}));fin.position.set(side*2.55,-7.5,0);launchVehicle.add(fin);}
 const launchFlameMaterial=new THREE.MeshBasicMaterial({color:0x69eaff,transparent:true,opacity:.9});const launchFlame=new THREE.Mesh(new THREE.ConeGeometry(2.1,10,12),launchFlameMaterial);launchFlame.rotation.x=Math.PI;launchFlame.position.y=-16;launchVehicle.add(launchFlame);
-const rockGeo=new THREE.DodecahedronGeometry(1,0),rockMat=new THREE.MeshStandardMaterial({color:0x62514d,roughness:1,flatShading:true}),rocks=new THREE.InstancedMesh(rockGeo,rockMat,650),dummy=new THREE.Object3D();let seed=481516;const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
-for(let i=0;i<650;i++){const x=(rand()-.5)*(SIZE_X-400),z=(rand()-.5)*(SIZE_Z-400),s=2+rand()*15,sx=s*(.7+rand()),sy=s*(.45+rand()),sz=s*(.7+rand()),embedRadius=Math.max(sx,sy,sz);dummy.position.set(x,surfaceHeightAt(x,z)+embedRadius*.68,z);dummy.scale.set(sx,sy,sz);dummy.rotation.set(rand()*1.4,rand()*Math.PI,rand()*1.4);dummy.updateMatrix();rocks.setMatrixAt(i,dummy.matrix);}scene.add(rocks);
+const rockGeo=new THREE.DodecahedronGeometry(1,0),rockMat=new THREE.MeshStandardMaterial({color:0x62514d,roughness:1,flatShading:true}),rocks=new THREE.InstancedMesh(rockGeo,rockMat,1950),dummy=new THREE.Object3D();let seed=481516;const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
+for(let i=0;i<1950;i++){const x=(rand()-.5)*(SIZE_X-400),z=(rand()-.5)*(SIZE_Z-400),s=2+rand()*15,sx=s*(.7+rand()),sy=s*(.45+rand()),sz=s*(.7+rand()),embedRadius=Math.max(sx,sy,sz);dummy.position.set(x,surfaceHeightAt(x,z)+embedRadius*.68,z);dummy.scale.set(sx,sy,sz);dummy.rotation.set(rand()*1.4,rand()*Math.PI,rand()*1.4);dummy.updateMatrix();rocks.setMatrixAt(i,dummy.matrix);}scene.add(rocks);
 // Exact same HYG catalogue vectors and constellation geometry as the orbital scene; no coordinate edits.
 const sky=new THREE.Group();scene.add(sky);let skyStats=null,skyLoading=false;
 let constellationsVisible=false;
@@ -1190,7 +1189,7 @@ function placePlayerAtSpawn(){astronaut.position.set(0,worldFloorAt(0,0)+.05,0);
 placePlayerAtSpawn();
 // Procedural 3D meadow grass: clustered curved blades, streamed around the explorer.
 // One instanced draw call keeps the dense close-up meadow affordable.
-const grassCapacity=32000; // Bounded instanced GPU budget for smooth performance.
+const grassCapacity=96000; // Bounded instanced GPU budget for smooth performance.
 const grassBladeGeometry=new THREE.BufferGeometry();
 {
  // Narrow, softly rounded leaf with a gentle S-curve and a subtly cupped surface.
@@ -1252,7 +1251,7 @@ const grassPalette=[0xffffff];
 
 // World-wide meadow layer: this is generated once across the complete habitat,
 // not streamed around the astronaut. The local field below adds close-up detail.
-const worldGrassCapacity=90000;
+const worldGrassCapacity=270000;
 const worldGrassField=new THREE.InstancedMesh(grassBladeGeometry,grassMaterial,worldGrassCapacity);
 worldGrassField.name='World-wide grass excluding desert biomes';
 worldGrassField.frustumCulled=false;worldGrassField.castShadow=false;worldGrassField.receiveShadow=false;
@@ -1262,7 +1261,7 @@ const worldGrassRandom=()=>{worldGrassSeed=(worldGrassSeed*1664525+1013904223)>>
 function buildWorldGrass(){
  worldGrassField.visible=true;
  let placed=0,attempt=0;
- const maxAttempts=260000,attemptsPerFrame=4000;
+ const maxAttempts=780000,attemptsPerFrame=1500;
  const buildChunk=()=>{
   const stop=Math.min(maxAttempts,attempt+attemptsPerFrame);
   for(;attempt<stop&&placed<worldGrassCapacity;attempt++){
@@ -1318,7 +1317,7 @@ function refreshGrassField(cx,cz){
  grassCenterX=cx;grassCenterZ=cz;
  const buildChunk=()=>{
   if(refreshToken!==grassRefreshToken)return;
-  const stop=Math.min(1450,cluster+120);
+  const stop=Math.min(4350,cluster+30);
   for(;cluster<stop&&placed<grassCapacity;cluster++){
    const a=grassRandom()*Math.PI*2,r=Math.sqrt(grassRandom())*330;
    const clusterX=cx+Math.cos(a)*r,clusterZ=cz+Math.sin(a)*r;
@@ -1358,14 +1357,14 @@ function refreshGrassField(cx,cz){
   grassField.count=placed;
   grassField.instanceMatrix.needsUpdate=true;
   if(grassField.instanceColor)grassField.instanceColor.needsUpdate=true;
-  if(cluster<1450&&placed<grassCapacity)requestAnimationFrame(buildChunk);
+  if(cluster<4350&&placed<grassCapacity)requestAnimationFrame(buildChunk);
   else grassField.computeBoundingSphere();
  };
  requestAnimationFrame(buildChunk);
 }
 refreshGrassField(astronaut.position.x,astronaut.position.z);
 // Small procedural wildflowers: three instanced meshes, so thousands of flowers cost only three draw calls.
-const flowerCapacity=500,flowerPetalGeometry=new THREE.BufferGeometry();
+const flowerCapacity=1500,flowerPetalGeometry=new THREE.BufferGeometry();
 {
  const p=[],ix=[];
  for(let n=0;n<5;n++){
@@ -1449,7 +1448,7 @@ function refreshGroundClutter(cx,cz){
 }
 refreshGroundClutter(astronaut.position.x,astronaut.position.z);
 // Local dust field follows the explorer and intensifies with the planetary storm.
-const dustCount=600,dustPositions=new Float32Array(dustCount*3),dustMaterial=new THREE.PointsMaterial({color:0xc9a58b,size:5,transparent:true,opacity:0,depthWrite:false,sizeAttenuation:true});
+const dustCount=1800,dustPositions=new Float32Array(dustCount*3),dustMaterial=new THREE.PointsMaterial({color:0xc9a58b,size:5,transparent:true,opacity:0,depthWrite:false,sizeAttenuation:true});
 for(let i=0;i<dustCount;i++){dustPositions[i*3]=(Math.random()-.5)*4200;dustPositions[i*3+1]=(Math.random()-.5)*900;dustPositions[i*3+2]=(Math.random()-.5)*4200;}
 const dustGeometry=new THREE.BufferGeometry();dustGeometry.setAttribute('position',new THREE.BufferAttribute(dustPositions,3));const dust=new THREE.Points(dustGeometry,dustMaterial);scene.add(dust);
 let dustUpdateAccumulator=0;
