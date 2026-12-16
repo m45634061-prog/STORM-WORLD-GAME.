@@ -722,25 +722,37 @@ Promise.all(groundDetailFiles.map(async file=>{
    prop.rotation.y=detailRandom()*Math.PI*2;habitatRoot.add(prop);placed++;
   }
  }
- // Bamboo grows in compact clumps in moist lowland, not as isolated random stalks.
+ // Dedicated bamboo grove: locate a moist lowland and concentrate the plants there.
  const bamboo=sources['bamboo-stalk.glb'],bambooInfo=bounds['bamboo-stalk.glb'];
  if(bamboo&&bambooInfo){
+  let groveX=0,groveZ=0,bestScore=-Infinity;
+  for(let z=-2200;z<=2200;z+=110)for(let x=-2200;x<=2200;x+=110){
+   if(Math.hypot(x,z)>habitatRadius-260)continue;
+   const soil=sampleInnerTerrain(x,z);
+   if(soil.height<1.5||soil.height>22)continue;
+   const score=soil.moisture+detailRandom()*.012;
+   if(score>bestScore){bestScore=score;groveX=x;groveZ=z;}
+  }
   let clusters=0;
-  for(let attempt=0;attempt<4200&&clusters<38;attempt++){
-   const angle=detailRandom()*Math.PI*2,radius=150+Math.sqrt(detailRandom())*(habitatRadius-200);
-   const x=Math.cos(angle)*radius,z=Math.sin(angle)*radius,soil=sampleInnerTerrain(x,z);
-   if(soil.moisture<.70||soil.height<1.5||soil.height>22)continue;
-   const group=new THREE.Group();
-   const stalkCount=4+Math.floor(detailRandom()*4);
+  for(let attempt=0;attempt<7200&&clusters<82;attempt++){
+   const angle=detailRandom()*Math.PI*2,radius=Math.sqrt(detailRandom())*235;
+   const x=groveX+Math.cos(angle)*radius,z=groveZ+Math.sin(angle)*radius;
+   if(Math.hypot(x,z)>habitatRadius-35)continue;
+   const soil=sampleInnerTerrain(x,z);
+   if(soil.moisture<.58||soil.height<1.5||soil.height>22)continue;
+   const group=new THREE.Group(),stalkCount=5+Math.floor(detailRandom()*5);
    for(let i=0;i<stalkCount;i++){
     const scale=(5.8+detailRandom()*2.2)/bambooInfo.height,stalk=bamboo.clone(true);
-    stalk.scale.setScalar(scale);stalk.position.set((detailRandom()-.5)*3.6,-bambooInfo.minY*scale,(detailRandom()-.5)*3.6);
+    stalk.scale.setScalar(scale);
+    stalk.position.set((detailRandom()-.5)*4.2,-bambooInfo.minY*scale,(detailRandom()-.5)*4.2);
     stalk.rotation.y=detailRandom()*Math.PI*2;
     stalk.traverse(node=>{if(node.isMesh){node.castShadow=false;node.receiveShadow=true;}});
     group.add(stalk);
    }
-   group.position.set(x,soil.height,z);group.rotation.y=detailRandom()*Math.PI*2;habitatRoot.add(group);clusters++;
+   group.position.set(x,soil.height,z);group.rotation.y=detailRandom()*Math.PI*2;
+   habitatRoot.add(group);clusters++;
   }
+  console.info('Bamboo grove placed',{clusters,center:[Math.round(groveX),Math.round(groveZ)]});
  }
 }).catch(error=>console.warn('Ground detail loading failed',error));
 
