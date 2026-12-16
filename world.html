@@ -26,7 +26,7 @@ addEventListener('error',e=>{$('error').style.display='block';$('error').textCon
 addEventListener('unhandledrejection',e=>{$('error').style.display='block';$('error').textContent='تعذّر تحميل مكوّن: '+(e.reason?.message||e.reason);});
 const renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance',logarithmicDepthBuffer:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.0));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;renderer.shadowMap.enabled=false;document.body.appendChild(renderer.domElement);
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x302538);scene.fog=new THREE.FogExp2(0x49303e,.000009);
-const camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,1,1300000);
+const camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,1,4000000);
 
 const ambient=new THREE.HemisphereLight(0xc4d5e5,0x3a302e,1.15);scene.add(ambient);
 const sunLight=new THREE.DirectionalLight(0xffd3a0,2.1);sunLight.castShadow=false;sunLight.shadow.mapSize.set(1024,1024);Object.assign(sunLight.shadow.camera,{left:-2600,right:2600,top:2600,bottom:-2600,near:1,far:16000});sunLight.shadow.bias=-.00015;scene.add(sunLight);scene.add(sunLight.target);
