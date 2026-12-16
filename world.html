@@ -605,7 +605,11 @@ function forestSpeciesAt(x,z,moisture){
  if(patch<.82)return 'autumn-tree.glb';
  return 'oak-tree.glb';
 }
-for(let attempt=0,placed=0;attempt<10000&&placed<600;attempt++){
+let floraAttempt=0,floraPlaced=0;
+const placeFloraChunk=()=>{
+ const stop=Math.min(10000,floraAttempt+180);
+ for(;floraAttempt<stop&&floraPlaced<600;floraAttempt++){
+  let attempt=floraAttempt,placed=floraPlaced;
  const angle=floraRandom()*Math.PI*2,radius=190+Math.pow(floraRandom(),1.12)*(habitatRadius-260),x=Math.cos(angle)*radius,z=Math.sin(angle)*radius;
  const terrain=sampleInnerTerrain(x,z);
  if(terrain.height<0||terrain.height>42)continue;
@@ -679,8 +683,12 @@ for(let attempt=0,placed=0;attempt<10000&&placed<600;attempt++){
  }
  plant.userData.windOffset=floraRandom()*10;plant.userData.windStiffness=file.includes('tumbleweed')?.12:file.includes('dead-tree')||file.includes('palm')?.018:.045;plant.userData.isTumbleweed=file.includes('tumbleweed');
  if(plant.userData.isTumbleweed){const direction=floraRandom()*Math.PI*2;plant.userData.rollDirection=new THREE.Vector3(Math.sin(direction),0,Math.cos(direction));plant.userData.rollSpeed=2.2+floraRandom()*2.4;plant.userData.rollModel=model;plant.userData.rollRadius=Math.max(targetHeight*.42,1.5);plant.rotation.y=direction;}
- habitatRoot.add(plant);animatedPlants.push(plant);placed++;
-}}).catch(error=>console.warn('Flora background loading failed',error));
+ habitatRoot.add(plant);animatedPlants.push(plant);placed++;floraPlaced=placed;
+ }
+ if(floraAttempt<10000&&floraPlaced<600)requestAnimationFrame(placeFloraChunk);
+};
+placeFloraChunk();
+}).catch(error=>console.warn('Flora background loading failed',error));
 
 // Fine ground details: small authored GLB props add scale and close-up life without
 // replacing the procedural ground cover or creating a heavy per-blade simulation.
