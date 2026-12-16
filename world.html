@@ -726,15 +726,15 @@ Promise.all(groundDetailFiles.map(async file=>{
  const bamboo=sources['bamboo-stalk.glb'],bambooInfo=bounds['bamboo-stalk.glb'];
  if(bamboo&&bambooInfo){
   let clusters=0;
-  for(let attempt=0;attempt<1800&&clusters<14;attempt++){
+  for(let attempt=0;attempt<4200&&clusters<38;attempt++){
    const angle=detailRandom()*Math.PI*2,radius=150+Math.sqrt(detailRandom())*(habitatRadius-200);
    const x=Math.cos(angle)*radius,z=Math.sin(angle)*radius,soil=sampleInnerTerrain(x,z);
    if(soil.moisture<.70||soil.height<1.5||soil.height>22)continue;
    const group=new THREE.Group();
-   const stalkCount=3+Math.floor(detailRandom()*3);
+   const stalkCount=4+Math.floor(detailRandom()*4);
    for(let i=0;i<stalkCount;i++){
     const scale=(5.8+detailRandom()*2.2)/bambooInfo.height,stalk=bamboo.clone(true);
-    stalk.scale.setScalar(scale);stalk.position.set((detailRandom()-.5)*2.8,-bambooInfo.minY*scale,(detailRandom()-.5)*2.8);
+    stalk.scale.setScalar(scale);stalk.position.set((detailRandom()-.5)*3.6,-bambooInfo.minY*scale,(detailRandom()-.5)*3.6);
     stalk.rotation.y=detailRandom()*Math.PI*2;
     stalk.traverse(node=>{if(node.isMesh){node.castShadow=false;node.receiveShadow=true;}});
     group.add(stalk);
