@@ -444,13 +444,16 @@ function sampleInnerTerrain(x,z){
   const lush=THREE.MathUtils.smoothstep(moisture,.48,.82);
   color.lerp(new THREE.Color(0x315d2b),.42+.28*lush);
  }
- // Broad, naturally graded beach: wet sand at the waterline fades gently into the local biome.
- if(height>INNER_WATER_LEVEL){
-  // Keep the shoreline contour continuous; let the animated foam provide its natural variation.
-  const shoreDistance=Math.max(0,height-INNER_WATER_LEVEL);
-  const beachT=THREE.MathUtils.clamp(shoreDistance/10.5,0,1);
+ // Organic lake-bank transition: layered low-frequency noise breaks up any geometric-looking color edge.
+ if(height>INNER_WATER_LEVEL-1.8){
+  const shorelineWarp=
+   Math.sin(x*.012+Math.sin(z*.009)*1.4)*1.05+
+   Math.sin(z*.021-x*.008)*.48+
+   Math.sin(x*.043+z*.037)*.16;
+  const shoreDistance=Math.max(0,height-INNER_WATER_LEVEL+shorelineWarp);
+  const beachT=THREE.MathUtils.clamp(shoreDistance/11.8,0,1);
   const beachBlend=1-beachT*beachT*(3-2*beachT);
-  const wetness=1-THREE.MathUtils.clamp(shoreDistance/2.2,0,1);
+  const wetness=1-THREE.MathUtils.clamp(shoreDistance/2.8,0,1);
   // Lighter warm earth along the lake shore, while retaining a subtle damp edge.
   const drySoil=new THREE.Color(0xb99a70);
   const dampSoil=new THREE.Color(0x806d55);
