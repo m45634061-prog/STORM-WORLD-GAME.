@@ -451,11 +451,13 @@ function sampleInnerTerrain(x,z){
   const shorelineWarp=
    Math.sin(x*.012+Math.sin(z*.009)*1.4)*1.05+
    Math.sin(z*.021-x*.008)*.48+
-   Math.sin(x*.043+z*.037)*.16;
+   Math.sin(x*.043+z*.037)*.16+
+   (noise(x*.010+91,z*.010-37)-.5)*2.4+
+   (noise(x*.026-53,z*.026+17)-.5)*.9;
   const shoreDistance=Math.max(0,height-INNER_WATER_LEVEL+shorelineWarp);
-  // A broad natural brown-soil apron replaces the desert-yellow look around every lake.
-  // The transition fades gradually inland rather than forming a sharp ring.
-  const lakeSoilT=THREE.MathUtils.smoothstep(shoreDistance,1.2,2);
+  // A soft, irregular grass-to-soil ecotone: the brown bank dissolves into
+  // the meadow over several metres instead of ending as a visible colour ring.
+  const lakeSoilT=THREE.MathUtils.smoothstep(shoreDistance,1.4,7.2);
   const beachBlend=1-lakeSoilT;
   const wetness=1-THREE.MathUtils.clamp(shoreDistance/3.8,0,1);
   const drySoil=new THREE.Color(0x62452f);
