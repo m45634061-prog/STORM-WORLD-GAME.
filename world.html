@@ -774,7 +774,11 @@ trackWorldBuild((async()=>{const assets=await Promise.all(groundDetailFiles.map(
     group.add(stalk);
    }
    group.position.set(x,innerTerrainMeshHeightAt(x,z),z);group.rotation.y=detailRandom()*Math.PI*2;
-   habitatRoot.add(group);clusters++;
+   // Register each bamboo cluster with the nearby vegetation wind system; the group pivots at ground level.
+   group.userData.windOffset=detailRandom()*10;
+   group.userData.windStiffness=.022;
+   group.userData.isTumbleweed=false;
+   habitatRoot.add(group);animatedPlants.push(group);clusters++;
    if(clusters%8===0)await new Promise(resolve=>requestAnimationFrame(resolve));
   }
   console.info('Bamboo grove placed',{clusters,center:[Math.round(groveX),Math.round(groveZ)]});
