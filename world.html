@@ -1112,8 +1112,14 @@ function updateWindAnimation(time){
    plant.userData.rollModel.rotation.x+=speed*dt/plant.userData.rollRadius;
    plant.rotation.z=Math.sin(time*1.8+offset)*.025;
   }else{
-   plant.rotation.z=Math.sin(time*1.5+offset)*strength;
-   plant.rotation.x=Math.cos(time*1.2+offset)*(strength*.6);
+   // Layer a slow planetary breeze over faster, softer gusts; each plant keeps its own phase.
+   const gustWave=.5+.5*Math.sin(time*.43+offset*.37);
+   const gustEnvelope=.68+.32*gustWave;
+   const fastSway=Math.sin(time*1.55+offset);
+   const slowSway=Math.sin(time*.58+offset*1.71);
+   const windLean=windDirection.x*.32;
+   plant.rotation.z=(fastSway*.68+slowSway*.32+windLean)*strength*gustEnvelope;
+   plant.rotation.x=(Math.cos(time*1.19+offset*.83)*.72+Math.sin(time*.49+offset)*.28)*strength*.58*gustEnvelope;
   }
  }
 }
