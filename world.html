@@ -585,7 +585,7 @@ const alonFrame=new THREE.Mesh(new THREE.SphereGeometry(habitatRadius*1.002,6,24
 // Existing uploaded tree assets are reused, but placement is now selected per local soil and moisture.
 const forestLoader=new GLTFLoader(),innerTreeModels={},animatedPlants=[],floraModelInfo={};
 let forestSwingPlaced=false;
-const innerTreeFiles=['birch-tree.glb','oak-tree.glb','cherry-blossom-tree.glb','apple-tree.glb','baobab-tree.glb','dead-tree.glb','autumn-tree.glb','barrel-cactus.glb','prickly-pear.glb','palm-tree.glb','tumbleweed.glb'];
+const innerTreeFiles=['birch-tree.glb','oak-tree.glb','cherry-blossom-tree.glb','apple-tree.glb','baobab-tree.glb','dead-tree.glb','autumn-tree.glb','barrel-cactus.glb','prickly-pear.glb','palm-tree.glb','tumbleweed.glb','willow-tree.glb'];
 Promise.all(innerTreeFiles.map(async file=>{try{const asset=await forestLoader.loadAsync('./models/'+file);innerTreeModels[file]=asset.scene;}catch(error){console.warn('Could not load flora model '+file,error);}})).then(()=>{
 let floraSeed=91357;const floraRandom=()=>{floraSeed=(floraSeed*1664525+1013904223)>>>0;return floraSeed/4294967296;};
 // Broad climate bands create coherent ecological regions instead of mixing unrelated species.
@@ -599,6 +599,7 @@ const floraChoices={
 function forestSpeciesAt(x,z,moisture){
  const patch= noise(x*.0018+71,z*.0018-29);
  if(moisture>.82&&patch<.22)return 'cherry-blossom-tree.glb';
+ if(moisture>.76&&patch>.82)return 'willow-tree.glb';
  if(moisture>.82&&patch<.40)return 'apple-tree.glb';
  if(patch<.62)return 'birch-tree.glb';
  if(patch<.82)return 'autumn-tree.glb';
@@ -681,11 +682,74 @@ for(let attempt=0,placed=0;attempt<10000&&placed<600;attempt++){
  habitatRoot.add(plant);animatedPlants.push(plant);placed++;
 }}).catch(error=>console.warn('Flora background loading failed',error));
 
-// Underwater lake life: models are normalized by their real GLB bounds, then
+// Fine ground details: small authored GLB props add scale and close-up life without
+// replacing the procedural ground cover or creating a heavy per-blade simulation.
+const groundDetailFiles=['acorn.glb','pine-cone.glb','leaf.glb','tree-stump.glb','bamboo-stalk.glb'];
+Promise.all(groundDetailFiles.map(async file=>{
+ try{return [file,(await forestLoader.loadAsync('./models/'+file)).scene];}
+ catch(error){console.warn('Could not load ground detail '+file,error);return [file,null];}
+})).then(entries=>{
+ const sources=Object.fromEntries(entries.filter(entry=>entry[1]));
+ const bounds={};
+ for(const [file,source] of Object.entries(sources)){
+  source.updateMatrixWorld(true);
+  const box=new THREE.Box3().setFromObject(source),size=new THREE.Vector3();
+  box.getSize(size);
+  bounds[file]={height:Math.max(size.y,.01),maxDimension:Math.max(size.x,size.y,size.z,.01),minY:box.min.y};
+ }
+ let detailSeed=481927;
+ const detailRandom=()=>{detailSeed=(detailSeed*1664525+1013904223)>>>0;return detailSeed/4294967296;};
+ const specs=[
+  {file:'acorn.glb',count:58,size:.62,moisture:.48,minHeight:1.2,maxHeight:26},
+  {file:'pine-cone.glb',count:52,size:.82,moisture:.40,minHeight:1.2,maxHeight:30},
+  {file:'leaf.glb',count:72,size:.88,moisture:.43,minHeight:1.2,maxHeight:28},
+  {file:'tree-stump.glb',count:14,size:2.8,moisture:.52,minHeight:2.0,maxHeight:25}
+ ];
+ for(const spec of specs){
+  const source=sources[spec.file],info=bounds[spec.file];if(!source||!info)continue;
+  let placed=0;
+  for(let attempt=0;attempt<spec.count*90&&placed<spec.count;attempt++){
+   const angle=detailRandom()*Math.PI*2,radius=125+Math.sqrt(detailRandom())*(habitatRadius-175);
+   const x=Math.cos(angle)*radius,z=Math.sin(angle)*radius,soil=sampleInnerTerrain(x,z);
+   if(soil.height<spec.minHeight||soil.height>spec.maxHeight||soil.moisture<spec.moisture)continue;
+   const shoreWarp=Math.sin(x*.012+Math.sin(z*.009)*1.4)*1.05+Math.sin(z*.021-x*.008)*.48+Math.sin(x*.043+z*.037)*.16;
+   if(soil.height<INNER_WATER_LEVEL+14.5&&soil.height-INNER_WATER_LEVEL+shoreWarp<2.5)continue;
+   const scale=spec.size*(.72+detailRandom()*.58)/info.maxDimension;
+   const model=source.clone(true);model.scale.setScalar(scale);model.position.y=-info.minY*scale;
+   model.rotation.y=detailRandom()*Math.PI*2;
+   model.traverse(node=>{if(node.isMesh){node.castShadow=false;node.receiveShadow=true;}});
+   const prop=new THREE.Group();prop.add(model);prop.position.set(x,soil.height+.025,z);
+   prop.rotation.y=detailRandom()*Math.PI*2;habitatRoot.add(prop);placed++;
+  }
+ }
+ // Bamboo grows in compact clumps in moist lowland, not as isolated random stalks.
+ const bamboo=sources['bamboo-stalk.glb'],bambooInfo=bounds['bamboo-stalk.glb'];
+ if(bamboo&&bambooInfo){
+  let clusters=0;
+  for(let attempt=0;attempt<1800&&clusters<14;attempt++){
+   const angle=detailRandom()*Math.PI*2,radius=150+Math.sqrt(detailRandom())*(habitatRadius-200);
+   const x=Math.cos(angle)*radius,z=Math.sin(angle)*radius,soil=sampleInnerTerrain(x,z);
+   if(soil.moisture<.70||soil.height<1.5||soil.height>22)continue;
+   const group=new THREE.Group();
+   const stalkCount=3+Math.floor(detailRandom()*3);
+   for(let i=0;i<stalkCount;i++){
+    const scale=(5.8+detailRandom()*2.2)/bambooInfo.height,stalk=bamboo.clone(true);
+    stalk.scale.setScalar(scale);stalk.position.set((detailRandom()-.5)*2.8,-bambooInfo.minY*scale,(detailRandom()-.5)*2.8);
+    stalk.rotation.y=detailRandom()*Math.PI*2;
+    stalk.traverse(node=>{if(node.isMesh){node.castShadow=false;node.receiveShadow=true;}});
+    group.add(stalk);
+   }
+   group.position.set(x,soil.height,z);group.rotation.y=detailRandom()*Math.PI*2;habitatRoot.add(group);clusters++;
+  }
+ }
+}).catch(error=>console.warn('Ground detail loading failed',error));
+
+// Underwater lake life: models are normalized by their real GLB bounds, then models are normalized by their real GLB bounds, then
 // placed only on sufficiently deep lake-bed cells to keep every shoreline clear.
 const underwaterFiles=[
  // Soft vegetation and coral gardens.
  ['kelp-forest-cluster.glb',22,13.0,2.0],
+ ['seagrass-patch.glb',34,7.5,1.8],
  ['coral-brain-round.glb',42,5.8,1.8],
  ['coral-branch.glb',42,6.8,2.0],
  ['coral-table-orange.glb',24,8.2,2.6],
