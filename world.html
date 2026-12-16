@@ -1347,8 +1347,8 @@ function buildWorldGrass(){
 }
 trackWorldBuild(buildWorldGrass(),'العشب العالمي',false);
 function refreshGrassField(cx,cz){
-  // Stream close-up grass in small chunks while the previous patch remains visible.
-  grassField.visible=true;
+  // Hide the close-up patch while its shared instance buffer is being rebuilt; the world-wide meadow remains visible underneath.
+  grassField.visible=false;
   grassSeed=(Math.floor(cx)*73856093^Math.floor(cz)*19349663^73821)>>>0;
   let placed=0,cluster=0;
   const token=++grassRefreshToken;
@@ -1400,6 +1400,7 @@ function refreshGrassField(cx,cz){
    if(grassField.instanceColor)grassField.instanceColor.needsUpdate=true;
    grassField.computeBoundingSphere();
    grassField.frustumCulled=true;
+   grassField.visible=true;
   };
   requestAnimationFrame(buildChunk);
 }
