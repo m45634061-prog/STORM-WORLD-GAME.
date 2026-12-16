@@ -588,11 +588,12 @@ const alonFrame=new THREE.Mesh(new THREE.SphereGeometry(habitatRadius*1.002,6,24
 // All three previously added habitat buildings removed.
 // Existing uploaded tree assets are reused, but placement is now selected per local soil and moisture.
 const forestLoader=new GLTFLoader(),innerTreeModels={},animatedPlants=[],floraModelInfo={};
-const worldModelQueue=[];let activeWorldModelLoads=0;const MAX_WORLD_MODEL_LOADS=8;
+const worldModelQueue=[];let activeWorldModelLoads=0,worldModelsBackgroundEnabled=false;const MAX_WORLD_MODEL_LOADS=8;
 function loadWorldModel(file,label){
  return new Promise(resolve=>{worldModelQueue.push({file,label,resolve});pumpWorldModelQueue();});
 }
 function pumpWorldModelQueue(){
+ if(!worldModelsBackgroundEnabled)return;
  while(activeWorldModelLoads<MAX_WORLD_MODEL_LOADS&&worldModelQueue.length){
   const job=worldModelQueue.shift();activeWorldModelLoads++;
   forestLoader.loadAsync('./models/'+job.file).then(asset=>job.resolve(asset)).catch(error=>{
@@ -1587,5 +1588,5 @@ const hh=String(Math.floor(state.hour)).padStart(2,'0'),mm=String(Math.floor((st
 }
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
 updateLoadingLabel('النباتات والمجسمات والتضاريس');
-Promise.allSettled(worldBuildTasks).then(()=>{updateLoadingLabel('اكتمل تجهيز العالم');requestAnimationFrame(()=>requestAnimationFrame(()=>{$('loading').style.display='none';animate();}));});
+Promise.allSettled(worldBuildTasks).then(()=>{updateLoadingLabel('اكتمل تجهيز العالم');requestAnimationFrame(()=>requestAnimationFrame(()=>{$('loading').style.display='none';worldModelsBackgroundEnabled=true;pumpWorldModelQueue();animate();}));});
 </script></body></html>
