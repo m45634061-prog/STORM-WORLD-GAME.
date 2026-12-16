@@ -2,6 +2,10 @@ name: Optimize GLB textures losslessly
 
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/optimize-glb-textures.yml'
+      - 'models/**/*.glb'
 
 permissions:
   contents: write
