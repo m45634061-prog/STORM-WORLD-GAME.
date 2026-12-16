@@ -619,7 +619,7 @@ for(let attempt=0,placed=0;attempt<7500&&placed<420;attempt++){
 // placed only on sufficiently deep lake-bed cells to keep every shoreline clear.
 const underwaterFiles=[
  // Soft vegetation and coral gardens.
- ['seagrass-patch.glb',720,9.0,3.8],
+ ['seagrass-patch.glb',720,18.0,6.0],
  ['kelp-forest-cluster.glb',22,13.0,2.0],
  ['coral-brain-round.glb',42,5.8,1.8],
  ['coral-branch.glb',42,6.8,2.0],
@@ -662,7 +662,7 @@ Promise.all(underwaterFiles.map(async entry=>{
    const terrain=sampleInnerTerrain(x,z),depth=INNER_WATER_LEVEL-terrain.height;
    if(depth<minDepth||terrain.height>INNER_WATER_LEVEL-1.4)continue;
    const large=/arch|cave|pillar|reef-rock|bubble-vent/.test(file);
-   const spacing=large?42: file.includes('seagrass')?3.0: file.includes('kelp')?16:11;
+   const spacing=large?42: file.includes('seagrass')?7.0: file.includes('kelp')?16:11;
    let crowded=false;
    for(let j=0;j<occupied.length;j++){
     const dx=x-occupied[j].x,dz=z-occupied[j].z;
