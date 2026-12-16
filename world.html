@@ -1394,10 +1394,10 @@ function refreshGrassField(cx,cz){
     placed++;
    }
    }
-   grassField.instanceMatrix.needsUpdate=true;
-   if(grassField.instanceColor)grassField.instanceColor.needsUpdate=true;
    if(cluster<4350&&placed<grassCapacity){requestAnimationFrame(buildChunk);return;}
    grassField.count=placed;
+   grassField.instanceMatrix.needsUpdate=true;
+   if(grassField.instanceColor)grassField.instanceColor.needsUpdate=true;
    grassField.computeBoundingSphere();
    grassField.frustumCulled=true;
   };
