@@ -1055,8 +1055,7 @@ const flowerWindMaterials=[flowerPetalMaterial,flowerStemMaterial,flowerCenterMa
 for(const material of flowerWindMaterials){
  material.onBeforeCompile=shader=>{
   shader.uniforms.uFlowerTime={value:0};material.userData.flowerShader=shader;
-  shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\\nuniform float uFlowerTime;');
-  shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex', '#include <begin_vertex');
+  shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nuniform float uFlowerTime;');
   shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
   float flowerHeight=max(transformed.y,0.0);
   float flowerPhase=uFlowerTime*.82+instanceMatrix[3][0]*.021+instanceMatrix[3][2]*.019;
