@@ -618,12 +618,12 @@ for(let attempt=0,placed=0;attempt<7500&&placed<420;attempt++){
 // Underwater lake life: models are normalized by their real GLB bounds, then
 // placed only on sufficiently deep lake-bed cells to keep every shoreline clear.
 const underwaterFiles=[
- ['seagrass-patch.glb',28,4.2,2.0],
- ['coral-brain-round.glb',14,5.8,2.5],
- ['coral-branch.glb',13,6.8,2.8],
- ['coral-table-orange.glb',8,8.2,3.2],
- ['sea-rock-arch.glb',4,15.0,7.0],
- ['underwater-cave-entrance.glb',3,14.0,8.0]
+ ['seagrass-patch.glb',120,4.2,1.5],
+ ['coral-brain-round.glb',42,5.8,1.8],
+ ['coral-branch.glb',42,6.8,2.0],
+ ['coral-table-orange.glb',24,8.2,2.6],
+ ['sea-rock-arch.glb',8,15.0,5.0],
+ ['underwater-cave-entrance.glb',6,14.0,5.5]
 ];
 Promise.all(underwaterFiles.map(async entry=>{
  const [file]=entry;
@@ -651,7 +651,7 @@ Promise.all(underwaterFiles.map(async entry=>{
    const terrain=sampleInnerTerrain(x,z),depth=INNER_WATER_LEVEL-terrain.height;
    if(depth<minDepth||terrain.height>INNER_WATER_LEVEL-1.4)continue;
    const large=file.includes('arch')||file.includes('cave');
-   const spacing=large?34: file.includes('seagrass')?12:17;
+   const spacing=large?27: file.includes('seagrass')?7:11;
    let crowded=false;
    for(let j=0;j<occupied.length;j++){
     const dx=x-occupied[j].x,dz=z-occupied[j].z;
