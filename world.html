@@ -745,7 +745,7 @@ Promise.all(underwaterFiles.map(async entry=>{
  for(let lakeIndex=0;lakeIndex<lakeComponents.length;lakeIndex++){
   const deepCells=lakeComponents[lakeIndex];
   // Increase meadow coverage while keeping all blades batched in one InstancedMesh per lake.
-  const targetClumps=0; // All grass and underwater seagrass removed by request.
+  const targetClumps=0; // Keep underwater seagrass disabled; terrestrial grass is handled separately.
   // Scatter meadow patches irregularly, then grow uneven clusters around each patch.
   const patchCount=Math.max(8,Math.ceil(targetClumps/34));
   const meadowPatches=Array.from({length:patchCount},()=>deepCells[Math.floor(rand()*deepCells.length)]);
@@ -1005,7 +1005,7 @@ habitatRoot.add(grassField);
 const grassDummy=new THREE.Object3D(),grassColor=new THREE.Color();
 let grassCenterX=Infinity,grassCenterZ=Infinity,grassSeed=73821;
 const grassRandom=()=>{grassSeed=(grassSeed*1664525+1013904223)>>>0;return grassSeed/4294967296;};
-const grassPalette=[0x315f2b,0x3d7132,0x4d8239,0x568b40,0x345f2b,0x63964a,0x47783a,0x527f40,0x416d35,0x5d8744,0x6b984d,0x78a653];
+const grassPalette=[0x3a822e,0x499c3b,0x59ad4b,0x3a822e,0x499c3b,0x59ad4b];
 
 // World-wide meadow layer: this is generated once across the complete habitat,
 // not streamed around the astronaut. The local field below adds close-up detail.
