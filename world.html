@@ -409,8 +409,8 @@ const shellCrown=new THREE.Mesh(new THREE.SphereGeometry(10,20,12),new THREE.Mes
 // THE YELLOW SHELL: continuous procedural terrain and climate-based flora.
 const habitatRoot=new THREE.Group();habitatRoot.position.set(0,baseLevel+.16,0);scene.add(habitatRoot);
 const INNER_COLORS={
- grass:new THREE.Color(0x315f2b),
- savanna:new THREE.Color(0x8c913c),desert:new THREE.Color(0xc18f4f),
+ grass:new THREE.Color(0x397b32),
+ savanna:new THREE.Color(0x687b39),desert:new THREE.Color(0x806044),
  rock:new THREE.Color(0x6e6a66)
 };
 function pseudoNoise(x,z){return (Math.sin(x*.015)*Math.cos(z*.015)+Math.sin((x+z)*.008))*.5;}
@@ -436,15 +436,15 @@ function sampleInnerTerrain(x,z){
  const moisture=THREE.MathUtils.clamp(.5+(regionalClimate-.5)*1.18+(localClimate-.5)*.20,0,1);
  const color=new THREE.Color();
  // Continuous climate blending: desert -> mixed soil/savanna -> forest floor.
- const desertToTransition=THREE.MathUtils.smoothstep(moisture,.22,.44);
- const transitionToForest=THREE.MathUtils.smoothstep(moisture,.46,.78);
+ const desertToTransition=THREE.MathUtils.smoothstep(moisture,.16,.36);
+ const transitionToForest=THREE.MathUtils.smoothstep(moisture,.36,.68);
  color.copy(INNER_COLORS.desert).lerp(INNER_COLORS.savanna,desertToTransition);
  color.lerp(INNER_COLORS.grass,transitionToForest);
  color.lerp(INNER_COLORS.rock,THREE.MathUtils.smoothstep(height,18,36)*.82);
  // A continuous deep-green meadow base prevents sandy pinholes between grass blades.
  if(height>INNER_WATER_LEVEL+10&&moisture>.48&&height<18){
   const lush=THREE.MathUtils.smoothstep(moisture,.48,.82);
-  color.lerp(new THREE.Color(0x315d2b),.42+.28*lush);
+  color.lerp(new THREE.Color(0x397333),.58+.30*lush);
  }
  // Organic lake-bank transition: layered low-frequency noise breaks up any geometric-looking color edge.
  if(height>INNER_WATER_LEVEL-1.8){
@@ -457,8 +457,8 @@ function sampleInnerTerrain(x,z){
   const beachBlend=1-beachT*beachT*(3-2*beachT);
   const wetness=1-THREE.MathUtils.clamp(shoreDistance/2.8,0,1);
   // Lighter warm earth along the lake shore, while retaining a subtle damp edge.
-  const drySoil=new THREE.Color(0xb99a70);
-  const dampSoil=new THREE.Color(0x806d55);
+  const drySoil=new THREE.Color(0x8b6948);
+  const dampSoil=new THREE.Color(0x66513d);
   const soilColor=dampSoil.clone().lerp(drySoil,1-wetness*.72);
   // Keep the waterline slightly darker without making the whole shore muddy.
   const wetEdge=1-THREE.MathUtils.smoothstep(shoreDistance,0.04,0.62);
@@ -944,7 +944,7 @@ function placePlayerAtSpawn(){astronaut.position.set(0,worldFloorAt(0,0)+.16,0);
 placePlayerAtSpawn();
 // Procedural 3D meadow grass: clustered curved blades, streamed around the explorer.
 // One instanced draw call keeps the dense close-up meadow affordable.
-const grassCapacity=28000;
+const grassCapacity=85000;
 const grassBladeGeometry=new THREE.BufferGeometry();
 {
  // Narrow, softly rounded leaf with a gentle S-curve and a subtly cupped surface.
@@ -994,18 +994,18 @@ habitatRoot.add(grassField);
 const grassDummy=new THREE.Object3D(),grassColor=new THREE.Color();
 let grassCenterX=Infinity,grassCenterZ=Infinity,grassSeed=73821;
 const grassRandom=()=>{grassSeed=(grassSeed*1664525+1013904223)>>>0;return grassSeed/4294967296;};
-const grassPalette=[0x35552c,0x426b32,0x4b7438,0x567d3e,0x304b29,0x5c8245,0x3d6032,0x66894b,0x496d3d,0x385b35,0x718b50,0x527346];
+const grassPalette=[0x3d7132,0x4d8239,0x568b40,0x63964a,0x345f2b,0x6b984d,0x47783a,0x78a653,0x527f40,0x416d35,0x83a95a,0x5d8744];
 function refreshGrassField(cx,cz){
  grassSeed=(Math.floor(cx)*73856093^Math.floor(cz)*19349663^73821)>>>0;
  let placed=0;
  // Uneven meadow patches: many small clusters overlap, leaving natural breathing spaces.
- for(let cluster=0;cluster<1400&&placed<grassCapacity;cluster++){
+ for(let cluster=0;cluster<2600&&placed<grassCapacity;cluster++){
   const a=grassRandom()*Math.PI*2,r=Math.sqrt(grassRandom())*142;
   const clusterX=cx+Math.cos(a)*r,clusterZ=cz+Math.sin(a)*r;
-  const clusterSize=18+Math.floor(grassRandom()*23);
+  const clusterSize=28+Math.floor(grassRandom()*35);
   for(let blade=0;blade<clusterSize&&placed<grassCapacity;blade++){
-   const ox=((grassRandom()+grassRandom()+grassRandom()+grassRandom())-2)*6.6;
-   const oz=((grassRandom()+grassRandom()+grassRandom()+grassRandom())-2)*7.2;
+   const ox=((grassRandom()+grassRandom()+grassRandom()+grassRandom())-2)*5.2;
+   const oz=((grassRandom()+grassRandom()+grassRandom()+grassRandom())-2)*5.8;
    const x=clusterX+ox,z=clusterZ+oz;
    if(Math.hypot(x,z)>habitatRadius-22)continue;
    const soil=sampleInnerTerrain(x,z);
@@ -1016,15 +1016,15 @@ function refreshGrassField(cx,cz){
    if(soil.height<INNER_WATER_LEVEL+14.5&&shoreDistance<11.8)continue;
    const slopeX=Math.abs(sampleInnerTerrain(x+2,z).height-sampleInnerTerrain(x-2,z).height);
    const slopeZ=Math.abs(sampleInnerTerrain(x,z+2).height-sampleInnerTerrain(x,z-2).height);
-   if(slopeX+slopeZ>3.1)continue;
+   if(slopeX+slopeZ>4.2)continue;
    const patchNoise=noise(x*.018+37,z*.018-91);
-   const climateDensity=THREE.MathUtils.smoothstep(soil.moisture,.285,.72);
+   const climateDensity=THREE.MathUtils.smoothstep(soil.moisture,.20,.60);
    const shoreDensity=THREE.MathUtils.smoothstep(shoreDistance,11.8,31);
    const mountainDensity=1-THREE.MathUtils.smoothstep(soil.height,18,36)*.78;
-   const grassDensity=climateDensity*shoreDensity*mountainDensity;
-   if(grassRandom()>grassDensity||patchNoise<.015)continue;
-   const height=.42+Math.pow(grassRandom(),.82)*.88;
-   const width=.78+grassRandom()*.48;
+   const grassDensity=THREE.MathUtils.clamp(climateDensity*shoreDensity*mountainDensity*1.28,0,1);
+   if(grassRandom()>grassDensity||patchNoise<.004)continue;
+   const height=.58+Math.pow(grassRandom(),.72)*1.05;
+   const width=1.45+grassRandom()*.72;
    const rotation=grassRandom()*Math.PI*2;
    grassDummy.position.set(x,soil.height+.018,z);
    grassDummy.rotation.set((grassRandom()-.5)*.25,rotation,(grassRandom()-.5)*.29);
