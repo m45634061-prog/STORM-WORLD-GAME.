@@ -595,7 +595,6 @@ function loadWorldModel(file,label){
  return new Promise(resolve=>{worldModelQueue.push({file,label,resolve});pumpWorldModelQueue();});
 }
 function pumpWorldModelQueue(){
- if(!worldModelsBackgroundEnabled)return;
  while(activeWorldModelLoads<MAX_WORLD_MODEL_LOADS&&worldModelQueue.length){
   const job=worldModelQueue.shift();activeWorldModelLoads++;
   forestLoader.loadAsync('./models/'+job.file).then(asset=>job.resolve(asset)).catch(error=>{
