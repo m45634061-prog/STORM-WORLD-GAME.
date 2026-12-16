@@ -935,26 +935,28 @@ placePlayerAtSpawn();
 const grassCapacity=16500;
 const grassBladeGeometry=new THREE.BufferGeometry();
 {
- // A narrow, tapered leaf built from five curved cross-sections, not a flat triangle.
- const p=[
-  -.036,0,0, .036,0,0,
-  -.030,.22,.018, .030,.22,.018,
-  -.022,.46,.052, .022,.46,.052,
-  -.012,.72,.105, .012,.72,.105,
-  -.0008,1.0,.165, .0008,1.0,.165
- ];
- const indices=[];
- for(let row=0;row<4;row++){
-  const a=row*2,b=a+1,c=a+2,d=a+3;
-  indices.push(a,c,b,b,c,d);
+ // Broad, gently cupped 3D leaf: six curved rows and five cross-width samples.
+ const p=[],indices=[];
+ const rows=[0,.17,.36,.57,.78,1],widths=[.132,.124,.105,.078,.043,.002];
+ for(let r=0;r<rows.length;r++){
+  const t=rows[r],w=widths[r],bend=t*t*.19;
+  for(let c=0;c<5;c++){
+   const u=(c-2)/2;
+   const cup=(1-u*u)*.028;
+   p.push(u*w,t,bend+cup);
+  }
+ }
+ for(let r=0;r<rows.length-1;r++)for(let c=0;c<4;c++){
+  const a=r*5+c,b=a+1,d=(r+1)*5+c,e=d+1;
+  indices.push(a,d,b,b,d,e);
  }
  grassBladeGeometry.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
  grassBladeGeometry.setIndex(indices);
  grassBladeGeometry.computeVertexNormals();
 }
 const grassMaterial=new THREE.MeshStandardMaterial({
- color:0xffffff,vertexColors:true,roughness:.91,metalness:0,
- side:THREE.DoubleSide,emissive:0x203d12,emissiveIntensity:.22
+ color:0xffffff,vertexColors:true,roughness:.84,metalness:0,
+ side:THREE.DoubleSide,emissive:0x4d8528,emissiveIntensity:.68
 });
 grassMaterial.onBeforeCompile=shader=>{
  shader.uniforms.uGrassTime={value:0};grassMaterial.userData.grassShader=shader;
@@ -962,15 +964,17 @@ grassMaterial.onBeforeCompile=shader=>{
  shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
  vBladeHeight=clamp(transformed.y,0.0,1.0);
  float phase=uGrassTime*.78+instanceMatrix[3][0]*.027+instanceMatrix[3][2]*.031;
- float broadGust=sin(phase*.42)+.28*sin(phase*.77+instanceMatrix[3][2]*.009);
+ float broadGust=sin(phase*.42)+.22*sin(phase*.77+instanceMatrix[3][2]*.009);
  float bladeTip=vBladeHeight*vBladeHeight;
- transformed.x+=broadGust*bladeTip*.072;
- transformed.z+=cos(phase*.66+1.25)*bladeTip*.038;`);
+ transformed.x+=broadGust*bladeTip*.095;
+ transformed.z+=cos(phase*.66+1.25)*bladeTip*.052;`);
  shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying float vBladeHeight;');
  shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
  // Fresh sunlit tips and softly shaded bases keep the leaves readable without a flat green fill.
- float tipLight=smoothstep(.12,.96,vBladeHeight);
- diffuseColor.rgb*=mix(vec3(.83,.94,.70),vec3(1.08,1.12,.88),tipLight);`);
+ float tipLight=smoothstep(.08,.94,vBladeHeight);
+ diffuseColor.rgb*=mix(vec3(.94,1.02,.82),vec3(1.12,1.16,.91),tipLight);
+ // Soft green self-illumination keeps foliage readable under the dark night lighting.
+ totalEmissiveRadiance+=diffuseColor.rgb*vec3(.105,.19,.055);`);
 };
 const grassField=new THREE.InstancedMesh(grassBladeGeometry,grassMaterial,grassCapacity);
 grassField.count=0;grassField.frustumCulled=true;grassField.castShadow=false;grassField.receiveShadow=false;
@@ -978,7 +982,7 @@ habitatRoot.add(grassField);
 const grassDummy=new THREE.Object3D(),grassColor=new THREE.Color();
 let grassCenterX=Infinity,grassCenterZ=Infinity,grassSeed=73821;
 const grassRandom=()=>{grassSeed=(grassSeed*1664525+1013904223)>>>0;return grassSeed/4294967296;};
-const grassPalette=[0x9fc978,0xb2d68a,0x8fbd69,0xc0d995,0x86b65e,0xa8cc7d,0x79a954,0xb8d28b];
+const grassPalette=[0x9fdb69,0xb6e783,0x86c957,0xc5e995,0x91d45f,0xa8dc76,0x78bd4b,0xc0e18a,0x9bdc82,0xd0e99b];
 function refreshGrassField(cx,cz){
  grassSeed=(Math.floor(cx)*73856093^Math.floor(cz)*19349663^73821)>>>0;
  let placed=0;
