@@ -989,13 +989,13 @@ function refreshGrassField(cx,cz){
  grassSeed=(Math.floor(cx)*73856093^Math.floor(cz)*19349663^73821)>>>0;
  let placed=0;
  // Uneven meadow patches: many small clusters overlap, leaving natural breathing spaces.
- for(let cluster=0;cluster<430&&placed<grassCapacity;cluster++){
-  const a=grassRandom()*Math.PI*2,r=Math.sqrt(grassRandom())*132;
+ for(let cluster=0;cluster<610&&placed<grassCapacity;cluster++){
+  const a=grassRandom()*Math.PI*2,r=Math.sqrt(grassRandom())*145;
   const clusterX=cx+Math.cos(a)*r,clusterZ=cz+Math.sin(a)*r;
-  const clusterSize=16+Math.floor(grassRandom()*39);
+  const clusterSize=19+Math.floor(grassRandom()*23);
   for(let blade=0;blade<clusterSize&&placed<grassCapacity;blade++){
-   const ox=((grassRandom()+grassRandom()+grassRandom())-1.5)*6.4;
-   const oz=((grassRandom()+grassRandom()+grassRandom())-1.5)*6.4;
+   const ox=((grassRandom()+grassRandom()+grassRandom()+grassRandom())-2)*7.2;
+   const oz=((grassRandom()+grassRandom()+grassRandom()+grassRandom())-2)*7.2;
    const x=clusterX+ox,z=clusterZ+oz;
    if(Math.hypot(x,z)>habitatRadius-22)continue;
    const soil=sampleInnerTerrain(x,z);
@@ -1005,8 +1005,8 @@ function refreshGrassField(cx,cz){
    const slopeZ=Math.abs(sampleInnerTerrain(x,z+2).height-sampleInnerTerrain(x,z-2).height);
    if(slopeX+slopeZ>3.1)continue;
    const patchNoise=noise(x*.018+37,z*.018-91);
-   if(patchNoise<.27)continue;
-   const height=.58+grassRandom()*.68;
+   if(patchNoise<.13)continue;
+   const height=.58+Math.pow(grassRandom(),.72)*.88;
    const width=.78+grassRandom()*.48;
    const rotation=grassRandom()*Math.PI*2;
    grassDummy.position.set(x,soil.height+.025,z);
