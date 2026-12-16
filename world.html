@@ -602,7 +602,7 @@ function pumpWorldModelQueue(){
 }
 let forestSwingPlaced=false;
 const innerTreeFiles=['birch-tree.glb','oak-tree.glb','cherry-blossom-tree.glb','apple-tree.glb','baobab-tree.glb','dead-tree.glb','autumn-tree.glb','barrel-cactus.glb','prickly-pear.glb','palm-tree.glb','tumbleweed.glb','willow-tree.glb'];
-trackWorldBuild((async()=>{for(const file of innerTreeFiles){const asset=await loadWorldModel(file,'flora');if(asset)innerTreeModels[file]=asset.scene;}
+trackWorldBuild((async()=>{const treeAssets=await Promise.all(innerTreeFiles.map(file=>loadWorldModel(file,'flora')));innerTreeFiles.forEach((file,index)=>{if(treeAssets[index])innerTreeModels[file]=treeAssets[index].scene;});
 let floraSeed=91357;const floraRandom=()=>{floraSeed=(floraSeed*1664525+1013904223)>>>0;return floraSeed/4294967296;};
 // Broad climate bands create coherent ecological regions instead of mixing unrelated species.
 const floraChoices={
@@ -709,7 +709,7 @@ placeFloraChunk();
 // Fine ground details: small authored GLB props add scale and close-up life without
 // replacing the procedural ground cover or creating a heavy per-blade simulation.
 const groundDetailFiles=['acorn.glb','pine-cone.glb','leaf.glb','tree-stump.glb','bamboo-stalk.glb'];
-trackWorldBuild((async()=>{const entries=[];for(const file of groundDetailFiles){const asset=await loadWorldModel(file,'ground detail');entries.push([file,asset?.scene||null]);}return entries;})().then(async entries=>{
+trackWorldBuild((async()=>{const assets=await Promise.all(groundDetailFiles.map(file=>loadWorldModel(file,'ground detail')));return groundDetailFiles.map((file,index)=>[file,assets[index]?.scene||null]);})().then(async entries=>{
  const sources=Object.fromEntries(entries.filter(entry=>entry[1]));
  const bounds={};
  for(const [file,source] of Object.entries(sources)){
@@ -1268,7 +1268,7 @@ const grassPalette=[0xffffff];
 // World-wide meadow layer: this is generated once across the complete habitat,
 // not streamed around the astronaut. The local field below adds close-up detail.
 const worldGrassCapacity=270000;
-const worldGrassField=new THREE.InstancedMesh(grassBladeGeometry,grassMaterial,worldGrassCapacity);
+const worldGrassMaterial=new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.96,metalness:0,side:THREE.DoubleSide});\nconst worldGrassField=new THREE.InstancedMesh(grassBladeGeometry,worldGrassMaterial,worldGrassCapacity);
 worldGrassField.name='World-wide grass excluding desert biomes';
 worldGrassField.frustumCulled=true;worldGrassField.castShadow=false;worldGrassField.receiveShadow=false;
 habitatRoot.add(worldGrassField);
@@ -1277,7 +1277,7 @@ const worldGrassRandom=()=>{worldGrassSeed=(worldGrassSeed*1664525+1013904223)>>
 function buildWorldGrass(){
  return new Promise(resolve=>{
   let placed=0,attempt=0;
-  const maxAttempts=780000,attemptsPerFrame=5000;
+  const maxAttempts=780000,attemptsPerFrame=1800;
   worldGrassField.count=0;
   const buildChunk=()=>{
    const stop=Math.min(maxAttempts,attempt+attemptsPerFrame);
