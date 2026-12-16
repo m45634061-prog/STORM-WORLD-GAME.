@@ -1274,7 +1274,7 @@ const grassPalette=[0xffffff];
 // World-wide meadow layer: this is generated once across the complete habitat,
 // not streamed around the astronaut. The local field below adds close-up detail.
 const worldGrassCapacity=270000;
-const worldGrassMaterial=new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.96,metalness:0,side:THREE.DoubleSide});
+const worldGrassMaterial=new THREE.MeshLambertMaterial({color:0xffffff,vertexColors:true,side:THREE.DoubleSide});
 const distantGrassGeometry=new THREE.BufferGeometry();
 {
  const positions=[],colors=[],indices=[];
