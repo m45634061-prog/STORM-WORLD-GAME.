@@ -962,6 +962,8 @@ trackWorldBuild((async()=>{const assets=await Promise.all(underwaterFiles.map(([
  let seed=781239;
  const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
  const occupied=[];
+ // Shared reef-garden anchors let different coral species form mixed colonies.
+ const reefGardenAnchors=[];
  // Detect each separate lake from the same procedural terrain used by the visible water mesh.
  // Four-neighbour flood fill keeps disconnected lakes independent.
  const lakeCellStep=2*habitatRadius/innerSegments,lakeCellTotal=innerSegments*innerSegments;
@@ -1075,9 +1077,19 @@ trackWorldBuild((async()=>{const assets=await Promise.all(underwaterFiles.map(([
   const source=models[file],bounds=info[file];
   if(!source||!bounds)continue;
   let placed=0;
+  const isCoral=/coral-(brain|branch|table|reef-cluster)|bioluminescent-coral/.test(file);
   for(let attempt=0;attempt<count*220&&placed<count;attempt++){
-   const angle=rand()*Math.PI*2,radius=110+Math.sqrt(rand())*(habitatRadius-190);
-   const x=Math.cos(angle)*radius,z=Math.sin(angle)*radius;
+   let x,z;
+   // Most coral pieces grow around shared reef anchors, mixing species into broad gardens.
+   if(isCoral&&reefGardenAnchors.length&&rand()<.76){
+    const garden=reefGardenAnchors[Math.floor(rand()*reefGardenAnchors.length)];
+    const angle=rand()*Math.PI*2,distance=7+Math.sqrt(rand())*27;
+    x=garden.x+Math.cos(angle)*distance;
+    z=garden.z+Math.sin(angle)*distance;
+   }else{
+    const angle=rand()*Math.PI*2,radius=110+Math.sqrt(rand())*(habitatRadius-190);
+    x=Math.cos(angle)*radius;z=Math.sin(angle)*radius;
+   }
    const terrain=sampleInnerTerrain(x,z),depth=INNER_WATER_LEVEL-terrain.height;
    if(depth<minDepth||terrain.height>INNER_WATER_LEVEL-1.4)continue;
    const large=/arch|cave|pillar|reef-rock|bubble-vent/.test(file);
@@ -1110,6 +1122,8 @@ trackWorldBuild((async()=>{const assets=await Promise.all(underwaterFiles.map(([
    habitatRoot.add(group);
    occupied.push({x,z,spacing});
    placed++;
+   // Seed anchors from the first brain-coral placements; later coral species fill these gardens.
+   if(file==='coral-brain-round.glb'&&(placed===1||placed%6===0))reefGardenAnchors.push({x,z});
    if(placed%4===0)await new Promise(resolve=>requestAnimationFrame(resolve));
   }
   if(placed<count)console.info('Underwater placement '+file+': '+placed+'/'+count);
