@@ -1,0 +1,68 @@
+name: Optimize GLB textures losslessly
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  optimize-textures:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install texture tools
+        run: npm install --no-save @gltf-transform/cli@4.5.1 sharp
+
+      - name: Compress embedded textures without quality loss
+        shell: bash
+        run: |
+          set -euo pipefail
+          count=0
+          changed=0
+          saved=0
+          while IFS= read -r -d '' file; do
+            tmp="${file%.glb}.webp.tmp.glb"
+            before=$(stat -c%s "$file")
+            npx --no-install gltf-transform webp "$file" "$tmp" --lossless true
+            after=$(stat -c%s "$tmp")
+            count=$((count + 1))
+            if [ "$after" -lt "$before" ]; then
+              mv "$tmp" "$file"
+              changed=$((changed + 1))
+              saved=$((saved + before - after))
+              echo "Lossless textures optimized: $file ($before -> $after bytes)"
+            else
+              rm -f "$tmp"
+              echo "Kept original: $file (no size reduction)"
+            fi
+          done < <(find models -type f -iname '*.glb' -print0)
+          echo "Checked $count GLB files; updated $changed; saved $saved bytes."
+          if [ "$count" -eq 0 ]; then
+            echo "No GLB files found." >&2
+            exit 1
+          fi
+
+      - name: Commit optimized models
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add models
+          if git diff --cached --quiet; then
+            echo "No smaller lossless texture outputs; originals preserved."
+            exit 0
+          fi
+          git commit -m "Compress embedded GLB textures losslessly"
+          git push origin HEAD:main
