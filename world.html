@@ -704,7 +704,7 @@ const placeFloraChunk=()=>{
  if(floraAttempt<floraMaxAttempts&&floraPlaced<floraTarget)requestAnimationFrame(placeFloraChunk);
 };
 placeFloraChunk();
-})(), 'النباتات والأشجار');
+})(), 'النباتات والأشجار', false);
 
 // Fine ground details: small authored GLB props add scale and close-up life without
 // replacing the procedural ground cover or creating a heavy per-blade simulation.
@@ -1343,7 +1343,7 @@ function buildWorldGrass(){
   requestAnimationFrame(buildChunk);
  });
 }
-trackWorldBuild(buildWorldGrass(),'العشب العالمي');
+trackWorldBuild(buildWorldGrass(),'العشب العالمي',false);
 function refreshGrassField(cx,cz){
   // Build the complete local grass field immediately, with no progressive reveal.
   grassField.visible=true;
