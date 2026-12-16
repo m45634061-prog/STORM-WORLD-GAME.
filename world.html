@@ -788,11 +788,13 @@ trackWorldBuild((async()=>{const assets=await Promise.all(groundDetailFiles.map(
 // Newly uploaded ecosystem assets: sparse, biome-aware placement keeps the world rich without flooding draw calls.
 trackWorldBuild((async()=>{
  const additions=[
+  // Place cave anchors first so damp understory props can form coherent cave-side pockets.
+  ['cave-entrance.glb',6,17,.30,8,38],
+  ['cliff-face.glb',6,22,.18,15,42],
+  ['rocky-outcrop.glb',12,9.5,.20,9,44],
   ['berry-bush.glb',30,2.4,.48,1,24],
   ['birch-grove.glb',3,24,.62,2,30],
   ['bracket-fungus.glb',24,.85,.58,1,28],
-  ['cave-entrance.glb',6,17,.30,8,38],
-  ['cliff-face.glb',6,22,.18,15,42],
   ['clover-patch.glb',42,1.5,.52,1,20],
   ['dandelion.glb',36,.75,.32,1,22],
   ['foxglove.glb',24,1.7,.60,1,24],
@@ -802,10 +804,10 @@ trackWorldBuild((async()=>{
   ['pebble-scatter.glb',30,2.2,.25,1,26],
   ['poppy.glb',36,.85,.36,1,22],
   ['puddle.glb',15,3.8,.58,1,20],
-  ['rocky-outcrop.glb',12,9.5,.20,9,44],
   ['rose.glb',18,1.6,.58,1,22]
  ];
  let seed=602113;const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
+ const caveSites=[];
  const loaded=new Map();
  // Use the shared bounded queue to overlap downloads without flooding the device.
  const additionAssets=await Promise.all(additions.map(([file])=>loadWorldModel(file,'ecosystem')));
@@ -817,8 +819,16 @@ trackWorldBuild((async()=>{
   const maxDim=Math.max(size.x,size.y,size.z,.01),minY=box.min.y;
   let placed=0;
   for(let attempt=0;attempt<count*100&&placed<count;attempt++){
-   const angle=rand()*Math.PI*2,radius=90+Math.sqrt(rand())*(habitatRadius-145);
-   const x=Math.cos(angle)*radius,z=Math.sin(angle)*radius,soil=sampleInnerTerrain(x,z);
+   let x,z;
+   const caveSideDetail=file==='moss-patch.glb'||file==='bracket-fungus.glb'||file==='glowing-mushroom-log.glb';
+   if(caveSideDetail&&caveSites.length&&rand()<.78){
+    const cave=caveSites[Math.floor(rand()*caveSites.length)],angle=rand()*Math.PI*2,distance=9+rand()*34;
+    x=cave.x+Math.cos(angle)*distance;z=cave.z+Math.sin(angle)*distance;
+   }else{
+    const angle=rand()*Math.PI*2,radius=90+Math.sqrt(rand())*(habitatRadius-145);
+    x=Math.cos(angle)*radius;z=Math.sin(angle)*radius;
+   }
+   const soil=sampleInnerTerrain(x,z);
    if(soil.height<minHeight||soil.height>maxHeight||soil.moisture<minMoisture)continue;
    if(soil.height<INNER_WATER_LEVEL+1.5)continue;
    // Caves and large rock formations belong on natural slopes, not arbitrary flat clearings.
@@ -837,6 +847,7 @@ trackWorldBuild((async()=>{
    // Point entrances and rock faces toward the downhill side of the local terrain.
    prop.rotation.y=(isCave||isRock)?Math.atan2(-slopeX,-slopeZ):rand()*Math.PI*2;
    habitatRoot.add(prop);placed++;
+   if(isCave)caveSites.push({x,z});
    if(placed%6===0)await new Promise(resolve=>requestAnimationFrame(resolve));
   }
   console.info('Ecosystem asset placed',file,placed);
