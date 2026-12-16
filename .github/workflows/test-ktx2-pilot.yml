@@ -1,0 +1,88 @@
+name: KTX2 pilot - palm tree (non-destructive)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/test-ktx2-pilot.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  ktx2-pilot:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Khronos KTX-Software
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -L --fail --retry 3 \
+            https://github.com/KhronosGroup/KTX-Software/releases/download/v4.4.2/KTX-Software-4.4.2-Linux-x86_64.deb \
+            -o /tmp/ktx-software.deb
+          sudo apt-get update
+          sudo apt-get install -y /tmp/ktx-software.deb
+          ktx --version
+
+      - name: Install glTF Transform
+        run: npm install --no-save @gltf-transform/cli@4.5.1
+
+      - name: Compress one sample only
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p ktx2-pilot
+          input="models/palm-tree.glb"
+          stage="ktx2-pilot/palm-tree-uastc.glb"
+          output="ktx2-pilot/palm-tree-ktx2.glb"
+
+          test -f "$input"
+          before=$(stat -c%s "$input")
+          npx --no-install gltf-transform inspect "$input" --format md > ktx2-pilot/before.md
+
+          npx --no-install gltf-transform uastc "$input" "$stage" \
+            --slots "{normalTexture,occlusionTexture,metallicRoughnessTexture}" \
+            --level 4 --rdo --rdo-lambda 4 --zstd 18 --verbose
+
+          npx --no-install gltf-transform etc1s "$stage" "$output" \
+            --quality 255 --verbose
+
+          npx --no-install gltf-transform validate "$output"
+          npx --no-install gltf-transform inspect "$output" --format md > ktx2-pilot/after.md
+
+          after=$(stat -c%s "$output")
+          {
+            echo "# KTX2 pilot: palm-tree.glb"
+            echo
+            echo "- Original: $before bytes"
+            echo "- KTX2 output: $after bytes"
+            echo "- File size change: $((after - before)) bytes"
+            echo "- Original model untouched: yes"
+            echo "- Geometry and model placement were not edited."
+            echo "- Normal / metallic-roughness maps: UASTC level 4."
+            echo "- Remaining color textures: ETC1S quality 255."
+            echo
+            echo "The compressed model passed glTF Transform validation."
+          } > ktx2-pilot/REPORT.md
+          rm -f "$stage"
+          cat ktx2-pilot/REPORT.md
+
+      - name: Upload KTX2 pilot for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: palm-tree-ktx2-pilot
+          path: |
+            ktx2-pilot/palm-tree-ktx2.glb
+            ktx2-pilot/REPORT.md
+            ktx2-pilot/before.md
+            ktx2-pilot/after.md
+          if-no-files-found: error
+          retention-days: 14
