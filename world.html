@@ -22,6 +22,8 @@ import {PlanetaryClock,PlanetWeatherSystem} from './js/planet/PlanetEnvironment.
 import {TEMPESTAS_4_CONFIG} from './js/planet/planet-config.js';
 import {createTempestasStarfield} from './js/planet/Starfield.js';
 const $=id=>document.getElementById(id),KEY='storm-world-tempestas-clock-v2',SIZE_X=1000000,SIZE_Z=500000,HALF_X=SIZE_X/2,HALF_Z=SIZE_Z/2;
+const worldBuildTasks=[];function trackWorldBuild(task,label){const tracked=Promise.resolve(task).catch(error=>console.warn('World preparation failed: '+label,error));worldBuildTasks.push(tracked);return tracked;}
+function updateLoadingLabel(label){$('loading').textContent='جاري تجهيز العالم: '+label+'...';}
 addEventListener('error',e=>{$('error').style.display='block';$('error').textContent='خطأ في عالم السطح: '+e.message;});
 addEventListener('unhandledrejection',e=>{$('error').style.display='block';$('error').textContent='تعذّر تحميل مكوّن: '+(e.reason?.message||e.reason);});
 const renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance',logarithmicDepthBuffer:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.0));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.06;renderer.shadowMap.enabled=false;document.body.appendChild(renderer.domElement);
@@ -588,7 +590,7 @@ const alonFrame=new THREE.Mesh(new THREE.SphereGeometry(habitatRadius*1.002,6,24
 const forestLoader=new GLTFLoader(),innerTreeModels={},animatedPlants=[],floraModelInfo={};
 let forestSwingPlaced=false;
 const innerTreeFiles=['birch-tree.glb','oak-tree.glb','cherry-blossom-tree.glb','apple-tree.glb','baobab-tree.glb','dead-tree.glb','autumn-tree.glb','barrel-cactus.glb','prickly-pear.glb','palm-tree.glb','tumbleweed.glb','willow-tree.glb'];
-(async()=>{for(const file of innerTreeFiles){try{const asset=await forestLoader.loadAsync('./models/'+file);innerTreeModels[file]=asset.scene;}catch(error){console.warn('Could not load flora model '+file,error);}await new Promise(resolve=>requestAnimationFrame(resolve));}
+trackWorldBuild((async()=>{for(const file of innerTreeFiles){try{const asset=await forestLoader.loadAsync('./models/'+file);innerTreeModels[file]=asset.scene;}catch(error){console.warn('Could not load flora model '+file,error);}await new Promise(resolve=>requestAnimationFrame(resolve));}
 let floraSeed=91357;const floraRandom=()=>{floraSeed=(floraSeed*1664525+1013904223)>>>0;return floraSeed/4294967296;};
 // Broad climate bands create coherent ecological regions instead of mixing unrelated species.
 const floraChoices={
@@ -690,12 +692,12 @@ const placeFloraChunk=()=>{
  if(floraAttempt<floraMaxAttempts&&floraPlaced<floraTarget)requestAnimationFrame(placeFloraChunk);
 };
 placeFloraChunk();
-})().catch(error=>console.warn('Flora background loading failed',error));
+})(), 'النباتات والأشجار');
 
 // Fine ground details: small authored GLB props add scale and close-up life without
 // replacing the procedural ground cover or creating a heavy per-blade simulation.
 const groundDetailFiles=['acorn.glb','pine-cone.glb','leaf.glb','tree-stump.glb','bamboo-stalk.glb'];
-(async()=>{const entries=[];for(const file of groundDetailFiles){try{entries.push([file,(await forestLoader.loadAsync('./models/'+file)).scene]);}catch(error){console.warn('Could not load ground detail '+file,error);entries.push([file,null]);}await new Promise(resolve=>requestAnimationFrame(resolve));}})().then(async entries=>{
+trackWorldBuild((async()=>{const entries=[];for(const file of groundDetailFiles){try{entries.push([file,(await forestLoader.loadAsync('./models/'+file)).scene]);}catch(error){console.warn('Could not load ground detail '+file,error);entries.push([file,null]);}await new Promise(resolve=>requestAnimationFrame(resolve));}})().then(async entries=>{
  const sources=Object.fromEntries(entries.filter(entry=>entry[1]));
  const bounds={};
  for(const [file,source] of Object.entries(sources)){
@@ -763,10 +765,10 @@ const groundDetailFiles=['acorn.glb','pine-cone.glb','leaf.glb','tree-stump.glb'
   }
   console.info('Bamboo grove placed',{clusters,center:[Math.round(groveX),Math.round(groveZ)]});
  }
-}).catch(error=>console.warn('Ground detail loading failed',error));
+}), 'تفاصيل التربة والخيزران');
 
 // Newly uploaded ecosystem assets: sparse, biome-aware placement keeps the world rich without flooding draw calls.
-(async()=>{
+trackWorldBuild((async()=>{
  const additions=[
   ['berry-bush.glb',30,2.4,.48,1,24],
   ['birch-grove.glb',3,24,.62,2,30],
@@ -880,7 +882,7 @@ const groundDetailFiles=['acorn.glb','pine-cone.glb','leaf.glb','tree-stump.glb'
   console.info('Damp shoreline soil patches placed',wetPlaced);
  }catch(error){console.warn('Optional watered soil asset unavailable',error);}
 
-})().catch(error=>console.warn('Optional ecosystem placement failed',error));
+})(), 'النظام البيئي والبحيرات');
 
 // Underwater lake life: models are normalized by their real GLB bounds, then models are normalized by their real GLB bounds, then
 // placed only on sufficiently deep lake-bed cells to keep every shoreline clear.
@@ -902,7 +904,7 @@ const underwaterFiles=[
  ['sunken-cargo-crates.glb',30,8.0,2.0],
  ['underwater-amphora-pile.glb',42,6.5,1.8]
 ];
-(async()=>{const loaded=[];for(const [file] of underwaterFiles){try{loaded.push([file,(await forestLoader.loadAsync('./models/'+file)).scene]);}catch(error){console.warn('Could not load underwater model '+file,error);loaded.push([file,null]);}await new Promise(resolve=>requestAnimationFrame(resolve));}})().then(async loaded=>{
+trackWorldBuild((async()=>{const loaded=[];for(const [file] of underwaterFiles){try{loaded.push([file,(await forestLoader.loadAsync('./models/'+file)).scene]);}catch(error){console.warn('Could not load underwater model '+file,error);loaded.push([file,null]);}await new Promise(resolve=>requestAnimationFrame(resolve));}})().then(async loaded=>{
  const models=Object.fromEntries(loaded.filter(entry=>entry[1]));
  const info={};
  for(const [file,source] of Object.entries(models)){
@@ -1062,7 +1064,7 @@ const underwaterFiles=[
   }
   if(placed<count)console.info('Underwater placement '+file+': '+placed+'/'+count);
  }
-}).catch(error=>console.warn('Underwater habitat loading failed',error));
+}), 'الشعاب والكائنات تحت الماء');
 
 let lastWindUpdate=-1,lastFloraVisibilityUpdate=-1;
 function updateFloraVisibility(time){
@@ -1537,5 +1539,6 @@ renderer.toneMappingExposure=THREE.MathUtils.lerp(1.0,1.05,daylight);
 const hh=String(Math.floor(state.hour)).padStart(2,'0'),mm=String(Math.floor((state.hour%1)*60)).padStart(2,'0');$('readout').textContent='الوقت '+hh+':'+mm+' · '+(daylight>.5?'النهار':'الليل')+' · '+state.seasonName+' · العاصفة '+Math.round((storm.stormIntensity||0)*100)+'%';renderer.render(scene,camera);
 }
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
-$('loading').style.display='none';animate();
+updateLoadingLabel('النباتات والمجسمات والتضاريس');
+Promise.allSettled(worldBuildTasks).then(()=>{updateLoadingLabel('اكتمل تجهيز العالم');requestAnimationFrame(()=>requestAnimationFrame(()=>{$('loading').style.display='none';animate();}));});
 </script></body></html>
