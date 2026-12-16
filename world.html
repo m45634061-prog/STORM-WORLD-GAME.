@@ -652,17 +652,61 @@ Promise.all(underwaterFiles.map(async entry=>{
  let seed=781239;
  const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
  const occupied=[];
+ // Detect each separate lake from the same procedural terrain used by the visible water mesh.
+ // Four-neighbour flood fill keeps disconnected lakes independent.
+ const lakeCellStep=2*habitatRadius/innerSegments,lakeCellTotal=innerSegments*innerSegments;
+ const lakeWaterMask=new Uint8Array(lakeCellTotal),lakeVisited=new Uint8Array(lakeCellTotal);
+ for(let iz=0;iz<innerSegments;iz++)for(let ix=0;ix<innerSegments;ix++){
+  const x=-habitatRadius+(ix+.5)*lakeCellStep,z=-habitatRadius+(iz+.5)*lakeCellStep;
+  if(Math.hypot(x,z)<habitatRadius-8&&sampleInnerTerrain(x,z).height<INNER_WATER_LEVEL)lakeWaterMask[iz*innerSegments+ix]=1;
+ }
+ const lakeComponents=[];
+ for(let start=0;start<lakeCellTotal;start++){
+  if(!lakeWaterMask[start]||lakeVisited[start])continue;
+  const queue=[start],cells=[];lakeVisited[start]=1;
+  for(let q=0;q<queue.length;q++){
+   const id=queue[q],ix=id%innerSegments,iz=Math.floor(id/innerSegments);
+   cells.push(id);
+   const neighbours=[];
+   if(ix>0)neighbours.push(id-1);
+   if(ix<innerSegments-1)neighbours.push(id+1);
+   if(iz>0)neighbours.push(id-innerSegments);
+   if(iz<innerSegments-1)neighbours.push(id+innerSegments);
+   for(const next of neighbours)if(lakeWaterMask[next]&&!lakeVisited[next]){lakeVisited[next]=1;queue.push(next);}
+  }
+  // Ignore tiny isolated wet patches; count only recognisable lakes.
+  if(cells.length<8)continue;
+  const deepCells=[];
+  for(const id of cells){
+   const ix=id%innerSegments,iz=Math.floor(id/innerSegments);
+   const x=-habitatRadius+(ix+.5)*lakeCellStep,z=-habitatRadius+(iz+.5)*lakeCellStep;
+   const depth=INNER_WATER_LEVEL-sampleInnerTerrain(x,z).height;
+   if(depth>=3.8)deepCells.push({x,z});
+  }
+  if(deepCells.length>=4)lakeComponents.push(deepCells);
+ }
+ console.info('Detected separate lakes for seagrass:',lakeComponents.length);
  for(const [file,count,targetHeight,minDepth] of underwaterFiles){
   const source=models[file],bounds=info[file];
   if(!source||!bounds)continue;
   let placed=0;
-  for(let attempt=0;attempt<count*220&&placed<count;attempt++){
-   const angle=rand()*Math.PI*2,radius=110+Math.sqrt(rand())*(habitatRadius-190);
-   const x=Math.cos(angle)*radius,z=Math.sin(angle)*radius;
+  const seagrassLakeMode=file.includes('seagrass');
+  const lakeTargets=seagrassLakeMode?lakeComponents.map(()=>200):null;
+  const placementJobs=seagrassLakeMode?lakeComponents.flatMap((cells,lakeIndex)=>Array.from({length:lakeTargets[lakeIndex]},()=>({cells,lakeIndex}))):null;
+  const attemptsLimit=seagrassLakeMode?placementJobs.length:count*220;
+  for(let attempt=0;attempt<attemptsLimit&&placed<(seagrassLakeMode?placementJobs.length:count);attempt++){
+   let x,z;
+   if(seagrassLakeMode){
+    const job=placementJobs[attempt],cell=job.cells[Math.floor(rand()*job.cells.length)];
+    x=cell.x+(rand()-.5)*lakeCellStep*.72;z=cell.z+(rand()-.5)*lakeCellStep*.72;
+   }else{
+    const angle=rand()*Math.PI*2,radius=110+Math.sqrt(rand())*(habitatRadius-190);
+    x=Math.cos(angle)*radius;z=Math.sin(angle)*radius;
+   }
    const terrain=sampleInnerTerrain(x,z),depth=INNER_WATER_LEVEL-terrain.height;
    if(depth<minDepth||terrain.height>INNER_WATER_LEVEL-1.4)continue;
    const large=/arch|cave|pillar|reef-rock|bubble-vent/.test(file);
-   const spacing=large?42: file.includes('seagrass')?7.0: file.includes('kelp')?16:11;
+   const spacing=large?42: file.includes('seagrass')?1.8: file.includes('kelp')?16:11;
    let crowded=false;
    for(let j=0;j<occupied.length;j++){
     const dx=x-occupied[j].x,dz=z-occupied[j].z;
@@ -672,7 +716,7 @@ Promise.all(underwaterFiles.map(async entry=>{
    const desiredSize=targetHeight*(.88+rand()*.30);
    // Large stone arches and cave mouths deliberately break the lake surface;
    // corals and seagrass remain fully underwater.
-   const scale=large?desiredSize/bounds.maxDimension:Math.min(desiredSize/bounds.maxDimension,Math.max(1,depth-.55)*.88/bounds.height);
+   const scale=(large||seagrassLakeMode)?desiredSize/bounds.maxDimension:Math.min(desiredSize/bounds.maxDimension,Math.max(1,depth-.55)*.88/bounds.height);
    const group=new THREE.Group(),model=source.clone(true);
    model.scale.setScalar(scale);
    model.position.set(-bounds.centerX*scale,-bounds.minY*scale,-bounds.centerZ*scale);
@@ -693,7 +737,8 @@ Promise.all(underwaterFiles.map(async entry=>{
    occupied.push({x,z,spacing});
    placed++;
   }
-  if(placed<count)console.info('Underwater placement '+file+': '+placed+'/'+count);
+  if(seagrassLakeMode)console.info('Seagrass placement:',placed,'patches across',lakeComponents.length,'lakes (target 200 per lake)');
+  else if(placed<count)console.info('Underwater placement '+file+': '+placed+'/'+count);
  }
 }).catch(error=>console.warn('Underwater habitat loading failed',error));
 
