@@ -968,7 +968,7 @@ const grassMaterial=new THREE.MeshStandardMaterial({
 grassMaterial.onBeforeCompile=shader=>{
   shader.uniforms.uGrassTime={value:0};
   grassMaterial.userData.grassShader=shader;
-  shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\\nuniform float uGrassTime;');
+  shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nuniform float uGrassTime;');
   shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
   float grassWind = sin(uGrassTime*0.72 + instanceMatrix[3][0]*0.018 + instanceMatrix[3][2]*0.021);
   transformed.x += grassWind * transformed.y * 0.055;
