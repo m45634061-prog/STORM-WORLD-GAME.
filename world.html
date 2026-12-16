@@ -1035,7 +1035,7 @@ function buildWorldGrass(){
   if(soil.height<INNER_WATER_LEVEL+1.65||soil.height>34||soil.moisture<.17)continue;
   const shorelineWarp=Math.sin(x*.012+Math.sin(z*.009)*1.4)*1.05+Math.sin(z*.021-x*.008)*.48+Math.sin(x*.043+z*.037)*.16;
   const shoreDistance=Math.max(0,soil.height-INNER_WATER_LEVEL+shorelineWarp);
-  if(soil.height<INNER_WATER_LEVEL+14.5&&shoreDistance<11.8)continue;
+  if(soil.height<INNER_WATER_LEVEL+14.5&&shoreDistance<2.35)continue;
   const patchNoise=noise(x*.018+37,z*.018-91);
   if(patchNoise<.004)continue;
   // Density ramps up across the green transition, not just in deep-green forest.
@@ -1082,7 +1082,7 @@ function refreshGrassField(cx,cz){
    const shorelineWarp=Math.sin(x*.012+Math.sin(z*.009)*1.4)*1.05+Math.sin(z*.021-x*.008)*.48+Math.sin(x*.043+z*.037)*.16;
    const shoreDistance=Math.max(0,soil.height-INNER_WATER_LEVEL+shorelineWarp);
    if(soil.height<INNER_WATER_LEVEL+1.65||soil.height>36||soil.moisture<.285)continue;
-   if(soil.height<INNER_WATER_LEVEL+14.5&&shoreDistance<11.8)continue;
+   if(soil.height<INNER_WATER_LEVEL+14.5&&shoreDistance<2.35)continue;
    const slopeX=Math.abs(sampleInnerTerrain(x+2,z).height-sampleInnerTerrain(x-2,z).height);
    const slopeZ=Math.abs(sampleInnerTerrain(x,z+2).height-sampleInnerTerrain(x,z-2).height);
    if(slopeX+slopeZ>4.2)continue;
