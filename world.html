@@ -1079,10 +1079,17 @@ trackWorldBuild((async()=>{const assets=await Promise.all(underwaterFiles.map(([
   let placed=0;
   const isCoral=/coral-(brain|branch|table|reef-cluster)|bioluminescent-coral/.test(file);
   const isReefRock=file==='reef-rock-cluster.glb';
+  const isBubbleVent=file==='bubble-vent-rocks.glb';
   for(let attempt=0;attempt<count*220&&placed<count;attempt++){
    let x,z;
+   // Bubble vents gather in small pockets near reef gardens, like natural seep fields.
+   if(isBubbleVent&&reefGardenAnchors.length&&rand()<.72){
+    const garden=reefGardenAnchors[Math.floor(rand()*reefGardenAnchors.length)];
+    const angle=rand()*Math.PI*2,distance=17+Math.sqrt(rand())*25;
+    x=garden.x+Math.cos(angle)*distance;
+    z=garden.z+Math.sin(angle)*distance;
    // Reef rocks form a loose outer frame around coral gardens.
-   if(isReefRock&&reefGardenAnchors.length&&rand()<.68){
+   }else if(isReefRock&&reefGardenAnchors.length&&rand()<.68){
     const garden=reefGardenAnchors[Math.floor(rand()*reefGardenAnchors.length)];
     const angle=rand()*Math.PI*2,distance=25+Math.sqrt(rand())*32;
     x=garden.x+Math.cos(angle)*distance;
@@ -1100,7 +1107,7 @@ trackWorldBuild((async()=>{const assets=await Promise.all(underwaterFiles.map(([
    const terrain=sampleInnerTerrain(x,z),depth=INNER_WATER_LEVEL-terrain.height;
    if(depth<minDepth||terrain.height>INNER_WATER_LEVEL-1.4)continue;
    const large=/arch|cave|pillar|reef-rock|bubble-vent/.test(file);
-   const spacing=isReefRock?23:large?42:file.includes('kelp')?16:11;
+   const spacing=isBubbleVent?18:isReefRock?23:large?42:file.includes('kelp')?16:11;
    let crowded=false;
    for(let j=0;j<occupied.length;j++){
     const dx=x-occupied[j].x,dz=z-occupied[j].z;
