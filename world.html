@@ -281,7 +281,7 @@ function hash(x,z){const n=Math.sin(x*127.1+z*311.7+19.19)*43758.5453;return n-M
 function noise(x,z){const ix=Math.floor(x),iz=Math.floor(z),fx=x-ix,fz=z-iz,sx=fx*fx*(3-2*fx),sz=fz*fz*(3-2*fz),a=hash(ix,iz),b=hash(ix+1,iz),c=hash(ix,iz+1),d=hash(ix+1,iz+1);return THREE.MathUtils.lerp(THREE.MathUtils.lerp(a,b,sx),THREE.MathUtils.lerp(c,d,sx),sz);}
 function heightAt(x,z){const [land,green,plateau]=sampleGeography(x,z),macro=(noise(x*.000045+31,z*.000045-17)-.5)*520,regional=(noise(x*.00022-9,z*.00022+14)-.5)*145,detail=(noise(x*.00095+72,z*.00095+4)-.5)*28,ridges=Math.pow(1-Math.abs(noise(x*.00011-21,z*.00011+39)*2-1),3)*95,continentalHeight=THREE.MathUtils.clamp(45+macro+regional+detail+ridges+plateau*145,12,1150),coast=smoothRange(.08,.92,land),oceanHeight=-58+(noise(x*.00008,z*.00008)-.5)*8;return THREE.MathUtils.lerp(oceanHeight,continentalHeight,coast);}
 const habitatRadius=2600,habitatBaseHeight=heightAt(0,0),segX=384,segZ=192,pos=[],col=[],uv=[],idx=[];
-for(let iz=0;iz<=segZ;iz++){const z=-HALF_Z+SIZE_Z*iz/segZ;for(let ix=0;ix<=segX;ix++){const x=-HALF_X+SIZE_X*ix/segX,y=Math.hypot(x,z)<habitatRadius?habitatBaseHeight:heightAt(x,z),[land,green,plateau]=sampleGeography(x,z),variation=noise(x*.0007+12,z*.0007-8),ocean=new THREE.Color(0x183b4b).lerp(new THREE.Color(0x285566),variation*.65),continent=new THREE.Color(0x66503b).lerp(new THREE.Color(0x3e7040),green*.94).lerp(new THREE.Color(0x817f72),plateau*.82),elevation=THREE.MathUtils.clamp((y-120)/950,0,.72);continent.lerp(new THREE.Color(0xaaa9a2),elevation);const c=ocean.lerp(continent,smoothRange(.08,.92,land));pos.push(x,y,z);col.push(c.r,c.g,c.b);uv.push(x/48,z/48);}}
+for(let iz=0;iz<=segZ;iz++){const z=-HALF_Z+SIZE_Z*iz/segZ;for(let ix=0;ix<=segX;ix++){const x=-HALF_X+SIZE_X*ix/segX,y=Math.hypot(x,z)<habitatRadius?habitatBaseHeight:heightAt(x,z),[land,green,plateau]=sampleGeography(x,z),variation=noise(x*.0007+12,z*.0007-8),ocean=new THREE.Color(0x183b4b).lerp(new THREE.Color(0x285566),variation*.65),continent=new THREE.Color(0x66503b).lerp(new THREE.Color(0x315f35),green*.98).lerp(new THREE.Color(0x817f72),plateau*.82),elevation=THREE.MathUtils.clamp((y-120)/950,0,.72);continent.lerp(new THREE.Color(0xaaa9a2),elevation);const c=ocean.lerp(continent,smoothRange(.08,.92,land));pos.push(x,y,z);col.push(c.r,c.g,c.b);uv.push(x/48,z/48);}}
 for(let z=0;z<segZ;z++)for(let x=0;x<segX;x++){const a=z*(segX+1)+x,b=a+1,c=a+segX+1,d=c+1;const cx=-HALF_X+SIZE_X*(x+.5)/segX,cz=-HALF_Z+SIZE_Z*(z+.5)/segZ;if(Math.hypot(cx,cz)<habitatRadius)continue;idx.push(a,c,b,b,c,d);}
 const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(col,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.setIndex(idx);geo.computeVertexNormals();
 // Seamless procedural micro-relief: low-contrast periodic noise avoids visible texture seams.
@@ -950,8 +950,8 @@ const grassBladeGeometry=new THREE.BufferGeometry();
 {
   const positions=[],uvs=[],indices=[];
   // Three intersecting cards (0, 60 and 120 degrees) keep each tuft full from every view.
-  for(let plane=0;plane<3;plane++){
-    const angle=plane*Math.PI/3,cs=Math.cos(angle),sn=Math.sin(angle),base=positions.length/3;
+  for(let plane=0;plane<5;plane++){
+    const angle=plane*Math.PI/5,cs=Math.cos(angle),sn=Math.sin(angle),base=positions.length/3;
     const w=.72,h=.86;
     const corners=[[-w/2,0,0,0,0],[w/2,0,0,1,0],[-w/2,h,0,0,1],[w/2,h,0,1,1]];
     for(const p of corners){
@@ -980,7 +980,7 @@ grassMaterial.onBeforeCompile=shader=>{
   transformed.x += grassWind * transformed.y * 0.075;
   transformed.z += cos(worldPhase*0.78 + 0.8) * transformed.y * 0.038;`);
 };
-const grassCapacity=16000;
+const grassCapacity=64000;
 const grassField=new THREE.InstancedMesh(grassBladeGeometry,grassMaterial,grassCapacity);
 grassField.count=0;grassField.frustumCulled=false;grassField.castShadow=false;grassField.receiveShadow=true;scene.add(grassField);
 const grassDummy=new THREE.Object3D(),grassColor=new THREE.Color();
@@ -989,12 +989,12 @@ const grassRandom=()=>{grassSeed=(grassSeed*1664525+1013904223)>>>0;return grass
 function refreshGrass(cx,cz){
   grassSeed=(Math.floor(cx)*73856093 ^ Math.floor(cz)*19349663 ^ 93751)>>>0;
   let placed=0,attempts=0;
-  // Evenly scattered tufts across the whole streamed meadow: no isolated dense islands or bare gaps.
-  while(placed<grassCapacity&&attempts<grassCapacity*12){
+  // Build a genuinely dense, overlapping meadow around the explorer; retain a light distant layer.
+  while(placed<grassCapacity&&attempts<grassCapacity*16){
     attempts++;
     const angle=grassRandom()*Math.PI*2;
-    // Dense near-field grass, smoothly thinning toward the horizon for browser performance.
-    const radius=grassRandom()<.70 ? Math.sqrt(grassRandom())*50 : Math.sqrt(grassRandom())*225;
+    const nearField=grassRandom()<.88;
+    const radius=nearField ? Math.sqrt(grassRandom())*36 : Math.sqrt(grassRandom())*225;
     const x=cx+Math.cos(angle)*radius,z=cz+Math.sin(angle)*radius,r=Math.hypot(x,z);
     const [land,green]=sampleGeography(x,z);
     if(land<.58)continue;
@@ -1016,8 +1016,8 @@ function refreshGrass(cx,cz){
       biomeHeight=.62+green*1.15+patch*.72;
       biomeColor=[.30+green*.10,.64+green*.22,.16+green*.07];
     }
-    const height=biomeHeight*(.82+grassRandom()*.78);
-    const width=(.82+grassRandom()*.62);
+    const height=biomeHeight*(.88+grassRandom()*.62);
+    const width=1.38+grassRandom()*.72;
     grassDummy.position.set(x,y+.018,z);
     grassDummy.rotation.set((grassRandom()-.5)*.22,grassRandom()*Math.PI*2,(grassRandom()-.5)*.22);
     grassDummy.scale.set(width,height,width);
