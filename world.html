@@ -887,7 +887,6 @@ const groundDetailFiles=['acorn.glb','pine-cone.glb','leaf.glb','tree-stump.glb'
 const underwaterFiles=[
  // Soft vegetation and coral gardens.
  ['kelp-forest-cluster.glb',66,13.0,2.0],
- ['seagrass-patch.glb',102,7.5,1.8],
  ['coral-brain-round.glb',126,5.8,1.8],
  ['coral-branch.glb',126,6.8,2.0],
  ['coral-table-orange.glb',72,8.2,2.6],
@@ -949,22 +948,25 @@ const underwaterFiles=[
   if(deepCells.length>=4)lakeComponents.push(deepCells);
  }
  console.info('Detected separate lakes for procedural seagrass:',lakeComponents.length);
- // Replace tiny imported seagrass props with dense, lightweight procedural underwater meadows.
- // One clump is a small group of curved blades; InstancedMesh keeps thousands of clumps inexpensive.
+ // Dark, natural underwater seagrass tufts built procedurally (no external GLB required).
+ // Each tuft contains curved, tapered blades with varied heights and bends.
  const bladePositions=[],bladeIndices=[];
- const bladeDirections=5;
+ const bladeDirections=8,bladeSegments=5;
  for(let blade=0;blade<bladeDirections;blade++){
-  const angle=blade*Math.PI*2/bladeDirections+(blade%2)*.22;
+  const angle=blade*Math.PI*2/bladeDirections+(blade%3)*.17;
   const dx=Math.cos(angle),dz=Math.sin(angle),sideX=-dz,sideZ=dx;
-  const base=blade*8;
-  for(let segment=0;segment<4;segment++){
-   const t=segment/3,y=t*1.75;
-   const bend=t*t*.48;
-   const halfWidth=(.105*(1-t*.88));
-   const cx=dx*bend,cz=dz*bend;
+  const base=blade*(bladeSegments+1)*2;
+  const height=1.05+(blade%5)*.24;
+  const bend=.22+(blade%4)*.13;
+  const width=.105+(blade%3)*.012;
+  for(let segment=0;segment<=bladeSegments;segment++){
+   const t=segment/bladeSegments,y=t*height;
+   const curve=Math.pow(t,1.65)*bend;
+   const halfWidth=width*(1-t*.94);
+   const cx=dx*curve,cz=dz*curve;
    bladePositions.push(cx-sideX*halfWidth,y,cz-sideZ*halfWidth,cx+sideX*halfWidth,y,cz+sideZ*halfWidth);
   }
-  for(let segment=0;segment<3;segment++){
+  for(let segment=0;segment<bladeSegments;segment++){
    const a=base+segment*2,b=a+1,d=a+2,e=a+3;
    bladeIndices.push(a,d,b,b,d,e);
   }
@@ -972,13 +974,13 @@ const underwaterFiles=[
  const seagrassGeometry=new THREE.BufferGeometry();
  seagrassGeometry.setAttribute('position',new THREE.Float32BufferAttribute(bladePositions,3));
  seagrassGeometry.setIndex(bladeIndices);seagrassGeometry.computeVertexNormals();
- const seagrassMaterial=new THREE.MeshStandardMaterial({color:0x4f9b58,roughness:.82,metalness:0,side:THREE.DoubleSide});
+ const seagrassMaterial=new THREE.MeshStandardMaterial({color:0x173b2b,roughness:.94,metalness:0,side:THREE.DoubleSide});
  let totalGrassClumps=0;
  const grassDummy=new THREE.Object3D();
  for(let lakeIndex=0;lakeIndex<lakeComponents.length;lakeIndex++){
   const deepCells=lakeComponents[lakeIndex];
   // Increase meadow coverage while keeping all blades batched in one InstancedMesh per lake.
-  const targetClumps=0; // Keep underwater seagrass disabled; terrestrial grass is handled separately.
+  const targetClumps=Math.min(240,Math.max(100,Math.floor(deepCells.length*.12)));
   // Scatter meadow patches irregularly, then grow uneven clusters around each patch.
   const patchCount=Math.max(8,Math.ceil(targetClumps/34));
   const meadowPatches=Array.from({length:patchCount},()=>deepCells[Math.floor(rand()*deepCells.length)]);
@@ -999,7 +1001,7 @@ const underwaterFiles=[
    const scale=.82+rand()*.88;
    grassDummy.position.set(x,terrain.height+.045,z);
    grassDummy.rotation.set((rand()-.5)*.3,rand()*Math.PI*2,(rand()-.5)*.3);
-   grassDummy.scale.set(scale,Math.min(scale*(.78+rand()*.58),depth*.72/1.75),scale);
+   grassDummy.scale.set(scale,Math.min(scale*(.78+rand()*.58),depth*.72/2.01),scale);
    grassDummy.updateMatrix();
    placements.push({matrix:grassDummy.matrix.clone(),shade:.78+rand()*.42});
   }
@@ -1010,7 +1012,7 @@ const underwaterFiles=[
   for(let i=0;i<placements.length;i++){
    meadow.setMatrixAt(i,placements[i].matrix);
    const shade=placements[i].shade;
-   meadow.setColorAt(i,new THREE.Color().setRGB(.22*shade,.52*shade,.29*shade));
+   meadow.setColorAt(i,new THREE.Color().setRGB(.075*shade,.245*shade,.135*shade));
   }
   meadow.instanceMatrix.needsUpdate=true;
   if(meadow.instanceColor)meadow.instanceColor.needsUpdate=true;
