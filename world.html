@@ -618,12 +618,23 @@ for(let attempt=0,placed=0;attempt<7500&&placed<420;attempt++){
 // Underwater lake life: models are normalized by their real GLB bounds, then
 // placed only on sufficiently deep lake-bed cells to keep every shoreline clear.
 const underwaterFiles=[
+ // Soft vegetation and coral gardens.
  ['seagrass-patch.glb',120,4.2,1.5],
+ ['kelp-forest-cluster.glb',22,13.0,2.0],
  ['coral-brain-round.glb',42,5.8,1.8],
  ['coral-branch.glb',42,6.8,2.0],
  ['coral-table-orange.glb',24,8.2,2.6],
+ ['coral-reef-cluster.glb',22,12.0,2.8],
+ ['bioluminescent-coral-lamp.glb',18,9.0,2.0],
+ // Rocky formations sized to remain visible above the lake surface.
  ['sea-rock-arch.glb',12,28.0,5.0],
- ['underwater-cave-entrance.glb',10,24.0,5.5]
+ ['underwater-cave-entrance.glb',10,24.0,5.5],
+ ['underwater-rock-pillar.glb',16,23.0,4.0],
+ ['reef-rock-cluster.glb',20,19.0,3.5],
+ ['bubble-vent-rocks.glb',16,16.0,3.0],
+ // Small traces of a forgotten expedition, kept on the lake bed.
+ ['sunken-cargo-crates.glb',10,8.0,2.0],
+ ['underwater-amphora-pile.glb',14,6.5,1.8]
 ];
 Promise.all(underwaterFiles.map(async entry=>{
  const [file]=entry;
@@ -650,8 +661,8 @@ Promise.all(underwaterFiles.map(async entry=>{
    const x=Math.cos(angle)*radius,z=Math.sin(angle)*radius;
    const terrain=sampleInnerTerrain(x,z),depth=INNER_WATER_LEVEL-terrain.height;
    if(depth<minDepth||terrain.height>INNER_WATER_LEVEL-1.4)continue;
-   const large=file.includes('arch')||file.includes('cave');
-   const spacing=large?44: file.includes('seagrass')?7:11;
+   const large=/arch|cave|pillar|reef-rock|bubble-vent/.test(file);
+   const spacing=large?42: file.includes('seagrass')?7: file.includes('kelp')?16:11;
    let crowded=false;
    for(let j=0;j<occupied.length;j++){
     const dx=x-occupied[j].x,dz=z-occupied[j].z;
@@ -665,7 +676,15 @@ Promise.all(underwaterFiles.map(async entry=>{
    const group=new THREE.Group(),model=source.clone(true);
    model.scale.setScalar(scale);
    model.position.set(-bounds.centerX*scale,-bounds.minY*scale,-bounds.centerZ*scale);
-   model.traverse(node=>{if(node.isMesh){node.castShadow=false;node.receiveShadow=true;}});
+   model.traverse(node=>{
+    if(!node.isMesh)return;
+    node.castShadow=false;node.receiveShadow=true;
+    // Give the bioluminescent coral a restrained cool glow without replacing its authored textures.
+    if(file.includes('bioluminescent-coral-lamp')){
+     const mats=Array.isArray(node.material)?node.material:[node.material];
+     mats.forEach(mat=>{if(mat&&mat.emissive){mat.emissive.set(0x39d9c8);mat.emissiveIntensity=Math.max(mat.emissiveIntensity||0,.7);}});
+    }
+   });
    group.add(model);
    group.position.set(x,terrain.height+.035,z);
    group.rotation.y=rand()*Math.PI*2;
