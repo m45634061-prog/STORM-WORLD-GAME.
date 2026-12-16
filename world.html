@@ -435,10 +435,12 @@ function sampleInnerTerrain(x,z){
  const localClimate=noise((x+warpX*.35)*.00135-41,(z+warpZ*.35)*.00135+17);
  const moisture=THREE.MathUtils.clamp(.5+(regionalClimate-.5)*1.18+(localClimate-.5)*.20,0,1);
  const color=new THREE.Color();
- if(height>18)color.copy(INNER_COLORS.grass).lerp(INNER_COLORS.rock,THREE.MathUtils.clamp((height-18)/15,0,1));
- else if(moisture<.35)color.copy(INNER_COLORS.desert).lerp(INNER_COLORS.savanna,moisture/.35);
- else if(moisture<.7)color.copy(INNER_COLORS.savanna).lerp(INNER_COLORS.grass,(moisture-.35)/.35);
- else color.copy(INNER_COLORS.grass);
+ // Continuous climate blending: desert -> mixed soil/savanna -> forest floor.
+ const desertToTransition=THREE.MathUtils.smoothstep(moisture,.22,.44);
+ const transitionToForest=THREE.MathUtils.smoothstep(moisture,.46,.78);
+ color.copy(INNER_COLORS.desert).lerp(INNER_COLORS.savanna,desertToTransition);
+ color.lerp(INNER_COLORS.grass,transitionToForest);
+ color.lerp(INNER_COLORS.rock,THREE.MathUtils.smoothstep(height,18,36)*.82);
  // A continuous deep-green meadow base prevents sandy pinholes between grass blades.
  if(height>INNER_WATER_LEVEL+10&&moisture>.48&&height<18){
   const lush=THREE.MathUtils.smoothstep(moisture,.48,.82);
@@ -597,23 +599,33 @@ for(let attempt=0,placed=0;attempt<7500&&placed<420;attempt++){
  // Use the exact moisture and elevation that define the visible ground biome.
  // This prevents forest species from appearing on visibly dry desert soil.
  const moisture=terrain.moisture;
- const isMountain=terrain.height>18;
- const isDesert=moisture<.35;
- const isSavanna=moisture>=.35&&moisture<.70;
- const isForest=moisture>=.70;
- const oasis=isDesert&&Math.sin(x*.0037+z*.0021)>.91;
- let choices=isMountain?floraChoices.mountain:
-   isDesert?(oasis?['palm-tree.glb']:floraChoices.desert):
-   isSavanna?floraChoices.savanna:floraChoices.forest;
- let file;
- // Forest species are selected by large spatial patches, so each grove has a clear identity.
- if(!isMountain&&isForest)file=forestSpeciesAt(x,z,moisture);
- else file=choices[Math.floor(floraRandom()*choices.length)];
+ const mountainBlend=THREE.MathUtils.smoothstep(terrain.height,15,34);
+ const desertBlend=1-THREE.MathUtils.smoothstep(moisture,.23,.45);
+ const forestBlend=THREE.MathUtils.smoothstep(moisture,.54,.79);
+ const savannaBlend=Math.max(.02,1-desertBlend-forestBlend);
+ const shorelineWarp=Math.sin(x*.012+Math.sin(z*.009)*1.4)*1.05+Math.sin(z*.021-x*.008)*.48+Math.sin(x*.043+z*.037)*.16;
+ const shoreDistance=Math.max(0,terrain.height-INNER_WATER_LEVEL+shorelineWarp);
+ const shoreDensity=THREE.MathUtils.smoothstep(shoreDistance,12,36);
+ const treeDensity=(.055+.34*THREE.MathUtils.smoothstep(moisture,.25,.76))*(1-mountainBlend*.55)*shoreDensity;
+ if(floraRandom()>treeDensity)continue;
+ const mountainWeight=mountainBlend;
+ const desertWeight=desertBlend*(1-mountainBlend);
+ const savannaWeight=savannaBlend*(1-mountainBlend);
+ const forestWeight=forestBlend*(1-mountainBlend);
+ const totalWeight=mountainWeight+desertWeight+savannaWeight+forestWeight;
+ let roll=floraRandom()*totalWeight,file;
+ if((roll-=mountainWeight)<0)file=floraChoices.mountain[Math.floor(floraRandom()*floraChoices.mountain.length)];
+ else if((roll-=desertWeight)<0){
+  const oasis=floraRandom()<.035&&Math.sin(x*.0037+z*.0021)>.72;
+  const choices=oasis?['palm-tree.glb']:floraChoices.desert;
+  file=choices[Math.floor(floraRandom()*choices.length)];
+ }else if((roll-=savannaWeight)<0)file=floraChoices.savanna[Math.floor(floraRandom()*floraChoices.savanna.length)];
+ else file=forestSpeciesAt(x,z,moisture);
  const source=innerTreeModels[file];if(!source)continue;
  let info=floraModelInfo[file];
  if(!info){source.updateMatrixWorld(true);const bounds=new THREE.Box3().setFromObject(source);info=floraModelInfo[file]={height:Math.max(bounds.max.y-bounds.min.y,.01),minY:bounds.min.y};}
  const plant=new THREE.Group(),model=source.clone(true),height=info.height;
- const targetHeight=file.includes('palm')?24:file.includes('tumbleweed')?4.5:isMountain?18:isDesert?10:14;
+ const targetHeight=file.includes('palm')?24:file.includes('tumbleweed')?4.5:mountainBlend>.55?18:desertBlend>.55?10:THREE.MathUtils.lerp(10,15,forestBlend);
  const scale=targetHeight*(.78+floraRandom()*.42)/height;
  model.scale.setScalar(scale);model.position.y=-info.minY*scale;
  model.traverse(node=>{if(node.isMesh){node.castShadow=false;node.receiveShadow=false;}});
@@ -1000,14 +1012,18 @@ function refreshGrassField(cx,cz){
    // Keep meadow grass off lake water, the full sandy/damp beach band, rocky peaks and true desert.
    const shorelineWarp=Math.sin(x*.012+Math.sin(z*.009)*1.4)*1.05+Math.sin(z*.021-x*.008)*.48+Math.sin(x*.043+z*.037)*.16;
    const shoreDistance=Math.max(0,soil.height-INNER_WATER_LEVEL+shorelineWarp);
-   if(soil.height<INNER_WATER_LEVEL+1.65||soil.height>19.2||soil.moisture<.32)continue;
+   if(soil.height<INNER_WATER_LEVEL+1.65||soil.height>36||soil.moisture<.285)continue;
    if(soil.height<INNER_WATER_LEVEL+14.5&&shoreDistance<11.8)continue;
    const slopeX=Math.abs(sampleInnerTerrain(x+2,z).height-sampleInnerTerrain(x-2,z).height);
    const slopeZ=Math.abs(sampleInnerTerrain(x,z+2).height-sampleInnerTerrain(x,z-2).height);
    if(slopeX+slopeZ>3.1)continue;
    const patchNoise=noise(x*.018+37,z*.018-91);
-   if(patchNoise<.025)continue;
-   const height=.48+Math.pow(grassRandom(),.82)*.82;
+   const climateDensity=THREE.MathUtils.smoothstep(soil.moisture,.285,.72);
+   const shoreDensity=THREE.MathUtils.smoothstep(shoreDistance,11.8,31);
+   const mountainDensity=1-THREE.MathUtils.smoothstep(soil.height,18,36)*.78;
+   const grassDensity=climateDensity*shoreDensity*mountainDensity;
+   if(grassRandom()>grassDensity||patchNoise<.015)continue;
+   const height=.42+Math.pow(grassRandom(),.82)*.88;
    const width=.78+grassRandom()*.48;
    const rotation=grassRandom()*Math.PI*2;
    grassDummy.position.set(x,soil.height+.018,z);
@@ -1076,10 +1092,13 @@ function refreshGroundClutter(cx,cz){
   const x=cx+Math.cos(angle)*radius,z=cz+Math.sin(angle)*radius;
   if(Math.hypot(x,z)>habitatRadius-45)continue;
   const soil=sampleInnerTerrain(x,z);
-  if(soil.height<0||soil.height>19||soil.moisture<.52)continue;
-  // Moisture and low-frequency noise form irregular flower drifts rather than circular planting beds.
+  if(soil.height<INNER_WATER_LEVEL+1.65||soil.height>24||soil.moisture<.30)continue;
+  const shorelineWarp=Math.sin(x*.012+Math.sin(z*.009)*1.4)*1.05+Math.sin(z*.021-x*.008)*.48+Math.sin(x*.043+z*.037)*.16;
+  const shoreDistance=Math.max(0,soil.height-INNER_WATER_LEVEL+shorelineWarp);
+  if(shoreDistance<11.8)continue;
+  const bloomDensity=THREE.MathUtils.smoothstep(soil.moisture,.34,.76);
   const bloom=noise(x*.026+117,z*.026-53);
-  if(bloom<.38)continue;
+  if(bloom<THREE.MathUtils.lerp(.64,.28,bloomDensity)||clutterRandom()>bloomDensity)continue;
   const scale=.72+clutterRandom()*.62,rotation=clutterRandom()*Math.PI*2;
   const y=baseLevel+.16+innerTerrainHeightAt(x,z);
   flowerDummy.position.set(x,y,z);flowerDummy.rotation.set(0,rotation,0);flowerDummy.scale.setScalar(scale);flowerDummy.updateMatrix();
