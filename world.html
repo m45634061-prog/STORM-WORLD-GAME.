@@ -590,12 +590,13 @@ const alonFrame=new THREE.Mesh(new THREE.SphereGeometry(habitatRadius*1.002,6,24
 // Existing uploaded tree assets are reused, but placement is now selected per local soil and moisture.
 const forestLoader=new GLTFLoader(),innerTreeModels={},animatedPlants=[],floraModelInfo={};
 forestLoader.setMeshoptDecoder(MeshoptDecoder);
-const worldModelQueue=[],worldModelCache=new Map();let activeWorldModelLoads=0,worldModelsBackgroundEnabled=false;
+const worldModelQueue=[],worldModelCache=new Map(),worldModelLoadStats={requested:0,loaded:0,failed:0,totalLoadMs:0};let activeWorldModelLoads=0,worldModelsBackgroundEnabled=false;
  // Background GLBs must not compete with terrain, water, and the first playable frame.
  // Requests may be registered during setup, but the loader stays paused until startup is ready.
  const MAX_WORLD_MODEL_LOADS=2;
 function loadWorldModel(file,label){
  if(worldModelCache.has(file))return worldModelCache.get(file);
+ worldModelLoadStats.requested++;
  const request=new Promise(resolve=>{worldModelQueue.push({file,label,resolve});pumpWorldModelQueue();});
  worldModelCache.set(file,request);
  return request;
@@ -603,9 +604,9 @@ function loadWorldModel(file,label){
 function pumpWorldModelQueue(){
  if(!worldModelsBackgroundEnabled)return;
  while(activeWorldModelLoads<MAX_WORLD_MODEL_LOADS&&worldModelQueue.length){
-  const job=worldModelQueue.shift();activeWorldModelLoads++;
-  forestLoader.loadAsync('./models/'+job.file).then(asset=>job.resolve(asset)).catch(error=>{
-   console.warn('Could not load '+job.label+' model '+job.file,error);job.resolve(null);
+  const job=worldModelQueue.shift();activeWorldModelLoads++;const loadStartedAt=performance.now();
+  forestLoader.loadAsync('./models/'+job.file).then(asset=>{worldModelLoadStats.loaded++;worldModelLoadStats.totalLoadMs+=performance.now()-loadStartedAt;job.resolve(asset);}).catch(error=>{
+   worldModelLoadStats.failed++;worldModelLoadStats.totalLoadMs+=performance.now()-loadStartedAt;console.warn('Could not load '+job.label+' model '+job.file,error);job.resolve(null);
   }).finally(()=>{activeWorldModelLoads--;pumpWorldModelQueue();});
  }
 }
@@ -1650,7 +1651,7 @@ function tuneRenderResolution(now){resolutionState.frames++;const elapsed=now-re
 let lastConstellationCull=0;
 // Optional diagnostics: open world.html?debugPerformance=1 to inspect renderer and GLB pressure.
 const worldPerfDebug=new URLSearchParams(location.search).has('debugPerformance');let lastWorldPerfLog=0;
-function animate(){requestAnimationFrame(animate);const frameNow=performance.now();tuneRenderResolution(frameNow);if(worldPerfDebug&&frameNow-lastWorldPerfLog>=5000){lastWorldPerfLog=frameNow;const info=renderer.info;console.info('[STORM WORLD performance]',{drawCalls:info.render.calls,triangles:info.render.triangles,geometries:info.memory.geometries,textures:info.memory.textures,loadedModelCache:worldModelCache.size,pendingModelLoads:worldModelQueue.length,activeModelLoads:activeWorldModelLoads,renderScale:resolutionState.scale});}const dt=Math.min(timer.getDelta(),.05),state=clock.update(dt);const storm=weather.update(dt,state);skyStats?.updateStarAnimation?.(clock.elapsed);for(const wm of waterMaterials){wm.uniforms.uTime.value=clock.elapsed;if(wm.uniforms.uCamera)wm.uniforms.uCamera.value.copy(camera.position);if(wm.uniforms.uCamPos)wm.uniforms.uCamPos.value.copy(camera.position);}crystalWaterNormal.offset.x=(clock.elapsed*.16)%1;crystalWaterNormal.offset.y=(clock.elapsed*.12)%1;const lakeShader=innerWaterMaterial.userData.lakeShader;if(lakeShader){lakeShader.uniforms.uLakeTime.value=clock.elapsed;const gh=clock.gameHour;const night=THREE.MathUtils.clamp(1-THREE.MathUtils.smoothstep(gh,5,8)+THREE.MathUtils.smoothstep(gh,17,20),0,1);lakeShader.uniforms.uLakeNight.value=night;}
+function animate(){requestAnimationFrame(animate);const frameNow=performance.now();tuneRenderResolution(frameNow);if(worldPerfDebug&&frameNow-lastWorldPerfLog>=5000){lastWorldPerfLog=frameNow;const info=renderer.info;console.info('[STORM WORLD performance]',{drawCalls:info.render.calls,triangles:info.render.triangles,geometries:info.memory.geometries,textures:info.memory.textures,loadedModelCache:worldModelCache.size,requestedModelLoads:worldModelLoadStats.requested,successfulModelLoads:worldModelLoadStats.loaded,failedModelLoads:worldModelLoadStats.failed,averageModelLoadMs:worldModelLoadStats.loaded+worldModelLoadStats.failed?Math.round(worldModelLoadStats.totalLoadMs/(worldModelLoadStats.loaded+worldModelLoadStats.failed)):0,pendingModelLoads:worldModelQueue.length,activeModelLoads:activeWorldModelLoads,renderScale:resolutionState.scale});}const dt=Math.min(timer.getDelta(),.05),state=clock.update(dt);const storm=weather.update(dt,state);skyStats?.updateStarAnimation?.(clock.elapsed);for(const wm of waterMaterials){wm.uniforms.uTime.value=clock.elapsed;if(wm.uniforms.uCamera)wm.uniforms.uCamera.value.copy(camera.position);if(wm.uniforms.uCamPos)wm.uniforms.uCamPos.value.copy(camera.position);}crystalWaterNormal.offset.x=(clock.elapsed*.16)%1;crystalWaterNormal.offset.y=(clock.elapsed*.12)%1;const lakeShader=innerWaterMaterial.userData.lakeShader;if(lakeShader){lakeShader.uniforms.uLakeTime.value=clock.elapsed;const gh=clock.gameHour;const night=THREE.MathUtils.clamp(1-THREE.MathUtils.smoothstep(gh,5,8)+THREE.MathUtils.smoothstep(gh,17,20),0,1);lakeShader.uniforms.uLakeNight.value=night;}
 for(const material of flowerWindMaterials){const flowerShader=material.userData.flowerShader;if(flowerShader)flowerShader.uniforms.uFlowerTime.value=clock.elapsed;}const grassShader=grassMaterial.userData.grassShader;if(grassShader){grassShader.uniforms.uGrassTime.value=clock.elapsed;grassShader.uniforms.uGrassPlayerXZ.value.set(astronaut.position.x,astronaut.position.z);}
 if(Math.hypot(astronaut.position.x-grassCenterX,astronaut.position.z-grassCenterZ)>240)refreshGrassField(astronaut.position.x,astronaut.position.z);
 if(Math.hypot(astronaut.position.x-clutterCenterX,astronaut.position.z-clutterCenterZ)>320)refreshGroundClutter(astronaut.position.x,astronaut.position.z);// Keep the close-up grass field stable; the world-wide grass layer covers distant terrain.
