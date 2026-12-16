@@ -590,9 +590,15 @@ const alonFrame=new THREE.Mesh(new THREE.SphereGeometry(habitatRadius*1.002,6,24
 // Existing uploaded tree assets are reused, but placement is now selected per local soil and moisture.
 const forestLoader=new GLTFLoader(),innerTreeModels={},animatedPlants=[],floraModelInfo={};
 forestLoader.setMeshoptDecoder(MeshoptDecoder);
-const worldModelQueue=[];let activeWorldModelLoads=0,worldModelsBackgroundEnabled=false;const MAX_WORLD_MODEL_LOADS=4;
+const worldModelQueue=[],worldModelCache=new Map();let activeWorldModelLoads=0,worldModelsBackgroundEnabled=false;
+ // Keep GLTF network/decoder work deliberately low; extra assets wait in the queue instead of
+ // competing with terrain generation and the first playable frames.
+ const MAX_WORLD_MODEL_LOADS=2;
 function loadWorldModel(file,label){
- return new Promise(resolve=>{worldModelQueue.push({file,label,resolve});pumpWorldModelQueue();});
+ if(worldModelCache.has(file))return worldModelCache.get(file);
+ const request=new Promise(resolve=>{worldModelQueue.push({file,label,resolve});pumpWorldModelQueue();});
+ worldModelCache.set(file,request);
+ return request;
 }
 function pumpWorldModelQueue(){
  while(activeWorldModelLoads<MAX_WORLD_MODEL_LOADS&&worldModelQueue.length){
