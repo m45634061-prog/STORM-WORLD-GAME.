@@ -1442,6 +1442,8 @@ function refreshGroundClutter(cx,cz){
  let placed=0,attempts=0;
  const token=++clutterRefreshToken;
  clutterCenterX=cx;clutterCenterZ=cz;
+ // The old bounding sphere may not contain the replacement patch while instances are being updated.
+ for(const field of [flowerPetals,flowerStems,flowerCenters])field.frustumCulled=false;
  const buildChunk=()=>{
   if(token!==clutterRefreshToken){resolve();return;}
   const stop=Math.min(flowerCapacity*4,attempts+180);
@@ -1474,7 +1476,7 @@ function refreshGroundClutter(cx,cz){
    if(field.instanceColor)field.instanceColor.needsUpdate=true;
   }
   if(attempts<flowerCapacity*4&&placed<flowerCapacity)requestAnimationFrame(buildChunk);
-  else{for(const field of [flowerPetals,flowerStems,flowerCenters]){field.count=placed;field.computeBoundingSphere();}resolve();}
+  else{for(const field of [flowerPetals,flowerStems,flowerCenters]){field.count=placed;field.computeBoundingSphere();field.frustumCulled=true;}resolve();}
  };
  // Keep the previous flower patch visible while the replacement is generated.
  requestAnimationFrame(buildChunk);
