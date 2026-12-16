@@ -913,41 +913,62 @@ const keys=new Set();let yaw=0,pitch=.12,vy=0,onGround=true;const playerVelocity
 function placePlayerAtSpawn(){astronaut.position.set(0,worldFloorAt(0,0)+.16,0);vy=0;onGround=true;playerVelocity.set(0,0,0);windVelocity.set(0,0,0);}
 placePlayerAtSpawn();
 // A living grass layer streams around the explorer, keeping the distant planetary terrain lightweight.
+// Textured grass tufts: three crossed vertical cards with a soft, tapered blade atlas.
+function createGrassTexture(){
+  const canvas=document.createElement('canvas');
+  canvas.width=128;canvas.height=128;
+  const ctx=canvas.getContext('2d');
+  ctx.clearRect(0,0,128,128);
+  for(let i=0;i<22;i++){
+    const startX=12+Math.random()*104;
+    const bladeHeight=48+Math.random()*76;
+    const bend=(Math.random()-.5)*34;
+    const halfWidth=2.2+Math.random()*2.8;
+    const tipX=startX+bend,tipY=128-bladeHeight;
+    const gradient=ctx.createLinearGradient(0,128,0,tipY);
+    gradient.addColorStop(0,'rgba(24,61,20,.98)');
+    gradient.addColorStop(.55,'rgba(49,112,35,.96)');
+    gradient.addColorStop(1,'rgba(111,177,67,.88)');
+    ctx.fillStyle=gradient;ctx.beginPath();
+    ctx.moveTo(startX-halfWidth,128);
+    ctx.quadraticCurveTo(startX+bend*.18-halfWidth*.35,128-bladeHeight*.48,tipX,tipY);
+    ctx.quadraticCurveTo(startX+bend*.18+halfWidth*.35,128-bladeHeight*.48,startX+halfWidth,128);
+    ctx.closePath();ctx.fill();
+  }
+  const texture=new THREE.CanvasTexture(canvas);
+  texture.colorSpace=THREE.SRGBColorSpace;
+  texture.wrapS=THREE.ClampToEdgeWrapping;texture.wrapT=THREE.ClampToEdgeWrapping;
+  texture.needsUpdate=true;
+  return texture;
+}
 const grassBladeGeometry=new THREE.BufferGeometry();
 {
-  const positions=[],indices=[];
-  // Five broader, tapered and gently curved blades make each instance read as a real grass tuft.
-  for(let blade=0;blade<5;blade++){
-    const angle=blade*Math.PI*2/5,cs=Math.cos(angle),sn=Math.sin(angle),base=positions.length/3;
-    const bend=.035+(blade%3)*.018;
-    const rows=[
-      [-.060,0,0,.060,0,0],
-      [-.076,.22,bend*.22,.076,.22,bend*.22],
-      [-.052,.46,bend*.62,.052,.46,bend*.62],
-      [-.008,.70,bend*1.35,.008,.70,bend*1.35]
-    ];
-    for(const row of rows){
-      for(let side=0;side<2;side++){
-        const x=row[side*3],y=row[side*3+1],z=row[side*3+2];
-        positions.push(x*cs-z*sn,y,x*sn+z*cs);
-      }
+  const positions=[],uvs=[],indices=[];
+  // Three intersecting cards (0, 60 and 120 degrees) keep each tuft full from every view.
+  for(let plane=0;plane<3;plane++){
+    const angle=plane*Math.PI/3,cs=Math.cos(angle),sn=Math.sin(angle),base=positions.length/3;
+    const w=.72,h=.86;
+    const corners=[[-w/2,0,0,0,0],[w/2,0,0,1,0],[-w/2,h,0,0,1],[w/2,h,0,1,1]];
+    for(const p of corners){
+      const x=p[0],z=p[2];
+      positions.push(x*cs-z*sn,p[1],x*sn+z*cs);
+      uvs.push(p[3],p[4]);
     }
-    for(let segment=0;segment<rows.length-1;segment++){
-      const a=base+segment*2,b=a+2;
-      indices.push(a,a+1,b,a+1,b+1,b);
-    }
+    indices.push(base,base+1,base+2,base+2,base+1,base+3);
   }
   grassBladeGeometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  grassBladeGeometry.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
   grassBladeGeometry.setIndex(indices);
-  grassBladeGeometry.setAttribute('color',new THREE.Float32BufferAttribute(new Array(positions.length).fill(1),3));
   grassBladeGeometry.computeVertexNormals();
 }
-// A lit, matte material lets the real day/night lighting darken the grass naturally.
-const grassMaterial=new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:1,metalness:0,side:THREE.DoubleSide});
+const grassMaterial=new THREE.MeshStandardMaterial({
+  map:createGrassTexture(),alphaTest:.42,transparent:false,
+  roughness:.88,metalness:0,side:THREE.DoubleSide
+});
 grassMaterial.onBeforeCompile=shader=>{
   shader.uniforms.uGrassTime={value:0};
   grassMaterial.userData.grassShader=shader;
-  shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nuniform float uGrassTime;');
+  shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\\nuniform float uGrassTime;');
   shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
   float grassWind = sin(uGrassTime*0.72 + instanceMatrix[3][0]*0.018 + instanceMatrix[3][2]*0.021);
   transformed.x += grassWind * transformed.y * 0.055;
