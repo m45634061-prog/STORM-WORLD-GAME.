@@ -1445,7 +1445,7 @@ for(const field of [flowerPetals,flowerStems,flowerCenters]){
  field.count=0;field.frustumCulled=true;field.castShadow=false;field.receiveShadow=false;scene.add(field);
 }
 const flowerDummy=new THREE.Object3D(),flowerStemDummy=new THREE.Object3D(),flowerCenterDummy=new THREE.Object3D();
-const flowerTint=new THREE.Color(),flowerPalette=[0xa66bd0,0xe4d8f2,0xe99ab7,0x9b83d8,0xf0d78c];
+const flowerTint=new THREE.Color(),flowerPalette=[0xa66bd0,0xe4d8f2,0xe99ab7,0x9b83d8,0xf0d78c,0xf4eee0,0xd98b62,0xc7d879];
 let clutterCenterX=Infinity,clutterCenterZ=Infinity,clutterSeed=58231,clutterRefreshToken=0;
 const clutterRandom=()=>{clutterSeed=(clutterSeed*1664525+1013904223)>>>0;return clutterSeed/4294967296;};
 function refreshGroundClutter(cx,cz){
@@ -1468,14 +1468,19 @@ function refreshGroundClutter(cx,cz){
    const shorelineWarp=Math.sin(x*.012+Math.sin(z*.009)*1.4)*1.05+Math.sin(z*.021-x*.008)*.48+Math.sin(x*.043+z*.037)*.16;
    const shoreDistance=Math.max(0,soil.height-INNER_WATER_LEVEL+shorelineWarp);
    if(shoreDistance<11.8)continue;
-   const bloomDensity=THREE.MathUtils.smoothstep(soil.moisture,.34,.76);
+   const moistureBloom=THREE.MathUtils.smoothstep(soil.moisture,.34,.76);
+   const bloomPatch=noise(x*.009+83,z*.009-41);
+   const bloomDensity=THREE.MathUtils.clamp(moistureBloom*THREE.MathUtils.lerp(.72,1.18,THREE.MathUtils.smoothstep(bloomPatch,.2,.8)),0,1);
    const bloom=noise(x*.026+117,z*.026-53);
    if(bloom<THREE.MathUtils.lerp(.64,.28,bloomDensity)||clutterRandom()>bloomDensity)continue;
    const scale=.72+clutterRandom()*.62,rotation=clutterRandom()*Math.PI*2;
    const y=baseLevel+.16+innerTerrainMeshHeightAt(x,z);
    flowerDummy.position.set(x,y,z);flowerDummy.rotation.set(0,rotation,0);flowerDummy.scale.setScalar(scale);flowerDummy.updateMatrix();
    flowerPetals.setMatrixAt(placed,flowerDummy.matrix);
-   flowerTint.setHex(flowerPalette[Math.floor(clutterRandom()*flowerPalette.length)]);
+   const colorRegion=noise(x*.006+149,z*.006-67);
+   const paletteBase=Math.floor(colorRegion*flowerPalette.length);
+   const paletteOffset=clutterRandom()<.22?1+Math.floor(clutterRandom()*2):0;
+   flowerTint.setHex(flowerPalette[(paletteBase+paletteOffset)%flowerPalette.length]);
    flowerPetals.setColorAt(placed,flowerTint);
    flowerStemDummy.position.set(x,y+.28*scale,z);flowerStemDummy.rotation.set(0,rotation,0);flowerStemDummy.scale.setScalar(scale);flowerStemDummy.updateMatrix();
    flowerStems.setMatrixAt(placed,flowerStemDummy.matrix);
