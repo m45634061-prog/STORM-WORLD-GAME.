@@ -619,7 +619,6 @@ for(let attempt=0,placed=0;attempt<7500&&placed<420;attempt++){
 // placed only on sufficiently deep lake-bed cells to keep every shoreline clear.
 const underwaterFiles=[
  // Soft vegetation and coral gardens.
- ['seagrass-patch.glb',720,18.0,6.0],
  ['kelp-forest-cluster.glb',22,13.0,2.0],
  ['coral-brain-round.glb',42,5.8,1.8],
  ['coral-branch.glb',42,6.8,2.0],
@@ -685,28 +684,75 @@ Promise.all(underwaterFiles.map(async entry=>{
   }
   if(deepCells.length>=4)lakeComponents.push(deepCells);
  }
- console.info('Detected separate lakes for seagrass:',lakeComponents.length);
+ console.info('Detected separate lakes for procedural seagrass:',lakeComponents.length);
+ // Replace tiny imported seagrass props with dense, lightweight procedural underwater meadows.
+ // One clump is a small group of curved blades; InstancedMesh keeps thousands of clumps inexpensive.
+ const bladePositions=[],bladeIndices=[];
+ const bladeDirections=5;
+ for(let blade=0;blade<bladeDirections;blade++){
+  const angle=blade*Math.PI*2/bladeDirections+(blade%2)*.22;
+  const dx=Math.cos(angle),dz=Math.sin(angle),sideX=-dz,sideZ=dx;
+  const base=blade*8;
+  for(let segment=0;segment<4;segment++){
+   const t=segment/3,y=t*1.75;
+   const bend=t*t*.48;
+   const halfWidth=(.105*(1-t*.88));
+   const cx=dx*bend,cz=dz*bend;
+   bladePositions.push(cx-sideX*halfWidth,y,cz-sideZ*halfWidth,cx+sideX*halfWidth,y,cz+sideZ*halfWidth);
+  }
+  for(let segment=0;segment<3;segment++){
+   const a=base+segment*2,b=a+1,d=a+2,e=a+3;
+   bladeIndices.push(a,d,b,b,d,e);
+  }
+ }
+ const seagrassGeometry=new THREE.BufferGeometry();
+ seagrassGeometry.setAttribute('position',new THREE.Float32BufferAttribute(bladePositions,3));
+ seagrassGeometry.setIndex(bladeIndices);seagrassGeometry.computeVertexNormals();
+ const seagrassMaterial=new THREE.MeshStandardMaterial({color:0x4f9b58,roughness:.82,metalness:0,side:THREE.DoubleSide});
+ let totalGrassClumps=0;
+ const grassDummy=new THREE.Object3D();
+ for(let lakeIndex=0;lakeIndex<lakeComponents.length;lakeIndex++){
+  const deepCells=lakeComponents[lakeIndex];
+  const clumpCount=Math.min(1800,Math.max(120,deepCells.length*5));
+  const meadow=new THREE.InstancedMesh(seagrassGeometry,seagrassMaterial,clumpCount);
+  meadow.name='Procedural lake seagrass meadow '+(lakeIndex+1);
+  meadow.frustumCulled=false;
+  for(let i=0;i<clumpCount;i++){
+   let x=0,z=0,terrain=null,valid=false;
+   for(let attempt=0;attempt<18;attempt++){
+    const cell=deepCells[Math.floor(rand()*deepCells.length)];
+    x=cell.x+(rand()-.5)*lakeCellStep*.92;
+    z=cell.z+(rand()-.5)*lakeCellStep*.92;
+    terrain=sampleInnerTerrain(x,z);
+    if(INNER_WATER_LEVEL-terrain.height>=2.2){valid=true;break;}
+   }
+   if(!valid)continue;
+   grassDummy.position.set(x,terrain.height+.045,z);
+   grassDummy.rotation.set((rand()-.5)*.12,rand()*Math.PI*2,(rand()-.5)*.12);
+   const scale=.72+rand()*.78;
+   grassDummy.scale.set(scale,scale*(.78+rand()*.58),scale);
+   grassDummy.updateMatrix();
+   meadow.setMatrixAt(i,grassDummy.matrix);
+   const shade=.78+rand()*.42;
+   meadow.setColorAt(i,new THREE.Color().setRGB(.22*shade,.52*shade,.29*shade));
+   totalGrassClumps++;
+  }
+  meadow.instanceMatrix.needsUpdate=true;
+  if(meadow.instanceColor)meadow.instanceColor.needsUpdate=true;
+  habitatRoot.add(meadow);
+ }
+ console.info('Procedural underwater seagrass clumps:',totalGrassClumps);
  for(const [file,count,targetHeight,minDepth] of underwaterFiles){
   const source=models[file],bounds=info[file];
   if(!source||!bounds)continue;
   let placed=0;
-  const seagrassLakeMode=file.includes('seagrass');
-  const lakeTargets=seagrassLakeMode?lakeComponents.map(()=>200):null;
-  const placementJobs=seagrassLakeMode?lakeComponents.flatMap((cells,lakeIndex)=>Array.from({length:lakeTargets[lakeIndex]},()=>({cells,lakeIndex}))):null;
-  const attemptsLimit=seagrassLakeMode?placementJobs.length:count*220;
-  for(let attempt=0;attempt<attemptsLimit&&placed<(seagrassLakeMode?placementJobs.length:count);attempt++){
-   let x,z;
-   if(seagrassLakeMode){
-    const job=placementJobs[attempt],cell=job.cells[Math.floor(rand()*job.cells.length)];
-    x=cell.x+(rand()-.5)*lakeCellStep*.72;z=cell.z+(rand()-.5)*lakeCellStep*.72;
-   }else{
-    const angle=rand()*Math.PI*2,radius=110+Math.sqrt(rand())*(habitatRadius-190);
-    x=Math.cos(angle)*radius;z=Math.sin(angle)*radius;
-   }
+  for(let attempt=0;attempt<count*220&&placed<count;attempt++){
+   const angle=rand()*Math.PI*2,radius=110+Math.sqrt(rand())*(habitatRadius-190);
+   const x=Math.cos(angle)*radius,z=Math.sin(angle)*radius;
    const terrain=sampleInnerTerrain(x,z),depth=INNER_WATER_LEVEL-terrain.height;
    if(depth<minDepth||terrain.height>INNER_WATER_LEVEL-1.4)continue;
    const large=/arch|cave|pillar|reef-rock|bubble-vent/.test(file);
-   const spacing=large?42: file.includes('seagrass')?1.8: file.includes('kelp')?16:11;
+   const spacing=large?42:file.includes('kelp')?16:11;
    let crowded=false;
    for(let j=0;j<occupied.length;j++){
     const dx=x-occupied[j].x,dz=z-occupied[j].z;
@@ -716,7 +762,7 @@ Promise.all(underwaterFiles.map(async entry=>{
    const desiredSize=targetHeight*(.88+rand()*.30);
    // Large stone arches and cave mouths deliberately break the lake surface;
    // corals and seagrass remain fully underwater.
-   const scale=(large||seagrassLakeMode)?desiredSize/bounds.maxDimension:Math.min(desiredSize/bounds.maxDimension,Math.max(1,depth-.55)*.88/bounds.height);
+   const scale=large?desiredSize/bounds.maxDimension:Math.min(desiredSize/bounds.maxDimension,Math.max(1,depth-.55)*.88/bounds.height);
    const group=new THREE.Group(),model=source.clone(true);
    model.scale.setScalar(scale);
    model.position.set(-bounds.centerX*scale,-bounds.minY*scale,-bounds.centerZ*scale);
@@ -732,13 +778,11 @@ Promise.all(underwaterFiles.map(async entry=>{
    group.add(model);
    group.position.set(x,terrain.height+.035,z);
    group.rotation.y=rand()*Math.PI*2;
-   if(file.includes('seagrass')){group.rotation.z=(rand()-.5)*.10;group.rotation.x=(rand()-.5)*.08;}
    habitatRoot.add(group);
    occupied.push({x,z,spacing});
    placed++;
   }
-  if(seagrassLakeMode)console.info('Seagrass placement:',placed,'patches across',lakeComponents.length,'lakes (target 200 per lake)');
-  else if(placed<count)console.info('Underwater placement '+file+': '+placed+'/'+count);
+  if(placed<count)console.info('Underwater placement '+file+': '+placed+'/'+count);
  }
 }).catch(error=>console.warn('Underwater habitat loading failed',error));
 
