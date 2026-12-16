@@ -604,7 +604,7 @@ function forestSpeciesAt(x,z,moisture){
  if(patch<.82)return 'autumn-tree.glb';
  return 'oak-tree.glb';
 }
-for(let attempt=0,placed=0;attempt<18000&&placed<1100;attempt++){
+for(let attempt=0,placed=0;attempt<10000&&placed<600;attempt++){
  const angle=floraRandom()*Math.PI*2,radius=190+Math.pow(floraRandom(),1.12)*(habitatRadius-260),x=Math.cos(angle)*radius,z=Math.sin(angle)*radius;
  const terrain=sampleInnerTerrain(x,z);
  if(terrain.height<0||terrain.height>42)continue;
@@ -642,10 +642,19 @@ for(let attempt=0,placed=0;attempt<18000&&placed<1100;attempt++){
  model.scale.setScalar(scale);model.position.y=-info.minY*scale;
  model.traverse(node=>{if(node.isMesh){node.castShadow=false;node.receiveShadow=false;}});
  // Natural variation: a minority of trees grow with a visible lean, in different directions.
- if(!file.includes('cactus')&&!file.includes('tumbleweed')&&floraRandom()<.34){
-  const lean=(.075+floraRandom()*.17)*(floraRandom()<.5?-1:1);
-  model.rotation.z=lean;
-  model.rotation.x=(floraRandom()-.5)*.12;
+ if(!file.includes('cactus')&&!file.includes('tumbleweed')){
+  const style=floraRandom();
+  if(style<.28){
+   const lean=(.09+floraRandom()*.16)*(floraRandom()<.5?-1:1);
+   model.rotation.z=lean;
+   model.rotation.x=(floraRandom()-.5)*.14;
+  }else if(style<.38){
+   // A few trees have a distinctive arching, swing-like silhouette.
+   const bend=(.30+floraRandom()*.12)*(floraRandom()<.5?-1:1);
+   model.rotation.z=bend;
+   model.rotation.x=(floraRandom()-.5)*.10;
+   model.scale.multiplyScalar(1.04);
+  }
  }
  plant.add(model);plant.position.set(x,terrain.height,z);plant.rotation.y=floraRandom()*Math.PI*2;
  // One woodland tree gets a small hanging wooden swing as a quiet environmental detail.
@@ -859,7 +868,7 @@ function updateFloraVisibility(time){
  // Keep nearby GLTF vegetation detailed, but skip rendering distant multi-mesh tree models.
  if(time-lastFloraVisibilityUpdate<.25)return;
  lastFloraVisibilityUpdate=time;
- const px=astronaut.position.x,pz=astronaut.position.z,rangeSq=1500*1500;
+ const px=astronaut.position.x,pz=astronaut.position.z,rangeSq=850*850;
  for(let i=0;i<animatedPlants.length;i++){
   const plant=animatedPlants[i],dx=plant.position.x-px,dz=plant.position.z-pz;
   plant.visible=dx*dx+dz*dz<rangeSq;
@@ -869,7 +878,7 @@ function updateWindAnimation(time){
  // Animate only nearby vegetation at 10 Hz; distant trees remain static.
  if(time-lastWindUpdate<.1)return;
  const dt=lastWindUpdate<0?0:Math.min(time-lastWindUpdate,.15);lastWindUpdate=time;
- const px=astronaut.position.x,pz=astronaut.position.z,rangeSq=1000*1000;
+ const px=astronaut.position.x,pz=astronaut.position.z,rangeSq=420*420;
  for(let i=0;i<animatedPlants.length;i++){
   const plant=animatedPlants[i],dx=plant.position.x-px,dz=plant.position.z-pz;
   if(dx*dx+dz*dz>rangeSq)continue;
@@ -1041,7 +1050,7 @@ const grassPalette=[0xffffff];
 
 // World-wide meadow layer: this is generated once across the complete habitat,
 // not streamed around the astronaut. The local field below adds close-up detail.
-const worldGrassCapacity=320000;
+const worldGrassCapacity=90000;
 const worldGrassField=new THREE.InstancedMesh(grassBladeGeometry,grassMaterial,worldGrassCapacity);
 worldGrassField.name='World-wide grass excluding desert biomes';
 worldGrassField.frustumCulled=false;worldGrassField.castShadow=false;worldGrassField.receiveShadow=false;
@@ -1051,7 +1060,7 @@ const worldGrassRandom=()=>{worldGrassSeed=(worldGrassSeed*1664525+1013904223)>>
 function buildWorldGrass(){
  worldGrassField.visible=true;
  let placed=0;
- for(let attempt=0;attempt<900000&&placed<worldGrassCapacity;attempt++){
+ for(let attempt=0;attempt<260000&&placed<worldGrassCapacity;attempt++){
   const angle=worldGrassRandom()*Math.PI*2;
   const radius=Math.sqrt(worldGrassRandom())*(habitatRadius-28);
   const x=Math.cos(angle)*radius,z=Math.sin(angle)*radius;
