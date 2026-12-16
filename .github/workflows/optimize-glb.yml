@@ -30,7 +30,7 @@ jobs:
           while IFS= read -r -d '' file; do
             tmp="${file%.glb}.meshopt.tmp.glb"
             before=$(stat -c%s "$file")
-            npx --yes @gltf-transform/cli@4.5.1 meshopt "$file" "$tmp" --target size
+            npx --yes @gltf-transform/cli@4.5.1 meshopt "$file" "$tmp" --level high
             after=$(stat -c%s "$tmp")
             if [ "$after" -lt "$before" ]; then
               mv "$tmp" "$file"
