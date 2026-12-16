@@ -1023,27 +1023,26 @@ habitatRoot.add(worldGrassField);
 let worldGrassSeed=912731;
 const worldGrassRandom=()=>{worldGrassSeed=(worldGrassSeed*1664525+1013904223)>>>0;return worldGrassSeed/4294967296;};
 function buildWorldGrass(){
- worldGrassField.visible=false;
- return;
+ worldGrassField.visible=true;
  let placed=0;
- for(let attempt=0;attempt<1250000&&placed<worldGrassCapacity;attempt++){
+ for(let attempt=0;attempt<900000&&placed<worldGrassCapacity;attempt++){
   const angle=worldGrassRandom()*Math.PI*2;
   const radius=Math.sqrt(worldGrassRandom())*(habitatRadius-28);
   const x=Math.cos(angle)*radius,z=Math.sin(angle)*radius;
   const soil=sampleInnerTerrain(x,z);
   // Desert is deliberately excluded; water, beaches and bare high rock stay clear too.
   // Cover every visible green and savanna region; exclude only genuinely dry desert.
-  if(soil.height<INNER_WATER_LEVEL+1.65||soil.height>34||soil.moisture<.30)continue;
+  if(soil.height<INNER_WATER_LEVEL+1.65||soil.height>34||soil.moisture<.17)continue;
   const shorelineWarp=Math.sin(x*.012+Math.sin(z*.009)*1.4)*1.05+Math.sin(z*.021-x*.008)*.48+Math.sin(x*.043+z*.037)*.16;
   const shoreDistance=Math.max(0,soil.height-INNER_WATER_LEVEL+shorelineWarp);
   if(soil.height<INNER_WATER_LEVEL+14.5&&shoreDistance<11.8)continue;
   const patchNoise=noise(x*.018+37,z*.018-91);
   if(patchNoise<.004)continue;
   // Density ramps up across the green transition, not just in deep-green forest.
-  const climateDensity=THREE.MathUtils.smoothstep(soil.moisture,.24,.39);
-  const shoreDensity=THREE.MathUtils.lerp(1.0,.58,THREE.MathUtils.smoothstep(shoreDistance,12,40));
-  const mountainDensity=1-THREE.MathUtils.smoothstep(soil.height,18,36)*.78;
-  const density=THREE.MathUtils.clamp(climateDensity*shoreDensity*mountainDensity*.92,0,1);
+  const climateDensity=THREE.MathUtils.smoothstep(soil.moisture,.16,.29);
+  const shoreDensity=THREE.MathUtils.lerp(1.0,.62,THREE.MathUtils.smoothstep(shoreDistance,12,40));
+  const mountainDensity=1-THREE.MathUtils.smoothstep(soil.height,18,36)*.72;
+  const density=THREE.MathUtils.clamp(climateDensity*shoreDensity*mountainDensity*1.08,0,1);
   if(worldGrassRandom()>density)continue;
   const h=.62+Math.pow(worldGrassRandom(),.72)*.82;
   const w=2.15+worldGrassRandom()*2.15;
