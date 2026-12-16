@@ -713,11 +713,9 @@ Promise.all(underwaterFiles.map(async entry=>{
  const grassDummy=new THREE.Object3D();
  for(let lakeIndex=0;lakeIndex<lakeComponents.length;lakeIndex++){
   const deepCells=lakeComponents[lakeIndex];
-  const clumpCount=Math.min(1800,Math.max(120,deepCells.length*5));
-  const meadow=new THREE.InstancedMesh(seagrassGeometry,seagrassMaterial,clumpCount);
-  meadow.name='Procedural lake seagrass meadow '+(lakeIndex+1);
-  meadow.frustumCulled=false;
-  for(let i=0;i<clumpCount;i++){
+  const targetClumps=Math.min(1600,Math.max(120,deepCells.length*8));
+  const placements=[];
+  for(let i=0;i<targetClumps;i++){
    let x=0,z=0,terrain=null,valid=false;
    for(let attempt=0;attempt<18;attempt++){
     const cell=deepCells[Math.floor(rand()*deepCells.length)];
@@ -727,21 +725,28 @@ Promise.all(underwaterFiles.map(async entry=>{
     if(INNER_WATER_LEVEL-terrain.height>=2.2){valid=true;break;}
    }
    if(!valid)continue;
+   const depth=INNER_WATER_LEVEL-terrain.height;
+   const scale=.72+rand()*.78;
    grassDummy.position.set(x,terrain.height+.045,z);
    grassDummy.rotation.set((rand()-.5)*.12,rand()*Math.PI*2,(rand()-.5)*.12);
-   const scale=.72+rand()*.78;
-   grassDummy.scale.set(scale,scale*(.78+rand()*.58),scale);
+   grassDummy.scale.set(scale,Math.min(scale*(.78+rand()*.58),depth*.72/1.75),scale);
    grassDummy.updateMatrix();
-   meadow.setMatrixAt(i,grassDummy.matrix);
-   const shade=.78+rand()*.42;
+   placements.push({matrix:grassDummy.matrix.clone(),shade:.78+rand()*.42});
+  }
+  if(!placements.length)continue;
+  const meadow=new THREE.InstancedMesh(seagrassGeometry,seagrassMaterial,placements.length);
+  meadow.name='Procedural lake seagrass meadow '+(lakeIndex+1);
+  meadow.frustumCulled=false;
+  for(let i=0;i<placements.length;i++){
+   meadow.setMatrixAt(i,placements[i].matrix);
+   const shade=placements[i].shade;
    meadow.setColorAt(i,new THREE.Color().setRGB(.22*shade,.52*shade,.29*shade));
-   totalGrassClumps++;
   }
   meadow.instanceMatrix.needsUpdate=true;
   if(meadow.instanceColor)meadow.instanceColor.needsUpdate=true;
   habitatRoot.add(meadow);
+  totalGrassClumps+=placements.length;
  }
- console.info('Procedural underwater seagrass clumps:',totalGrassClumps);
  for(const [file,count,targetHeight,minDepth] of underwaterFiles){
   const source=models[file],bounds=info[file];
   if(!source||!bounds)continue;
