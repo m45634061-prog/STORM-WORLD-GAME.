@@ -603,7 +603,7 @@ function forestSpeciesAt(x,z,moisture){
  if(patch<.82)return 'autumn-tree.glb';
  return 'oak-tree.glb';
 }
-for(let attempt=0,placed=0;attempt<7500&&placed<420;attempt++){
+for(let attempt=0,placed=0;attempt<18000&&placed<1100;attempt++){
  const angle=floraRandom()*Math.PI*2,radius=190+Math.pow(floraRandom(),1.12)*(habitatRadius-260),x=Math.cos(angle)*radius,z=Math.sin(angle)*radius;
  const terrain=sampleInnerTerrain(x,z);
  if(terrain.height<0||terrain.height>42)continue;
@@ -616,7 +616,7 @@ for(let attempt=0,placed=0;attempt<7500&&placed<420;attempt++){
  const savannaBlend=Math.max(.02,1-desertBlend-forestBlend);
  const shorelineWarp=Math.sin(x*.012+Math.sin(z*.009)*1.4)*1.05+Math.sin(z*.021-x*.008)*.48+Math.sin(x*.043+z*.037)*.16;
  const shoreDistance=Math.max(0,terrain.height-INNER_WATER_LEVEL+shorelineWarp);
- const shoreDensity=THREE.MathUtils.smoothstep(shoreDistance,12,36);
+ const shoreDensity=THREE.MathUtils.smoothstep(shoreDistance,3.5,18);
  const treeDensity=(.055+.34*THREE.MathUtils.smoothstep(moisture,.25,.76))*(1-mountainBlend*.55)*shoreDensity;
  if(floraRandom()>treeDensity)continue;
  const mountainWeight=mountainBlend;
