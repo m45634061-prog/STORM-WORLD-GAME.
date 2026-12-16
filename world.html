@@ -1033,10 +1033,12 @@ grassMaterial.onBeforeCompile=shader=>{
  shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
  vBladeHeight=clamp(transformed.y,0.0,1.0);
  float phase=uGrassTime*(.78+fract(instanceMatrix[3][0]*.017)*.22)+instanceMatrix[3][0]*.021+instanceMatrix[3][2]*.026;
- float broadGust=sin(phase*.42)+.28*sin(phase*.91+instanceMatrix[3][2]*.011);
+ float broadGust=sin(phase*.34+sin(phase*.17)*.32)+.38*sin(phase*.83+instanceMatrix[3][2]*.011);
+ float fineRipple=sin(phase*1.7+instanceMatrix[3][0]*.043+instanceMatrix[3][2]*.037);
  float bladeTip=vBladeHeight*vBladeHeight;
- transformed.x+=broadGust*bladeTip*.145;
- transformed.z+=cos(phase*.67+instanceMatrix[3][2]*.018)*bladeTip*.092;`);
+ float sway=bladeTip*(.24*broadGust+.055*fineRipple);
+ transformed.x+=sway;
+ transformed.z+=bladeTip*(.17*cos(phase*.58+instanceMatrix[3][2]*.018)+.045*fineRipple);`);
  shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying float vBladeHeight;');
  // Vertex colors provide the full base-to-tip gradient; no extra fragment tint is needed.
 };
@@ -1104,7 +1106,7 @@ function refreshGrassField(cx,cz){
  let placed=0;
  // Uneven meadow patches: many small clusters overlap, leaving natural breathing spaces.
  for(let cluster=0;cluster<1100&&placed<grassCapacity;cluster++){
-  const a=grassRandom()*Math.PI*2,r=Math.sqrt(grassRandom())*220;
+  const a=grassRandom()*Math.PI*2,r=Math.sqrt(grassRandom())*360;
   const clusterX=cx+Math.cos(a)*r,clusterZ=cz+Math.sin(a)*r;
   const clusterSize=20+Math.floor(grassRandom()*24);
   for(let blade=0;blade<clusterSize&&placed<grassCapacity;blade++){
@@ -1127,11 +1129,11 @@ function refreshGrassField(cx,cz){
    if(grassRandom()>grassDensity||patchNoise<.004)continue;
    // Close-up grass stays full-sized; distant blades gently shrink into the green ground cover.
    const distanceFromExplorer=Math.hypot(x-cx,z-cz);
-   const distanceFade=1-THREE.MathUtils.smoothstep(distanceFromExplorer,145,220);
+   const distanceFade=1-THREE.MathUtils.smoothstep(distanceFromExplorer,235,360);
    if(distanceFade<.035||grassRandom()>THREE.MathUtils.lerp(.12,1,distanceFade))continue;
-   const naturalScale=.80+grassRandom()*.50;
-    const height=naturalScale*THREE.MathUtils.lerp(.24,1,distanceFade);
-    const width=(1.45+grassRandom()*.72)*naturalScale*THREE.MathUtils.lerp(.48,1,distanceFade);
+   const naturalScale=1.05+grassRandom()*.62;
+    const height=naturalScale*THREE.MathUtils.lerp(.38,1,distanceFade);
+    const width=(1.85+grassRandom()*.95)*naturalScale*THREE.MathUtils.lerp(.62,1,distanceFade);
    const rotation=grassRandom()*Math.PI*2;
    grassDummy.position.set(x,innerTerrainMeshHeightAt(x,z)+.045,z);
    grassDummy.rotation.set((grassRandom()-.5)*.34,rotation,(grassRandom()-.5)*.38);
@@ -1241,7 +1243,7 @@ document.addEventListener('keyup',e=>keys.delete(e.code));
 $('rocket').addEventListener('click',()=>{if(launchState)return;$('rocket').disabled=true;$('rocket').textContent='🚀 الصاروخ يغادر الغلاف الجوي...';launchVehicle.visible=true;launchFlame.visible=true;launchState={elapsed:0,startY:launchVehicle.position.y,baseFog:scene.fog.density};if(document.pointerLockElement===renderer.domElement)document.exitPointerLock();});
 function animate(){requestAnimationFrame(animate);const dt=Math.min(timer.getDelta(),.05),state=clock.update(dt);const storm=weather.update(dt,state);for(const wm of waterMaterials){wm.uniforms.uTime.value=clock.elapsed;if(wm.uniforms.uCamera)wm.uniforms.uCamera.value.copy(camera.position);if(wm.uniforms.uCamPos)wm.uniforms.uCamPos.value.copy(camera.position);}crystalWaterNormal.offset.x=(clock.elapsed*.16)%1;crystalWaterNormal.offset.y=(clock.elapsed*.12)%1;const lakeShader=innerWaterMaterial.userData.lakeShader;if(lakeShader){lakeShader.uniforms.uLakeTime.value=clock.elapsed;const gh=clock.gameHour;const night=THREE.MathUtils.clamp(1-THREE.MathUtils.smoothstep(gh,5,8)+THREE.MathUtils.smoothstep(gh,17,20),0,1);lakeShader.uniforms.uLakeNight.value=night;}
 for(const material of flowerWindMaterials){const flowerShader=material.userData.flowerShader;if(flowerShader)flowerShader.uniforms.uFlowerTime.value=clock.elapsed;}const grassShader=grassMaterial.userData.grassShader;if(grassShader)grassShader.uniforms.uGrassTime.value=clock.elapsed;
-if(Math.hypot(astronaut.position.x-clutterCenterX,astronaut.position.z-clutterCenterZ)>150)refreshGroundClutter(astronaut.position.x,astronaut.position.z);if(Math.hypot(astronaut.position.x-grassCenterX,astronaut.position.z-grassCenterZ)>100)refreshGrassField(astronaut.position.x,astronaut.position.z);
+if(Math.hypot(astronaut.position.x-clutterCenterX,astronaut.position.z-clutterCenterZ)>150)refreshGroundClutter(astronaut.position.x,astronaut.position.z);if(Math.hypot(astronaut.position.x-grassCenterX,astronaut.position.z-grassCenterZ)>160)refreshGrassField(astronaut.position.x,astronaut.position.z);
 updateFloraVisibility(clock.elapsed);
 updateWindAnimation(clock.elapsed);
 if(Math.floor(clock.elapsed)!==Math.floor(clock.elapsed-dt)){try{localStorage.setItem(KEY,JSON.stringify({elapsed:clock.elapsed,savedAt:Date.now()}));}catch(e){}}
