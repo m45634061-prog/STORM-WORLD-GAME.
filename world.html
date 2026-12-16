@@ -955,7 +955,7 @@ function placePlayerAtSpawn(){astronaut.position.set(0,worldFloorAt(0,0)+.16,0);
 placePlayerAtSpawn();
 // Procedural 3D meadow grass: clustered curved blades, streamed around the explorer.
 // One instanced draw call keeps the dense close-up meadow affordable.
-const grassCapacity=85000; // Fixed GPU budget; density is redistributed near the explorer.
+const grassCapacity=32000; // Bounded instanced GPU budget for smooth performance.
 const grassBladeGeometry=new THREE.BufferGeometry();
 {
  // Narrow, softly rounded leaf with a gentle S-curve and a subtly cupped surface.
@@ -994,6 +994,7 @@ const grassMaterial=new THREE.MeshStandardMaterial({
 grassMaterial.onBeforeCompile=shader=>{
  shader.uniforms.uGrassTime={value:0};grassMaterial.userData.grassShader=shader;
  shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nuniform float uGrassTime;\nvarying float vBladeHeight;');
+ shader.vertexShader=shader.vertexShader.replace('#include <defaultnormal_vertex>','#include <defaultnormal_vertex>\n transformedNormal=normalize(normalMatrix*vec3(0.0,1.0,0.0));');
  shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
  vBladeHeight=clamp(transformed.y,0.0,1.0);
  float phase=uGrassTime*(.78+fract(instanceMatrix[3][0]*.017)*.22)+instanceMatrix[3][0]*.021+instanceMatrix[3][2]*.026;
@@ -1068,10 +1069,10 @@ function refreshGrassField(cx,cz){
  grassSeed=(Math.floor(cx)*73856093^Math.floor(cz)*19349663^73821)>>>0;
  let placed=0;
  // Uneven meadow patches: many small clusters overlap, leaving natural breathing spaces.
- for(let cluster=0;cluster<3000&&placed<grassCapacity;cluster++){
+ for(let cluster=0;cluster<1100&&placed<grassCapacity;cluster++){
   const a=grassRandom()*Math.PI*2,r=Math.sqrt(grassRandom())*112;
   const clusterX=cx+Math.cos(a)*r,clusterZ=cz+Math.sin(a)*r;
-  const clusterSize=34+Math.floor(grassRandom()*38);
+  const clusterSize=20+Math.floor(grassRandom()*24);
   for(let blade=0;blade<clusterSize&&placed<grassCapacity;blade++){
    const ox=((grassRandom()+grassRandom()+grassRandom()+grassRandom())-2)*5.2;
    const oz=((grassRandom()+grassRandom()+grassRandom()+grassRandom())-2)*5.8;
@@ -1088,7 +1089,7 @@ function refreshGrassField(cx,cz){
    if(slopeX+slopeZ>4.2)continue;
    const patchNoise=noise(x*.018+37,z*.018-91);
    const climateDensity=THREE.MathUtils.smoothstep(soil.moisture,.20,.60);
-   const shoreDensity=THREE.MathUtils.smoothstep(shoreDistance,11.8,31);
+   const shoreDensity=1-THREE.MathUtils.smoothstep(shoreDistance,11.8,45)*.42;
    const mountainDensity=1-THREE.MathUtils.smoothstep(soil.height,18,36)*.78;
    const grassDensity=THREE.MathUtils.clamp(climateDensity*shoreDensity*mountainDensity*1.42,0,1);
    if(grassRandom()>grassDensity||patchNoise<.004)continue;
@@ -1097,7 +1098,7 @@ function refreshGrassField(cx,cz){
    const distanceFade=1-THREE.MathUtils.smoothstep(distanceFromExplorer,48,112);
    if(distanceFade<.035||grassRandom()>THREE.MathUtils.lerp(.12,1,distanceFade))continue;
    const naturalScale=.80+grassRandom()*.50;
-    const height=(.80+grassRandom()*.50)*naturalScale*THREE.MathUtils.lerp(.24,1,distanceFade);
+    const height=naturalScale*THREE.MathUtils.lerp(.24,1,distanceFade);
     const width=(1.45+grassRandom()*.72)*naturalScale*THREE.MathUtils.lerp(.48,1,distanceFade);
    const rotation=grassRandom()*Math.PI*2;
    grassDummy.position.set(x,innerTerrainMeshHeightAt(x,z)+.045,z);
