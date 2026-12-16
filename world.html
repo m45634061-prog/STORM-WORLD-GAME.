@@ -24,7 +24,7 @@ import {createTempestasStarfield} from './js/planet/Starfield.js';
 const $=id=>document.getElementById(id),KEY='storm-world-tempestas-clock-v2',SIZE_X=1000000,SIZE_Z=500000,HALF_X=SIZE_X/2,HALF_Z=SIZE_Z/2;
 addEventListener('error',e=>{$('error').style.display='block';$('error').textContent='خطأ في عالم السطح: '+e.message;});
 addEventListener('unhandledrejection',e=>{$('error').style.display='block';$('error').textContent='تعذّر تحميل مكوّن: '+(e.reason?.message||e.reason);});
-const renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance',logarithmicDepthBuffer:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.0));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;renderer.shadowMap.enabled=false;document.body.appendChild(renderer.domElement);
+const renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance',logarithmicDepthBuffer:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.0));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.06;renderer.shadowMap.enabled=false;document.body.appendChild(renderer.domElement);
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x302538);scene.fog=new THREE.FogExp2(0x49303e,.000009);
 const camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,1,4000000);
 
@@ -281,7 +281,7 @@ function hash(x,z){const n=Math.sin(x*127.1+z*311.7+19.19)*43758.5453;return n-M
 function noise(x,z){const ix=Math.floor(x),iz=Math.floor(z),fx=x-ix,fz=z-iz,sx=fx*fx*(3-2*fx),sz=fz*fz*(3-2*fz),a=hash(ix,iz),b=hash(ix+1,iz),c=hash(ix,iz+1),d=hash(ix+1,iz+1);return THREE.MathUtils.lerp(THREE.MathUtils.lerp(a,b,sx),THREE.MathUtils.lerp(c,d,sx),sz);}
 function heightAt(x,z){const [land,green,plateau]=sampleGeography(x,z),macro=(noise(x*.000045+31,z*.000045-17)-.5)*520,regional=(noise(x*.00022-9,z*.00022+14)-.5)*145,detail=(noise(x*.00095+72,z*.00095+4)-.5)*28,ridges=Math.pow(1-Math.abs(noise(x*.00011-21,z*.00011+39)*2-1),3)*95,continentalHeight=THREE.MathUtils.clamp(45+macro+regional+detail+ridges+plateau*145,12,1150),coast=smoothRange(.08,.92,land),oceanHeight=-58+(noise(x*.00008,z*.00008)-.5)*8;return THREE.MathUtils.lerp(oceanHeight,continentalHeight,coast);}
 const habitatRadius=2600,habitatBaseHeight=heightAt(0,0),segX=384,segZ=192,pos=[],col=[],uv=[],idx=[];
-for(let iz=0;iz<=segZ;iz++){const z=-HALF_Z+SIZE_Z*iz/segZ;for(let ix=0;ix<=segX;ix++){const x=-HALF_X+SIZE_X*ix/segX,y=Math.hypot(x,z)<habitatRadius?habitatBaseHeight:heightAt(x,z),[land,green,plateau]=sampleGeography(x,z),variation=noise(x*.0007+12,z*.0007-8),ocean=new THREE.Color(0x183b4b).lerp(new THREE.Color(0x285566),variation*.65),continent=new THREE.Color(0x66503b).lerp(new THREE.Color(0x5e9e43),green*.98).lerp(new THREE.Color(0x817f72),plateau*.82),elevation=THREE.MathUtils.clamp((y-120)/950,0,.72);continent.lerp(new THREE.Color(0xaaa9a2),elevation);const c=ocean.lerp(continent,smoothRange(.08,.92,land));pos.push(x,y,z);col.push(c.r,c.g,c.b);uv.push(x/48,z/48);}}
+for(let iz=0;iz<=segZ;iz++){const z=-HALF_Z+SIZE_Z*iz/segZ;for(let ix=0;ix<=segX;ix++){const x=-HALF_X+SIZE_X*ix/segX,y=Math.hypot(x,z)<habitatRadius?habitatBaseHeight:heightAt(x,z),[land,green,plateau]=sampleGeography(x,z),variation=noise(x*.0007+12,z*.0007-8),ocean=new THREE.Color(0x183b4b).lerp(new THREE.Color(0x285566),variation*.65),continent=new THREE.Color(0x66503b).lerp(new THREE.Color(0x568d3d),green*.98).lerp(new THREE.Color(0x817f72),plateau*.82),elevation=THREE.MathUtils.clamp((y-120)/950,0,.72);continent.lerp(new THREE.Color(0xaaa9a2),elevation);const c=ocean.lerp(continent,smoothRange(.08,.92,land));pos.push(x,y,z);col.push(c.r,c.g,c.b);uv.push(x/48,z/48);}}
 for(let z=0;z<segZ;z++)for(let x=0;x<segX;x++){const a=z*(segX+1)+x,b=a+1,c=a+segX+1,d=c+1;const cx=-HALF_X+SIZE_X*(x+.5)/segX,cz=-HALF_Z+SIZE_Z*(z+.5)/segZ;if(Math.hypot(cx,cz)<habitatRadius)continue;idx.push(a,c,b,b,c,d);}
 const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(col,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.setIndex(idx);geo.computeVertexNormals();
 // Seamless procedural micro-relief: low-contrast periodic noise avoids visible texture seams.
@@ -409,8 +409,8 @@ const shellCrown=new THREE.Mesh(new THREE.SphereGeometry(10,20,12),new THREE.Mes
 // THE YELLOW SHELL: continuous procedural terrain and climate-based flora.
 const habitatRoot=new THREE.Group();habitatRoot.position.set(0,baseLevel+.16,0);scene.add(habitatRoot);
 const INNER_COLORS={
- grass:new THREE.Color(0x5e9e43),
- savanna:new THREE.Color(0x5e9e43),desert:new THREE.Color(0x806044),
+ grass:new THREE.Color(0x568d3d),
+ savanna:new THREE.Color(0x568d3d),desert:new THREE.Color(0x806044),
  rock:new THREE.Color(0x6e6a66)
 };
 function pseudoNoise(x,z){return (Math.sin(x*.015)*Math.cos(z*.015)+Math.sin((x+z)*.008))*.5;}
@@ -1211,7 +1211,7 @@ const grassBladeGeometry=new THREE.BufferGeometry();
  grassBladeGeometry.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
  grassBladeGeometry.setIndex(indices);
  // Vertical foliage gradient: dark base, terrain-matched middle, sunlit tips.
- const baseColor=new THREE.Color(0x4b8234),midColor=new THREE.Color(0x5e9e43),tipColor=new THREE.Color(0x76ba59),bladeColors=[],bladeNormals=[];
+ const baseColor=new THREE.Color(0x426f2e),midColor=new THREE.Color(0x54883a),tipColor=new THREE.Color(0x68a34e),bladeColors=[],bladeNormals=[];
  for(let i=0;i<p.length;i+=3){
   const t=THREE.MathUtils.clamp(p[i+1],0,1);
   const c=t<.56?baseColor.clone().lerp(midColor,t/.56):midColor.clone().lerp(tipColor,(t-.56)/.44);
@@ -1338,7 +1338,7 @@ function refreshGrassField(cx,cz){
     const grassDensity=THREE.MathUtils.clamp(climateDensity*shoreDensity*mountainDensity*1.42,0,1);
     if(grassRandom()>grassDensity||patchNoise<.004)continue;
     const distanceFromExplorer=Math.hypot(x-cx,z-cz);
-    const distanceFade=1-THREE.MathUtils.smoothstep(distanceFromExplorer,235,360);
+    const distanceFade=1-THREE.MathUtils.smoothstep(distanceFromExplorer,220,410);
     if(distanceFade<.035||grassRandom()>THREE.MathUtils.lerp(.12,1,distanceFade))continue;
     const naturalScale=1.05+grassRandom()*.62;
     const height=naturalScale*THREE.MathUtils.lerp(.38,1,distanceFade)*.82;
@@ -1507,9 +1507,9 @@ scene.background.copy(atmosphereColors.nightSky).lerp(atmosphereColors.daySky,da
 scene.fog.color.copy(atmosphereColors.nightFog).lerp(atmosphereColors.dayFog,daylight);
 ambient.color.copy(atmosphereColors.nightAmbient).lerp(atmosphereColors.dayAmbient,daylight);
 ambient.groundColor.copy(atmosphereColors.nightGround).lerp(atmosphereColors.dayGround,daylight);
-ambient.intensity=THREE.MathUtils.lerp(.72,1.58,daylight);
+ambient.intensity=THREE.MathUtils.lerp(.72,1.48,daylight);
 sunLight.color.copy(atmosphereColors.nightSun).lerp(atmosphereColors.daySun,daylight);
-sunLight.intensity=THREE.MathUtils.lerp(.035,2.95,daylight);
+sunLight.intensity=THREE.MathUtils.lerp(.035,2.75,daylight);
 dustMaterial.color.copy(atmosphereColors.nightDust).lerp(atmosphereColors.dayDust,daylight);
 lightning.color.copy(atmosphereColors.nightBolt).lerp(atmosphereColors.dayBolt,daylight);
 sunDisc.position.copy(camera.position).addScaledVector(sunDir,85000);sunLight.position.copy(camera.position).addScaledVector(sunDir,7000);sunLight.target.position.copy(camera.position);
@@ -1517,7 +1517,7 @@ const planetMoon=new THREE.Vector3(1.65+.18*Math.cos(state.lunarPhase*Math.PI*2)
 moonDir.set(planetMoon.z,planetMoon.x,planetMoon.y).normalize();moonDisc.position.copy(camera.position).addScaledVector(moonDir,52000);moonLight.position.copy(camera.position).addScaledVector(moonDir,6800);moonLight.target.position.copy(camera.position);const moonAbove=THREE.MathUtils.smoothstep(moonDir.y,-.10,.28);moonLight.intensity=.82*nightMix*moonAbove;moonLight.color.set(0xb9c9ff);sky.position.copy(camera.position);
 const insideHabitat=Math.hypot(astronaut.position.x,astronaut.position.z)<habitatRadius-12;
 helmet.visible=!insideHabitat;visor.visible=!insideHabitat;suit.color.set(insideHabitat?0x82947c:0xd8ddd9);
-if(insideHabitat){scene.background.copy(atmosphereColors.nightSky).lerp(habitatDaySky,daylight);scene.fog.color.copy(atmosphereColors.nightFog).lerp(atmosphereColors.dayFog,daylight);scene.fog.density=.0000007;ambient.color.copy(atmosphereColors.nightAmbient).lerp(atmosphereColors.dayAmbient,daylight);ambient.groundColor.copy(atmosphereColors.nightGround).lerp(atmosphereColors.dayGround,daylight);ambient.intensity=THREE.MathUtils.lerp(.72,2.15,daylight);sunLight.color.copy(atmosphereColors.nightSun).lerp(atmosphereColors.daySun,daylight);sunLight.intensity=THREE.MathUtils.lerp(.035,2.85,daylight);habitatSun.intensity=THREE.MathUtils.lerp(.025,1.35,daylight);habitatSun.color.set(0xffffff).lerp(atmosphereColors.nightAmbient,nightMix);dustMaterial.opacity=0;lightning.intensity=0;}
+if(insideHabitat){scene.background.copy(atmosphereColors.nightSky).lerp(habitatDaySky,daylight);scene.fog.color.copy(atmosphereColors.nightFog).lerp(atmosphereColors.dayFog,daylight);scene.fog.density=.0000007;ambient.color.copy(atmosphereColors.nightAmbient).lerp(atmosphereColors.dayAmbient,daylight);ambient.groundColor.copy(atmosphereColors.nightGround).lerp(atmosphereColors.dayGround,daylight);ambient.intensity=THREE.MathUtils.lerp(.72,1.98,daylight);sunLight.color.copy(atmosphereColors.nightSun).lerp(atmosphereColors.daySun,daylight);sunLight.intensity=THREE.MathUtils.lerp(.035,2.68,daylight);habitatSun.intensity=THREE.MathUtils.lerp(.025,1.25,daylight);habitatSun.color.set(0xffffff).lerp(atmosphereColors.nightAmbient,nightMix);dustMaterial.opacity=0;lightning.intensity=0;}
 const stormPower=THREE.MathUtils.clamp(storm.stormIntensity||0,0,1),activeWaterSurface=lakeSwimming?baseLevel+.16+INNER_WATER_LEVEL:OCEAN_WATER_LEVEL+.045,underwaterView=inWater&&astronaut.position.y<activeWaterSurface-.25;
 scene.fog.density=underwaterView ? 0.0010 : (insideHabitat ? 0.0000007 : THREE.MathUtils.lerp(.00062,.00044,daylight)+stormPower*.00010);
 if(underwaterView){scene.fog.color.set(0x174f70);ambient.color.set(0x8acfe2);ambient.groundColor.set(0x174052);ambient.intensity=.78;}let outsideShield=Math.hypot(astronaut.position.x,astronaut.position.z)>shieldRadius-8,protectedByShield=!outsideShield;
