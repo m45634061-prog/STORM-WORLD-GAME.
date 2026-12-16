@@ -756,6 +756,89 @@ Promise.all(groundDetailFiles.map(async file=>{
  }
 }).catch(error=>console.warn('Ground detail loading failed',error));
 
+// Newly uploaded ecosystem assets: sparse, biome-aware placement keeps the world rich without flooding draw calls.
+(async()=>{
+ const additions=[
+  ['berry-bush.glb',10,2.4,.48,1,24],
+  ['birch-grove.glb',1,24,.62,2,30],
+  ['bracket-fungus.glb',8,.85,.58,1,28],
+  ['cave-entrance.glb',2,17,.30,8,38],
+  ['cliff-face.glb',2,22,.18,15,42],
+  ['clover-patch.glb',14,1.5,.52,1,20],
+  ['dandelion.glb',12,.75,.32,1,22],
+  ['foxglove.glb',8,1.7,.60,1,24],
+  ['glowing-mushroom-log.glb',3,5.5,.68,1,24],
+  ['jungle-tree.glb',5,13,.76,3,28],
+  ['moss-patch.glb',12,2.0,.62,1,26],
+  ['pebble-scatter.glb',10,2.2,.25,1,26],
+  ['poppy.glb',12,.85,.36,1,22],
+  ['puddle.glb',5,3.8,.58,1,20],
+  ['rock-ledge.glb',3,8.5,.22,10,42],
+  ['rocky-outcrop.glb',4,9.5,.20,9,44],
+  ['rose.glb',6,1.6,.58,1,22]
+ ];
+ let seed=602113;const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
+ const loaded=new Map();
+ // Load sequentially to avoid a burst of network, decode and GPU-upload work at startup.
+ for(const [file] of additions){
+  try{loaded.set(file,(await forestLoader.loadAsync('./models/'+file)).scene);}
+  catch(error){console.warn('Optional ecosystem asset unavailable:',file,error);}
+ }
+ for(const [file,count,targetSize,minMoisture,minHeight,maxHeight] of additions){
+  const source=loaded.get(file);if(!source)continue;
+  source.updateMatrixWorld(true);
+  const box=new THREE.Box3().setFromObject(source),size=new THREE.Vector3();box.getSize(size);
+  const maxDim=Math.max(size.x,size.y,size.z,.01),minY=box.min.y;
+  let placed=0;
+  for(let attempt=0;attempt<count*100&&placed<count;attempt++){
+   const angle=rand()*Math.PI*2,radius=90+Math.sqrt(rand())*(habitatRadius-145);
+   const x=Math.cos(angle)*radius,z=Math.sin(angle)*radius,soil=sampleInnerTerrain(x,z);
+   if(soil.height<minHeight||soil.height>maxHeight||soil.moisture<minMoisture)continue;
+   if(soil.height<INNER_WATER_LEVEL+1.5)continue;
+   const scale=targetSize*(.78+rand()*.38)/maxDim,model=source.clone(true);
+   model.scale.setScalar(scale);model.position.y=-minY*scale;model.rotation.y=rand()*Math.PI*2;
+   model.traverse(node=>{if(node.isMesh){node.castShadow=false;node.receiveShadow=false;}});
+   const prop=new THREE.Group();prop.add(model);
+   prop.position.set(x,innerTerrainMeshHeightAt(x,z)+.035,z);
+   prop.rotation.y=rand()*Math.PI*2;habitatRoot.add(prop);placed++;
+  }
+  console.info('Ecosystem asset placed',file,placed);
+ }
+ // Aquatic additions: sample genuine lake cells only; never put floating props on dry ground.
+ const aquatic=[
+  ['lily-pad.glb',8,2.4,1.0],
+  ['reed.glb',10,2.8,.25],
+  ['seaweed.glb',8,3.8,2.0]
+ ];
+ for(const [file,count,targetSize,minDepth] of aquatic){
+  let source;
+  try{source=(await forestLoader.loadAsync('./models/'+file)).scene;}
+  catch(error){console.warn('Optional aquatic asset unavailable:',file,error);continue;}
+  source.updateMatrixWorld(true);
+  const box=new THREE.Box3().setFromObject(source),size=new THREE.Vector3();box.getSize(size);
+  const maxDim=Math.max(size.x,size.y,size.z,.01),minY=box.min.y;
+  let placed=0;
+  for(let attempt=0;attempt<count*180&&placed<count;attempt++){
+   const angle=rand()*Math.PI*2,radius=80+Math.sqrt(rand())*(habitatRadius-130);
+   const x=Math.cos(angle)*radius,z=Math.sin(angle)*radius,soil=sampleInnerTerrain(x,z);
+   const depth=INNER_WATER_LEVEL-soil.height;
+   if(depth<minDepth)continue;
+   // Reeds favour the shallow margin; lily pads stay near the surface; seaweed needs deeper water.
+   if(file==='reed.glb'&&depth>3.8)continue;
+   if(file==='lily-pad.glb'&&depth>5.5)continue;
+   if(file==='seaweed.glb'&&depth<2.0)continue;
+   const scale=targetSize*(.78+rand()*.38)/maxDim,model=source.clone(true);
+   model.scale.setScalar(scale);model.position.y=-minY*scale;
+   model.rotation.y=rand()*Math.PI*2;
+   model.traverse(node=>{if(node.isMesh){node.castShadow=false;node.receiveShadow=false;}});
+   const prop=new THREE.Group();prop.add(model);
+   const y=file==='lily-pad.glb'?INNER_WATER_LEVEL+.10:innerTerrainMeshHeightAt(x,z)+.04;
+   prop.position.set(x,y,z);habitatRoot.add(prop);placed++;
+  }
+  console.info('Aquatic asset placed',file,placed);
+ }
+})().catch(error=>console.warn('Optional ecosystem placement failed',error));
+
 // Underwater lake life: models are normalized by their real GLB bounds, then models are normalized by their real GLB bounds, then
 // placed only on sufficiently deep lake-bed cells to keep every shoreline clear.
 const underwaterFiles=[
