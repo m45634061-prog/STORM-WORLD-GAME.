@@ -713,7 +713,8 @@ Promise.all(underwaterFiles.map(async entry=>{
  const grassDummy=new THREE.Object3D();
  for(let lakeIndex=0;lakeIndex<lakeComponents.length;lakeIndex++){
   const deepCells=lakeComponents[lakeIndex];
-  const targetClumps=Math.min(1600,Math.max(120,deepCells.length*8));
+  // Increase meadow coverage while keeping all blades batched in one InstancedMesh per lake.
+  const targetClumps=Math.min(3600,Math.max(240,deepCells.length*20));
   const placements=[];
   for(let i=0;i<targetClumps;i++){
    let x=0,z=0,terrain=null,valid=false;
@@ -726,7 +727,7 @@ Promise.all(underwaterFiles.map(async entry=>{
    }
    if(!valid)continue;
    const depth=INNER_WATER_LEVEL-terrain.height;
-   const scale=.72+rand()*.78;
+   const scale=.82+rand()*.88;
    grassDummy.position.set(x,terrain.height+.045,z);
    grassDummy.rotation.set((rand()-.5)*.12,rand()*Math.PI*2,(rand()-.5)*.12);
    grassDummy.scale.set(scale,Math.min(scale*(.78+rand()*.58),depth*.72/1.75),scale);
