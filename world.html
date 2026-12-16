@@ -636,7 +636,7 @@ Promise.all(underwaterFiles.map(async entry=>{
   source.updateMatrixWorld(true);
   const bounds=new THREE.Box3().setFromObject(source),size=new THREE.Vector3();
   bounds.getSize(size);
-  info[file]={height:Math.max(size.y,.01),minY:bounds.min.y,centerX:(bounds.min.x+bounds.max.x)*.5,centerZ:(bounds.min.z+bounds.max.z)*.5};
+  info[file]={height:Math.max(size.y,.01),maxDimension:Math.max(size.x,size.y,size.z,.01),minY:bounds.min.y,centerX:(bounds.min.x+bounds.max.x)*.5,centerZ:(bounds.min.z+bounds.max.z)*.5};
  }
  let seed=781239;
  const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
@@ -658,8 +658,8 @@ Promise.all(underwaterFiles.map(async entry=>{
     if(dx*dx+dz*dz<Math.pow(Math.max(spacing,occupied[j].spacing),2)){crowded=true;break;}
    }
    if(crowded)continue;
-   const desiredHeight=targetHeight*(.82+rand()*.36),maxSubmergedHeight=Math.max(1,depth-.55)*.88;
-   const scale=Math.min(desiredHeight,maxSubmergedHeight)/bounds.height;
+   const desiredSize=targetHeight*(.82+rand()*.36),maxSubmergedHeight=Math.max(1,depth-.55)*.88;
+   const scale=Math.min(desiredSize/bounds.maxDimension,maxSubmergedHeight/bounds.height);
    const group=new THREE.Group(),model=source.clone(true);
    model.scale.setScalar(scale);
    model.position.set(-bounds.centerX*scale,-bounds.minY*scale,-bounds.centerZ*scale);
