@@ -821,12 +821,22 @@ trackWorldBuild((async()=>{
    const x=Math.cos(angle)*radius,z=Math.sin(angle)*radius,soil=sampleInnerTerrain(x,z);
    if(soil.height<minHeight||soil.height>maxHeight||soil.moisture<minMoisture)continue;
    if(soil.height<INNER_WATER_LEVEL+1.5)continue;
+   // Caves and large rock formations belong on natural slopes, not arbitrary flat clearings.
+   const sampleStep=9;
+   const slopeX=(sampleInnerTerrain(x+sampleStep,z).height-sampleInnerTerrain(x-sampleStep,z).height)/(2*sampleStep);
+   const slopeZ=(sampleInnerTerrain(x,z+sampleStep).height-sampleInnerTerrain(x,z-sampleStep).height)/(2*sampleStep);
+   const slope=Math.hypot(slopeX,slopeZ);
+   const isCave=file==='cave-entrance.glb',isRock=file==='rocky-outcrop.glb'||file==='cliff-face.glb';
+   if(isCave&&(slope<.035||slope>.24))continue;
+   if(isRock&&(slope<.018||slope>.30))continue;
    const scale=targetSize*(.78+rand()*.38)/maxDim,model=source.clone(true);
    model.scale.setScalar(scale);model.position.y=-minY*scale;model.rotation.y=rand()*Math.PI*2;
    model.traverse(node=>{if(node.isMesh){node.castShadow=false;node.receiveShadow=false;}});
    const prop=new THREE.Group();prop.add(model);
    prop.position.set(x,innerTerrainMeshHeightAt(x,z)+.035,z);
-   prop.rotation.y=rand()*Math.PI*2;habitatRoot.add(prop);placed++;
+   // Point entrances and rock faces toward the downhill side of the local terrain.
+   prop.rotation.y=(isCave||isRock)?Math.atan2(-slopeX,-slopeZ):rand()*Math.PI*2;
+   habitatRoot.add(prop);placed++;
    if(placed%6===0)await new Promise(resolve=>requestAnimationFrame(resolve));
   }
   console.info('Ecosystem asset placed',file,placed);
