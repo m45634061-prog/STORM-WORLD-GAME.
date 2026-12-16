@@ -585,45 +585,6 @@ const alonFrame=new THREE.Mesh(new THREE.SphereGeometry(habitatRadius*1.002,6,24
  ];
 // All three previously added habitat buildings removed.
 // Existing uploaded tree assets are reused, but placement is now selected per local soil and moisture.
-// Spatially batch repeated static GLB props: one InstancedMesh per asset mesh and 240 m cell.
-const staticPropBatches=[];
-function addInstancedAssetBatch(source,placements,name){
- if(!source||!placements.length)return;
- source.updateMatrixWorld(true);
- const cells=new Map(),cellSize=240;
- for(const p of placements){
-  const cx=Math.floor(p.x/cellSize),cz=Math.floor(p.z/cellSize),key=cx+':'+cz;
-  if(!cells.has(key))cells.set(key,[]);
-  cells.get(key).push(p);
- }
- const entries=[];
- source.traverse(node=>{if(node.isMesh&&node.geometry&&node.material)entries.push(node);});
- const up=new THREE.Vector3(0,1,0);
- for(const [cellKey,cellPlacements] of cells){
-  let centerX=0,centerZ=0;
-  for(const p of cellPlacements){centerX+=p.x;centerZ+=p.z;}
-  centerX/=cellPlacements.length;centerZ/=cellPlacements.length;
-  for(let meshIndex=0;meshIndex<entries.length;meshIndex++){
-   const node=entries[meshIndex],batch=new THREE.InstancedMesh(node.geometry,node.material,cellPlacements.length);
-   batch.name=name+' '+cellKey+' mesh '+meshIndex;
-   batch.castShadow=false;batch.receiveShadow=false;batch.frustumCulled=true;
-   const rootMatrix=new THREE.Matrix4(),modelMatrix=new THREE.Matrix4(),finalMatrix=new THREE.Matrix4();
-   const position=new THREE.Vector3(),rootQuat=new THREE.Quaternion(),unitScale=new THREE.Vector3(1,1,1);
-   const modelPosition=new THREE.Vector3(),modelQuat=new THREE.Quaternion(),modelScale=new THREE.Vector3();
-   for(let i=0;i<cellPlacements.length;i++){
-    const p=cellPlacements[i];
-    position.set(p.x,p.y,p.z);rootQuat.setFromAxisAngle(up,p.yaw||0);rootMatrix.compose(position,rootQuat,unitScale);
-    modelPosition.set(p.offsetX||0,p.offsetY||0,p.offsetZ||0);modelQuat.setFromAxisAngle(up,p.modelYaw||0);modelScale.setScalar(p.scale);
-    modelMatrix.compose(modelPosition,modelQuat,modelScale);
-    finalMatrix.copy(rootMatrix).multiply(modelMatrix).multiply(node.matrixWorld);
-    batch.setMatrixAt(i,finalMatrix);
-   }
-   batch.count=cellPlacements.length;batch.instanceMatrix.needsUpdate=true;
-   batch.userData.cullX=centerX;batch.userData.cullZ=centerZ;
-   habitatRoot.add(batch);staticPropBatches.push(batch);
-  }
- }
-}
 const forestLoader=new GLTFLoader(),innerTreeModels={},animatedPlants=[],floraModelInfo={};
 let forestSwingPlaced=false;
 const innerTreeFiles=['birch-tree.glb','oak-tree.glb','cherry-blossom-tree.glb','apple-tree.glb','baobab-tree.glb','dead-tree.glb','autumn-tree.glb','barrel-cactus.glb','prickly-pear.glb','palm-tree.glb','tumbleweed.glb','willow-tree.glb'];
@@ -752,22 +713,24 @@ const groundDetailFiles=['acorn.glb','pine-cone.glb','leaf.glb','tree-stump.glb'
   {file:'tree-stump.glb',count:42,size:2.8,moisture:.52,minHeight:2.0,maxHeight:25}
  ];
  for(const spec of specs){
-   const source=sources[spec.file],info=bounds[spec.file];if(!source||!info)continue;
-   const placements=[];
-   for(let attempt=0;attempt<spec.count*90&&placements.length<spec.count;attempt++){
-    const angle=detailRandom()*Math.PI*2,radius=125+Math.sqrt(detailRandom())*(habitatRadius-175);
-    const x=Math.cos(angle)*radius,z=Math.sin(angle)*radius,soil=sampleInnerTerrain(x,z);
-    if(soil.height<spec.minHeight||soil.height>spec.maxHeight||soil.moisture<spec.moisture)continue;
-    const shoreWarp=Math.sin(x*.012+Math.sin(z*.009)*1.4)*1.05+Math.sin(z*.021-x*.008)*.48+Math.sin(x*.043+z*.037)*.16;
-    if(soil.height<INNER_WATER_LEVEL+14.5&&soil.height-INNER_WATER_LEVEL+shoreWarp<2.5)continue;
-    const scale=spec.size*(.72+detailRandom()*.58)/info.maxDimension;
-    placements.push({x,y:innerTerrainMeshHeightAt(x,z)+.025,z,scale,offsetY:-info.minY*scale,yaw:detailRandom()*Math.PI*2,modelYaw:detailRandom()*Math.PI*2});
-   }
-   addInstancedAssetBatch(source,placements,'Ground detail '+spec.file);
-   console.info('Ground detail instances',spec.file,placements.length);
-   await new Promise(resolve=>requestAnimationFrame(resolve));
+  const source=sources[spec.file],info=bounds[spec.file];if(!source||!info)continue;
+  let placed=0;
+  for(let attempt=0;attempt<spec.count*90&&placed<spec.count;attempt++){
+   const angle=detailRandom()*Math.PI*2,radius=125+Math.sqrt(detailRandom())*(habitatRadius-175);
+   const x=Math.cos(angle)*radius,z=Math.sin(angle)*radius,soil=sampleInnerTerrain(x,z);
+   if(soil.height<spec.minHeight||soil.height>spec.maxHeight||soil.moisture<spec.moisture)continue;
+   const shoreWarp=Math.sin(x*.012+Math.sin(z*.009)*1.4)*1.05+Math.sin(z*.021-x*.008)*.48+Math.sin(x*.043+z*.037)*.16;
+   if(soil.height<INNER_WATER_LEVEL+14.5&&soil.height-INNER_WATER_LEVEL+shoreWarp<2.5)continue;
+   const scale=spec.size*(.72+detailRandom()*.58)/info.maxDimension;
+   const model=source.clone(true);model.scale.setScalar(scale);model.position.y=-info.minY*scale;
+   model.rotation.y=detailRandom()*Math.PI*2;
+   model.traverse(node=>{if(node.isMesh){node.castShadow=false;node.receiveShadow=true;}});
+   const prop=new THREE.Group();prop.add(model);prop.position.set(x,innerTerrainMeshHeightAt(x,z)+.025,z);
+   prop.rotation.y=detailRandom()*Math.PI*2;habitatRoot.add(prop);placed++;
   }
-  // Dedicated bamboo grove: locate a moist lowland and concentrate the plants there.
+  await new Promise(resolve=>requestAnimationFrame(resolve));
+ }
+ // Dedicated bamboo grove: locate a moist lowland and concentrate the plants there.
  const bamboo=sources['bamboo-stalk.glb'],bambooInfo=bounds['bamboo-stalk.glb'];
  if(bamboo&&bambooInfo){
   let groveX=0,groveZ=0,bestScore=-Infinity;
@@ -778,24 +741,26 @@ const groundDetailFiles=['acorn.glb','pine-cone.glb','leaf.glb','tree-stump.glb'
    const score=soil.moisture+detailRandom()*.012;
    if(score>bestScore){bestScore=score;groveX=x;groveZ=z;}
   }
-  let clusters=0;const bambooPlacements=[];
+  let clusters=0;
   for(let attempt=0;attempt<21600&&clusters<246;attempt++){
    const angle=detailRandom()*Math.PI*2,radius=Math.sqrt(detailRandom())*235;
    const x=groveX+Math.cos(angle)*radius,z=groveZ+Math.sin(angle)*radius;
    if(Math.hypot(x,z)>habitatRadius-35)continue;
    const soil=sampleInnerTerrain(x,z);
    if(soil.moisture<.58||soil.height<1.5||soil.height>22)continue;
-   const groupYaw=detailRandom()*Math.PI*2,stalkCount=5+Math.floor(detailRandom()*5);
+   const group=new THREE.Group(),stalkCount=5+Math.floor(detailRandom()*5);
    for(let i=0;i<stalkCount;i++){
-    const scale=(5.8+detailRandom()*2.2)/bambooInfo.height;
-    const localX=(detailRandom()-.5)*4.2,localZ=(detailRandom()-.5)*4.2;
-    const c=Math.cos(groupYaw),sn=Math.sin(groupYaw);
-    bambooPlacements.push({x:x+c*localX+sn*localZ,y:innerTerrainMeshHeightAt(x,z)-bambooInfo.minY*scale,z:z-sn*localX+c*localZ,scale,yaw:groupYaw+detailRandom()*Math.PI*2});
+    const scale=(5.8+detailRandom()*2.2)/bambooInfo.height,stalk=bamboo.clone(true);
+    stalk.scale.setScalar(scale);
+    stalk.position.set((detailRandom()-.5)*4.2,-bambooInfo.minY*scale,(detailRandom()-.5)*4.2);
+    stalk.rotation.y=detailRandom()*Math.PI*2;
+    stalk.traverse(node=>{if(node.isMesh){node.castShadow=false;node.receiveShadow=true;}});
+    group.add(stalk);
    }
-   clusters++;
+   group.position.set(x,innerTerrainMeshHeightAt(x,z),z);group.rotation.y=detailRandom()*Math.PI*2;
+   habitatRoot.add(group);clusters++;
    if(clusters%8===0)await new Promise(resolve=>requestAnimationFrame(resolve));
   }
-  addInstancedAssetBatch(bamboo,bambooPlacements,'Bamboo stalks');
   console.info('Bamboo grove placed',{clusters,center:[Math.round(groveX),Math.round(groveZ)]});
  }
 }).catch(error=>console.warn('Ground detail loading failed',error));
@@ -828,74 +793,91 @@ const groundDetailFiles=['acorn.glb','pine-cone.glb','leaf.glb','tree-stump.glb'
   catch(error){console.warn('Optional ecosystem asset unavailable:',file,error);}
  }
  for(const [file,count,targetSize,minMoisture,minHeight,maxHeight] of additions){
-   const source=loaded.get(file);if(!source)continue;
-   source.updateMatrixWorld(true);
-   const box=new THREE.Box3().setFromObject(source),size=new THREE.Vector3();box.getSize(size);
-   const maxDim=Math.max(size.x,size.y,size.z,.01),minY=box.min.y,placements=[];
-   for(let attempt=0;attempt<count*100&&placements.length<count;attempt++){
-    const angle=rand()*Math.PI*2,radius=90+Math.sqrt(rand())*(habitatRadius-145);
-    const x=Math.cos(angle)*radius,z=Math.sin(angle)*radius,soil=sampleInnerTerrain(x,z);
-    if(soil.height<minHeight||soil.height>maxHeight||soil.moisture<minMoisture)continue;
-    if(soil.height<INNER_WATER_LEVEL+1.5)continue;
-    const scale=targetSize*(.78+rand()*.38)/maxDim;
-    placements.push({x,y:innerTerrainMeshHeightAt(x,z)+.035,z,scale,offsetY:-minY*scale,yaw:rand()*Math.PI*2,modelYaw:rand()*Math.PI*2});
-   }
-   addInstancedAssetBatch(source,placements,'Ecosystem '+file);
-   console.info('Ecosystem asset instances',file,placements.length);
-   await new Promise(resolve=>requestAnimationFrame(resolve));
+  const source=loaded.get(file);if(!source)continue;
+  source.updateMatrixWorld(true);
+  const box=new THREE.Box3().setFromObject(source),size=new THREE.Vector3();box.getSize(size);
+  const maxDim=Math.max(size.x,size.y,size.z,.01),minY=box.min.y;
+  let placed=0;
+  for(let attempt=0;attempt<count*100&&placed<count;attempt++){
+   const angle=rand()*Math.PI*2,radius=90+Math.sqrt(rand())*(habitatRadius-145);
+   const x=Math.cos(angle)*radius,z=Math.sin(angle)*radius,soil=sampleInnerTerrain(x,z);
+   if(soil.height<minHeight||soil.height>maxHeight||soil.moisture<minMoisture)continue;
+   if(soil.height<INNER_WATER_LEVEL+1.5)continue;
+   const scale=targetSize*(.78+rand()*.38)/maxDim,model=source.clone(true);
+   model.scale.setScalar(scale);model.position.y=-minY*scale;model.rotation.y=rand()*Math.PI*2;
+   model.traverse(node=>{if(node.isMesh){node.castShadow=false;node.receiveShadow=false;}});
+   const prop=new THREE.Group();prop.add(model);
+   prop.position.set(x,innerTerrainMeshHeightAt(x,z)+.035,z);
+   prop.rotation.y=rand()*Math.PI*2;habitatRoot.add(prop);placed++;
+   if(placed%6===0)await new Promise(resolve=>requestAnimationFrame(resolve));
   }
-  // Aquatic additions: sample genuine lake cells only; never put floating props on dry ground.
+  console.info('Ecosystem asset placed',file,placed);
+ }
+ // Aquatic additions: sample genuine lake cells only; never put floating props on dry ground.
  const aquatic=[
   ['lily-pad.glb',24,2.4,1.0],
   ['reed.glb',30,2.8,.25],
   ['seaweed.glb',24,3.8,2.0]
  ];
  for(const [file,count,targetSize,minDepth] of aquatic){
-   let source;
-   try{source=(await forestLoader.loadAsync('./models/'+file)).scene;}
-   catch(error){console.warn('Optional aquatic asset unavailable:',file,error);continue;}
-   source.updateMatrixWorld(true);
-   const box=new THREE.Box3().setFromObject(source),size=new THREE.Vector3();box.getSize(size);
-   const maxDim=Math.max(size.x,size.y,size.z,.01),minY=box.min.y,placements=[];
-   for(let attempt=0;attempt<count*180&&placements.length<count;attempt++){
-    const angle=rand()*Math.PI*2,radius=80+Math.sqrt(rand())*(habitatRadius-130);
-    const x=Math.cos(angle)*radius,z=Math.sin(angle)*radius,soil=sampleInnerTerrain(x,z);
-    const depth=INNER_WATER_LEVEL-soil.height;
-    if(depth<minDepth)continue;
-    if(file==='reed.glb'&&depth>3.8)continue;
-    if(file==='lily-pad.glb'&&depth>5.5)continue;
-    if(file==='seaweed.glb'&&depth<2.0)continue;
-    const scale=targetSize*(.78+rand()*.38)/maxDim;
-    const y=file==='lily-pad.glb'?INNER_WATER_LEVEL+.10:innerTerrainMeshHeightAt(x,z)+.04;
-    placements.push({x,y,z,scale,offsetY:-minY*scale,yaw:rand()*Math.PI*2});
-   }
-   addInstancedAssetBatch(source,placements,'Aquatic '+file);
-   console.info('Aquatic asset instances',file,placements.length);
-   await new Promise(resolve=>requestAnimationFrame(resolve));
+  let source;
+  try{source=(await forestLoader.loadAsync('./models/'+file)).scene;}
+  catch(error){console.warn('Optional aquatic asset unavailable:',file,error);continue;}
+  source.updateMatrixWorld(true);
+  const box=new THREE.Box3().setFromObject(source),size=new THREE.Vector3();box.getSize(size);
+  const maxDim=Math.max(size.x,size.y,size.z,.01),minY=box.min.y;
+  let placed=0;
+  for(let attempt=0;attempt<count*180&&placed<count;attempt++){
+   const angle=rand()*Math.PI*2,radius=80+Math.sqrt(rand())*(habitatRadius-130);
+   const x=Math.cos(angle)*radius,z=Math.sin(angle)*radius,soil=sampleInnerTerrain(x,z);
+   const depth=INNER_WATER_LEVEL-soil.height;
+   if(depth<minDepth)continue;
+   // Reeds favour the shallow margin; lily pads stay near the surface; seaweed needs deeper water.
+   if(file==='reed.glb'&&depth>3.8)continue;
+   if(file==='lily-pad.glb'&&depth>5.5)continue;
+   if(file==='seaweed.glb'&&depth<2.0)continue;
+   const scale=targetSize*(.78+rand()*.38)/maxDim,model=source.clone(true);
+   model.scale.setScalar(scale);model.position.y=-minY*scale;
+   model.rotation.y=rand()*Math.PI*2;
+   model.traverse(node=>{if(node.isMesh){node.castShadow=false;node.receiveShadow=false;}});
+   const prop=new THREE.Group();prop.add(model);
+   const y=file==='lily-pad.glb'?INNER_WATER_LEVEL+.10:innerTerrainMeshHeightAt(x,z)+.04;
+   prop.position.set(x,y,z);habitatRoot.add(prop);placed++;
+   if(placed%6===0)await new Promise(resolve=>requestAnimationFrame(resolve));
   }
+  console.info('Aquatic asset placed',file,placed);
+ }
 
-  // Damp soil accents: small irregular patches placed only on moist ground beside real lake edges.
+ // Damp soil accents: small irregular patches placed only on moist ground beside real lake edges.
  try{
   const wetSoilSource=(await forestLoader.loadAsync('./models/watered-soil-tile.glb')).scene;
   wetSoilSource.updateMatrixWorld(true);
   const wetBounds=new THREE.Box3().setFromObject(wetSoilSource),wetSize=new THREE.Vector3();
   wetBounds.getSize(wetSize);
   const wetMaxDim=Math.max(wetSize.x,wetSize.y,wetSize.z,.01),wetMinY=wetBounds.min.y;
-  const wetPatches=[];let wetPlaced=0;const wetPlacements=[];
-   for(let attempt=0;attempt<2600&&wetPlaced<66;attempt++){
-    const angle=rand()*Math.PI*2,radius=100+Math.sqrt(rand())*(habitatRadius-150);
-    const x=Math.cos(angle)*radius,z=Math.sin(angle)*radius,soil=sampleInnerTerrain(x,z);
-    const shoreHeight=soil.height-INNER_WATER_LEVEL;
-    if(shoreHeight<.08||shoreHeight>2.7||soil.moisture<.38)continue;
-    let nearbyWater=0;
-    for(let k=0;k<8;k++){const a=k*Math.PI/4,edge=sampleInnerTerrain(x+Math.cos(a)*2.8,z+Math.sin(a)*2.8);if(edge.height<INNER_WATER_LEVEL+.02)nearbyWater++;}
-    if(nearbyWater<2||wetPatches.some(p=>(p.x-x)**2+(p.z-z)**2<20))continue;
-    const scale=5.2*(.78+rand()*.42)/wetMaxDim;
-    wetPlacements.push({x,y:innerTerrainMeshHeightAt(x,z)+.045,z,scale,offsetY:-wetMinY*scale,yaw:rand()*Math.PI*2,modelYaw:rand()*Math.PI*2});
-    wetPatches.push({x,z});wetPlaced++;
+  const wetPatches=[];let wetPlaced=0;
+  for(let attempt=0;attempt<2600&&wetPlaced<66;attempt++){
+   const angle=rand()*Math.PI*2,radius=100+Math.sqrt(rand())*(habitatRadius-150);
+   const x=Math.cos(angle)*radius,z=Math.sin(angle)*radius,soil=sampleInnerTerrain(x,z);
+   const shoreHeight=soil.height-INNER_WATER_LEVEL;
+   if(shoreHeight<.08||shoreHeight>2.7||soil.moisture<.38)continue;
+   let nearbyWater=0;
+   for(let k=0;k<8;k++){
+    const a=k*Math.PI/4,edge=sampleInnerTerrain(x+Math.cos(a)*2.8,z+Math.sin(a)*2.8);
+    if(edge.height<INNER_WATER_LEVEL+.02)nearbyWater++;
    }
-   addInstancedAssetBatch(wetSoilSource,wetPlacements,'Damp shoreline soil');
-   console.info('Damp shoreline soil patches placed',wetPlaced);
+   if(nearbyWater<2)continue;
+   if(wetPatches.some(p=>(p.x-x)**2+(p.z-z)**2<20))continue;
+   const scale=5.2*(.78+rand()*.42)/wetMaxDim,model=wetSoilSource.clone(true);
+   model.scale.setScalar(scale);model.position.y=-wetMinY*scale;model.rotation.y=rand()*Math.PI*2;
+   model.traverse(node=>{if(node.isMesh){node.castShadow=false;node.receiveShadow=false;}});
+   const patch=new THREE.Group();patch.add(model);
+   patch.position.set(x,innerTerrainMeshHeightAt(x,z)+.045,z);
+   patch.rotation.y=rand()*Math.PI*2;habitatRoot.add(patch);
+   wetPatches.push({x,z});wetPlaced++;
+   if(wetPlaced%6===0)await new Promise(resolve=>requestAnimationFrame(resolve));
+  }
+  console.info('Damp shoreline soil patches placed',wetPlaced);
  }catch(error){console.warn('Optional watered soil asset unavailable',error);}
 
 })().catch(error=>console.warn('Optional ecosystem placement failed',error));
@@ -1040,23 +1022,44 @@ const underwaterFiles=[
  for(const [file,count,targetHeight,minDepth] of underwaterFiles){
   const source=models[file],bounds=info[file];
   if(!source||!bounds)continue;
-  const placements=[];
-  for(let attempt=0;attempt<count*220&&placements.length<count;attempt++){
+  let placed=0;
+  for(let attempt=0;attempt<count*220&&placed<count;attempt++){
    const angle=rand()*Math.PI*2,radius=110+Math.sqrt(rand())*(habitatRadius-190);
-   const x=Math.cos(angle)*radius,z=Math.sin(angle)*radius,terrain=sampleInnerTerrain(x,z);
-   const depth=INNER_WATER_LEVEL-terrain.height;
+   const x=Math.cos(angle)*radius,z=Math.sin(angle)*radius;
+   const terrain=sampleInnerTerrain(x,z),depth=INNER_WATER_LEVEL-terrain.height;
    if(depth<minDepth||terrain.height>INNER_WATER_LEVEL-1.4)continue;
-   const large=/arch|cave|pillar|reef-rock|bubble-vent/.test(file),spacing=large?42:file.includes('kelp')?16:11;
+   const large=/arch|cave|pillar|reef-rock|bubble-vent/.test(file);
+   const spacing=large?42:file.includes('kelp')?16:11;
    let crowded=false;
-   for(let j=0;j<occupied.length;j++){const dx=x-occupied[j].x,dz=z-occupied[j].z;if(dx*dx+dz*dz<Math.pow(Math.max(spacing,occupied[j].spacing),2)){crowded=true;break;}}
+   for(let j=0;j<occupied.length;j++){
+    const dx=x-occupied[j].x,dz=z-occupied[j].z;
+    if(dx*dx+dz*dz<Math.pow(Math.max(spacing,occupied[j].spacing),2)){crowded=true;break;}
+   }
    if(crowded)continue;
    const desiredSize=targetHeight*(.88+rand()*.30);
+   // Large stone arches and cave mouths deliberately break the lake surface;
+   // corals and seagrass remain fully underwater.
    const scale=large?desiredSize/bounds.maxDimension:Math.min(desiredSize/bounds.maxDimension,Math.max(1,depth-.55)*.88/bounds.height);
-   placements.push({x,y:innerTerrainMeshHeightAt(x,z)+.035,z,scale,offsetX:-bounds.centerX*scale,offsetY:-bounds.minY*scale,offsetZ:-bounds.centerZ*scale,yaw:rand()*Math.PI*2});
+   const group=new THREE.Group(),model=source.clone(true);
+   model.scale.setScalar(scale);
+   model.position.set(-bounds.centerX*scale,-bounds.minY*scale,-bounds.centerZ*scale);
+   model.traverse(node=>{
+    if(!node.isMesh)return;
+    node.castShadow=false;node.receiveShadow=true;
+    // Give the bioluminescent coral a restrained cool glow without replacing its authored textures.
+    if(file.includes('bioluminescent-coral-lamp')){
+     const mats=Array.isArray(node.material)?node.material:[node.material];
+     mats.forEach(mat=>{if(mat&&mat.emissive){mat.emissive.set(0x39d9c8);mat.emissiveIntensity=Math.max(mat.emissiveIntensity||0,.7);}});
+    }
+   });
+   group.add(model);
+   group.position.set(x,innerTerrainMeshHeightAt(x,z)+.035,z);
+   group.rotation.y=rand()*Math.PI*2;
+   habitatRoot.add(group);
    occupied.push({x,z,spacing});
+   placed++;
+   if(placed%4===0)await new Promise(resolve=>requestAnimationFrame(resolve));
   }
-  addInstancedAssetBatch(source,placements,'Underwater '+file);
-  if(placements.length<count)console.info('Underwater placement '+file+': '+placements.length+'/'+count);
   if(placed<count)console.info('Underwater placement '+file+': '+placed+'/'+count);
  }
 }).catch(error=>console.warn('Underwater habitat loading failed',error));
@@ -1462,7 +1465,7 @@ window.addEventListener('blur',()=>keys.clear());document.addEventListener('visi
 $('rocket').addEventListener('click',()=>{if(launchState||gameOver)return;$('rocket').disabled=true;$('rocket').textContent='🚀 الصاروخ يغادر الغلاف الجوي...';launchVehicle.visible=true;launchFlame.visible=true;launchState={elapsed:0,startY:launchVehicle.position.y,baseFog:scene.fog.density};if(document.pointerLockElement===renderer.domElement)document.exitPointerLock();});
 function animate(){requestAnimationFrame(animate);const dt=Math.min(timer.getDelta(),.05),state=clock.update(dt);const storm=weather.update(dt,state);skyStats?.updateStarAnimation?.(clock.elapsed);for(const wm of waterMaterials){wm.uniforms.uTime.value=clock.elapsed;if(wm.uniforms.uCamera)wm.uniforms.uCamera.value.copy(camera.position);if(wm.uniforms.uCamPos)wm.uniforms.uCamPos.value.copy(camera.position);}crystalWaterNormal.offset.x=(clock.elapsed*.16)%1;crystalWaterNormal.offset.y=(clock.elapsed*.12)%1;const lakeShader=innerWaterMaterial.userData.lakeShader;if(lakeShader){lakeShader.uniforms.uLakeTime.value=clock.elapsed;const gh=clock.gameHour;const night=THREE.MathUtils.clamp(1-THREE.MathUtils.smoothstep(gh,5,8)+THREE.MathUtils.smoothstep(gh,17,20),0,1);lakeShader.uniforms.uLakeNight.value=night;}
 for(const material of flowerWindMaterials){const flowerShader=material.userData.flowerShader;if(flowerShader)flowerShader.uniforms.uFlowerTime.value=clock.elapsed;}const grassShader=grassMaterial.userData.grassShader;if(grassShader)grassShader.uniforms.uGrassTime.value=clock.elapsed;
-if(Math.hypot(astronaut.position.x-clutterCenterX,astronaut.position.z-clutterCenterZ)>320)refreshGroundClutter(astronaut.position.x,astronaut.position.z);if(Math.hypot(astronaut.position.x-grassCenterX,astronaut.position.z-grassCenterZ)>420)refreshGrassField(astronaut.position.x,astronaut.position.z);
+if(Math.hypot(astronaut.position.x-clutterCenterX,astronaut.position.z-clutterCenterZ)>320)refreshGroundClutter(astronaut.position.x,astronaut.position.z);// Keep the close-up grass field stable; the world-wide grass layer covers distant terrain.
 updateFloraVisibility(clock.elapsed);
 updateWindAnimation(clock.elapsed);
 if(Math.floor(clock.elapsed)!==Math.floor(clock.elapsed-dt)){try{localStorage.setItem(KEY,JSON.stringify({elapsed:clock.elapsed,savedAt:Date.now()}));}catch(e){}}
