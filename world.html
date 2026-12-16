@@ -281,7 +281,7 @@ function hash(x,z){const n=Math.sin(x*127.1+z*311.7+19.19)*43758.5453;return n-M
 function noise(x,z){const ix=Math.floor(x),iz=Math.floor(z),fx=x-ix,fz=z-iz,sx=fx*fx*(3-2*fx),sz=fz*fz*(3-2*fz),a=hash(ix,iz),b=hash(ix+1,iz),c=hash(ix,iz+1),d=hash(ix+1,iz+1);return THREE.MathUtils.lerp(THREE.MathUtils.lerp(a,b,sx),THREE.MathUtils.lerp(c,d,sx),sz);}
 function heightAt(x,z){const [land,green,plateau]=sampleGeography(x,z),macro=(noise(x*.000045+31,z*.000045-17)-.5)*520,regional=(noise(x*.00022-9,z*.00022+14)-.5)*145,detail=(noise(x*.00095+72,z*.00095+4)-.5)*28,ridges=Math.pow(1-Math.abs(noise(x*.00011-21,z*.00011+39)*2-1),3)*95,continentalHeight=THREE.MathUtils.clamp(45+macro+regional+detail+ridges+plateau*145,12,1150),coast=smoothRange(.08,.92,land),oceanHeight=-58+(noise(x*.00008,z*.00008)-.5)*8;return THREE.MathUtils.lerp(oceanHeight,continentalHeight,coast);}
 const habitatRadius=2600,habitatBaseHeight=heightAt(0,0),segX=384,segZ=192,pos=[],col=[],uv=[],idx=[];
-for(let iz=0;iz<=segZ;iz++){const z=-HALF_Z+SIZE_Z*iz/segZ;for(let ix=0;ix<=segX;ix++){const x=-HALF_X+SIZE_X*ix/segX,y=Math.hypot(x,z)<habitatRadius?habitatBaseHeight:heightAt(x,z),[land,green,plateau]=sampleGeography(x,z),variation=noise(x*.0007+12,z*.0007-8),ocean=new THREE.Color(0x183b4b).lerp(new THREE.Color(0x285566),variation*.65),continent=new THREE.Color(0x66503b).lerp(new THREE.Color(0x499c3b),green*.98).lerp(new THREE.Color(0x817f72),plateau*.82),elevation=THREE.MathUtils.clamp((y-120)/950,0,.72);continent.lerp(new THREE.Color(0xaaa9a2),elevation);const c=ocean.lerp(continent,smoothRange(.08,.92,land));pos.push(x,y,z);col.push(c.r,c.g,c.b);uv.push(x/48,z/48);}}
+for(let iz=0;iz<=segZ;iz++){const z=-HALF_Z+SIZE_Z*iz/segZ;for(let ix=0;ix<=segX;ix++){const x=-HALF_X+SIZE_X*ix/segX,y=Math.hypot(x,z)<habitatRadius?habitatBaseHeight:heightAt(x,z),[land,green,plateau]=sampleGeography(x,z),variation=noise(x*.0007+12,z*.0007-8),ocean=new THREE.Color(0x183b4b).lerp(new THREE.Color(0x285566),variation*.65),continent=new THREE.Color(0x66503b).lerp(new THREE.Color(0x5e9e43),green*.98).lerp(new THREE.Color(0x817f72),plateau*.82),elevation=THREE.MathUtils.clamp((y-120)/950,0,.72);continent.lerp(new THREE.Color(0xaaa9a2),elevation);const c=ocean.lerp(continent,smoothRange(.08,.92,land));pos.push(x,y,z);col.push(c.r,c.g,c.b);uv.push(x/48,z/48);}}
 for(let z=0;z<segZ;z++)for(let x=0;x<segX;x++){const a=z*(segX+1)+x,b=a+1,c=a+segX+1,d=c+1;const cx=-HALF_X+SIZE_X*(x+.5)/segX,cz=-HALF_Z+SIZE_Z*(z+.5)/segZ;if(Math.hypot(cx,cz)<habitatRadius)continue;idx.push(a,c,b,b,c,d);}
 const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(col,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.setIndex(idx);geo.computeVertexNormals();
 // Seamless procedural micro-relief: low-contrast periodic noise avoids visible texture seams.
@@ -409,8 +409,8 @@ const shellCrown=new THREE.Mesh(new THREE.SphereGeometry(10,20,12),new THREE.Mes
 // THE YELLOW SHELL: continuous procedural terrain and climate-based flora.
 const habitatRoot=new THREE.Group();habitatRoot.position.set(0,baseLevel+.16,0);scene.add(habitatRoot);
 const INNER_COLORS={
- grass:new THREE.Color(0x499c3b),
- savanna:new THREE.Color(0x499c3b),desert:new THREE.Color(0x806044),
+ grass:new THREE.Color(0x5e9e43),
+ savanna:new THREE.Color(0x5e9e43),desert:new THREE.Color(0x806044),
  rock:new THREE.Color(0x6e6a66)
 };
 function pseudoNoise(x,z){return (Math.sin(x*.015)*Math.cos(z*.015)+Math.sin((x+z)*.008))*.5;}
@@ -444,7 +444,7 @@ function sampleInnerTerrain(x,z){
  // A continuous deep-green meadow base prevents sandy pinholes between grass blades.
  if(height>INNER_WATER_LEVEL+10&&moisture>.48&&height<18){
   const lush=THREE.MathUtils.smoothstep(moisture,.48,.82);
-  color.lerp(new THREE.Color(0x499c3b),.78+.18*lush);
+  color.lerp(new THREE.Color(0x5e9e43),.78+.18*lush);
  }
  // Organic lake-bank transition: layered low-frequency noise breaks up any geometric-looking color edge.
  if(height>INNER_WATER_LEVEL-1.8){
@@ -977,11 +977,19 @@ const grassBladeGeometry=new THREE.BufferGeometry();
  }
  grassBladeGeometry.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
  grassBladeGeometry.setIndex(indices);
- grassBladeGeometry.computeVertexNormals();
+ // Vertical foliage gradient: dark base, terrain-matched middle, sunlit tips.
+ const baseColor=new THREE.Color(0x4b8234),midColor=new THREE.Color(0x5e9e43),tipColor=new THREE.Color(0x76ba59),bladeColors=[],bladeNormals=[];
+ for(let i=0;i<p.length;i+=3){
+  const t=THREE.MathUtils.clamp(p[i+1],0,1);
+  const c=t<.56?baseColor.clone().lerp(midColor,t/.56):midColor.clone().lerp(tipColor,(t-.56)/.44);
+  bladeColors.push(c.r,c.g,c.b);bladeNormals.push(0,1,0);
+ }
+ grassBladeGeometry.setAttribute('color',new THREE.Float32BufferAttribute(bladeColors,3));
+ grassBladeGeometry.setAttribute('normal',new THREE.Float32BufferAttribute(bladeNormals,3));
+ grassBladeGeometry.computeBoundingSphere();
 }
 const grassMaterial=new THREE.MeshStandardMaterial({
- color:0xffffff,vertexColors:true,roughness:.94,metalness:0,
- side:THREE.DoubleSide,emissive:0x34551c,emissiveIntensity:.34
+ color:0xffffff,vertexColors:true,roughness:.96,metalness:0,side:THREE.DoubleSide,emissive:0x000000,emissiveIntensity:0
 });
 grassMaterial.onBeforeCompile=shader=>{
  shader.uniforms.uGrassTime={value:0};grassMaterial.userData.grassShader=shader;
@@ -994,10 +1002,7 @@ grassMaterial.onBeforeCompile=shader=>{
  transformed.x+=broadGust*bladeTip*.145;
  transformed.z+=cos(phase*.67+instanceMatrix[3][2]*.018)*bladeTip*.092;`);
  shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying float vBladeHeight;');
- shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
- // Fresh sunlit tips and softly shaded bases keep the leaves readable without a flat green fill.
- float tipShade=smoothstep(.02,.96,vBladeHeight);
- diffuseColor.rgb*=mix(vec3(.78,.86,.70),vec3(.94,.98,.82),tipShade);`);
+ // Vertex colors provide the full base-to-tip gradient; no extra fragment tint is needed.
 };
 const grassField=new THREE.InstancedMesh(grassBladeGeometry,grassMaterial,grassCapacity);
 grassField.count=0;grassField.frustumCulled=true;grassField.castShadow=false;grassField.receiveShadow=false;
@@ -1005,7 +1010,7 @@ habitatRoot.add(grassField);
 const grassDummy=new THREE.Object3D(),grassColor=new THREE.Color();
 let grassCenterX=Infinity,grassCenterZ=Infinity,grassSeed=73821;
 const grassRandom=()=>{grassSeed=(grassSeed*1664525+1013904223)>>>0;return grassSeed/4294967296;};
-const grassPalette=[0x3a822e,0x499c3b,0x59ad4b,0x3a822e,0x499c3b,0x59ad4b];
+const grassPalette=[0xffffff];
 
 // World-wide meadow layer: this is generated once across the complete habitat,
 // not streamed around the astronaut. The local field below adds close-up detail.
@@ -1035,7 +1040,7 @@ function buildWorldGrass(){
   if(patchNoise<.004)continue;
   // Density ramps up across the green transition, not just in deep-green forest.
   const climateDensity=THREE.MathUtils.smoothstep(soil.moisture,.24,.39);
-  const shoreDensity=THREE.MathUtils.smoothstep(shoreDistance,11.8,31);
+  const shoreDensity=THREE.MathUtils.lerp(1.0,.58,THREE.MathUtils.smoothstep(shoreDistance,12,40));
   const mountainDensity=1-THREE.MathUtils.smoothstep(soil.height,18,36)*.78;
   const density=THREE.MathUtils.clamp(climateDensity*shoreDensity*mountainDensity*.92,0,1);
   if(worldGrassRandom()>density)continue;
@@ -1059,8 +1064,7 @@ function buildWorldGrass(){
 }
 buildWorldGrass();
 function refreshGrassField(cx,cz){
- grassField.visible=false;
- return;
+ grassField.visible=true;
  grassSeed=(Math.floor(cx)*73856093^Math.floor(cz)*19349663^73821)>>>0;
  let placed=0;
  // Uneven meadow patches: many small clusters overlap, leaving natural breathing spaces.
@@ -1092,15 +1096,16 @@ function refreshGrassField(cx,cz){
    const distanceFromExplorer=Math.hypot(x-cx,z-cz);
    const distanceFade=1-THREE.MathUtils.smoothstep(distanceFromExplorer,48,112);
    if(distanceFade<.035||grassRandom()>THREE.MathUtils.lerp(.12,1,distanceFade))continue;
-   const height=(.58+Math.pow(grassRandom(),.72)*1.05)*THREE.MathUtils.lerp(.24,1,distanceFade);
-   const width=(1.45+grassRandom()*.72)*THREE.MathUtils.lerp(.48,1,distanceFade);
+   const naturalScale=.80+grassRandom()*.50;
+    const height=(.80+grassRandom()*.50)*naturalScale*THREE.MathUtils.lerp(.24,1,distanceFade);
+    const width=(1.45+grassRandom()*.72)*naturalScale*THREE.MathUtils.lerp(.48,1,distanceFade);
    const rotation=grassRandom()*Math.PI*2;
    grassDummy.position.set(x,innerTerrainMeshHeightAt(x,z)+.045,z);
    grassDummy.rotation.set((grassRandom()-.5)*.34,rotation,(grassRandom()-.5)*.38);
    grassDummy.scale.set(width*(.78+grassRandom()*.42),height,width*(.78+grassRandom()*.42));grassDummy.updateMatrix();
    grassField.setMatrixAt(placed,grassDummy.matrix);
-   grassColor.setHex(grassPalette[Math.floor(grassRandom()*grassPalette.length)]);
-   grassColor.multiplyScalar(.94+grassRandom()*.13);
+   grassColor.setHex(0xffffff);
+    grassColor.multiplyScalar(.96+grassRandom()*.08);
    grassField.setColorAt(placed,grassColor);
    placed++;
   }
