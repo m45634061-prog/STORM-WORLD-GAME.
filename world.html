@@ -996,6 +996,54 @@ const grassDummy=new THREE.Object3D(),grassColor=new THREE.Color();
 let grassCenterX=Infinity,grassCenterZ=Infinity,grassSeed=73821;
 const grassRandom=()=>{grassSeed=(grassSeed*1664525+1013904223)>>>0;return grassSeed/4294967296;};
 const grassPalette=[0x315f2b,0x3d7132,0x4d8239,0x568b40,0x345f2b,0x63964a,0x47783a,0x527f40,0x416d35,0x5d8744,0x6b984d,0x78a653];
+
+// World-wide meadow layer: this is generated once across the complete habitat,
+// not streamed around the astronaut. The local field below adds close-up detail.
+const worldGrassCapacity=180000;
+const worldGrassField=new THREE.InstancedMesh(grassBladeGeometry,grassMaterial,worldGrassCapacity);
+worldGrassField.name='World-wide grass excluding desert biomes';
+worldGrassField.frustumCulled=false;worldGrassField.castShadow=false;worldGrassField.receiveShadow=false;
+habitatRoot.add(worldGrassField);
+let worldGrassSeed=912731;
+const worldGrassRandom=()=>{worldGrassSeed=(worldGrassSeed*1664525+1013904223)>>>0;return worldGrassSeed/4294967296;};
+function buildWorldGrass(){
+ let placed=0;
+ for(let attempt=0;attempt<560000&&placed<worldGrassCapacity;attempt++){
+  const angle=worldGrassRandom()*Math.PI*2;
+  const radius=Math.sqrt(worldGrassRandom())*(habitatRadius-28);
+  const x=Math.cos(angle)*radius,z=Math.sin(angle)*radius;
+  const soil=sampleInnerTerrain(x,z);
+  // Desert is deliberately excluded; water, beaches and bare high rock stay clear too.
+  if(soil.height<INNER_WATER_LEVEL+1.65||soil.height>34||soil.moisture<.285)continue;
+  const shorelineWarp=Math.sin(x*.012+Math.sin(z*.009)*1.4)*1.05+Math.sin(z*.021-x*.008)*.48+Math.sin(x*.043+z*.037)*.16;
+  const shoreDistance=Math.max(0,soil.height-INNER_WATER_LEVEL+shorelineWarp);
+  if(soil.height<INNER_WATER_LEVEL+14.5&&shoreDistance<11.8)continue;
+  const patchNoise=noise(x*.018+37,z*.018-91);
+  if(patchNoise<.004)continue;
+  const climateDensity=THREE.MathUtils.smoothstep(soil.moisture,.20,.60);
+  const shoreDensity=THREE.MathUtils.smoothstep(shoreDistance,11.8,31);
+  const mountainDensity=1-THREE.MathUtils.smoothstep(soil.height,18,36)*.78;
+  const density=THREE.MathUtils.clamp(climateDensity*shoreDensity*mountainDensity*.62,0,1);
+  if(worldGrassRandom()>density)continue;
+  const h=.62+Math.pow(worldGrassRandom(),.72)*.82;
+  const w=2.15+worldGrassRandom()*2.15;
+  const yaw=worldGrassRandom()*Math.PI*2;
+  grassDummy.position.set(x,soil.height+.018,z);
+  grassDummy.rotation.set((worldGrassRandom()-.5)*.30,yaw,(worldGrassRandom()-.5)*.34);
+  grassDummy.scale.set(w*(.82+worldGrassRandom()*.34),h,w*(.82+worldGrassRandom()*.34));
+  grassDummy.updateMatrix();
+  worldGrassField.setMatrixAt(placed,grassDummy.matrix);
+  grassColor.setHex(grassPalette[Math.floor(worldGrassRandom()*grassPalette.length)]);
+  grassColor.multiplyScalar(.92+worldGrassRandom()*.15);
+  worldGrassField.setColorAt(placed,grassColor);
+  placed++;
+ }
+ worldGrassField.count=placed;
+ worldGrassField.instanceMatrix.needsUpdate=true;
+ if(worldGrassField.instanceColor)worldGrassField.instanceColor.needsUpdate=true;
+ worldGrassField.computeBoundingSphere();
+}
+buildWorldGrass();
 function refreshGrassField(cx,cz){
  grassSeed=(Math.floor(cx)*73856093^Math.floor(cz)*19349663^73821)>>>0;
  let placed=0;
