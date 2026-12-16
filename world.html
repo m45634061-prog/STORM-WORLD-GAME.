@@ -588,9 +588,21 @@ const alonFrame=new THREE.Mesh(new THREE.SphereGeometry(habitatRadius*1.002,6,24
 // All three previously added habitat buildings removed.
 // Existing uploaded tree assets are reused, but placement is now selected per local soil and moisture.
 const forestLoader=new GLTFLoader(),innerTreeModels={},animatedPlants=[],floraModelInfo={};
+const worldModelQueue=[];let activeWorldModelLoads=0;
+function loadWorldModel(file,label){
+ return new Promise(resolve=>{worldModelQueue.push({file,label,resolve});pumpWorldModelQueue();});
+}
+function pumpWorldModelQueue(){
+ while(activeWorldModelLoads<5&&worldModelQueue.length){
+  const job=worldModelQueue.shift();activeWorldModelLoads++;
+  forestLoader.loadAsync('./models/'+job.file).then(asset=>job.resolve(asset)).catch(error=>{
+   console.warn('Could not load '+job.label+' model '+job.file,error);job.resolve(null);
+  }).finally(()=>{activeWorldModelLoads--;pumpWorldModelQueue();});
+ }
+}
 let forestSwingPlaced=false;
 const innerTreeFiles=['birch-tree.glb','oak-tree.glb','cherry-blossom-tree.glb','apple-tree.glb','baobab-tree.glb','dead-tree.glb','autumn-tree.glb','barrel-cactus.glb','prickly-pear.glb','palm-tree.glb','tumbleweed.glb','willow-tree.glb'];
-trackWorldBuild((async()=>{for(const file of innerTreeFiles){try{const asset=await forestLoader.loadAsync('./models/'+file);innerTreeModels[file]=asset.scene;}catch(error){console.warn('Could not load flora model '+file,error);}await new Promise(resolve=>requestAnimationFrame(resolve));}
+trackWorldBuild((async()=>{for(const file of innerTreeFiles){const asset=await loadWorldModel(file,'flora');if(asset)innerTreeModels[file]=asset.scene;}
 let floraSeed=91357;const floraRandom=()=>{floraSeed=(floraSeed*1664525+1013904223)>>>0;return floraSeed/4294967296;};
 // Broad climate bands create coherent ecological regions instead of mixing unrelated species.
 const floraChoices={
@@ -697,7 +709,7 @@ placeFloraChunk();
 // Fine ground details: small authored GLB props add scale and close-up life without
 // replacing the procedural ground cover or creating a heavy per-blade simulation.
 const groundDetailFiles=['acorn.glb','pine-cone.glb','leaf.glb','tree-stump.glb','bamboo-stalk.glb'];
-trackWorldBuild((async()=>{const entries=[];for(const file of groundDetailFiles){try{entries.push([file,(await forestLoader.loadAsync('./models/'+file)).scene]);}catch(error){console.warn('Could not load ground detail '+file,error);entries.push([file,null]);}await new Promise(resolve=>requestAnimationFrame(resolve));}})().then(async entries=>{
+trackWorldBuild((async()=>{const entries=[];for(const file of groundDetailFiles){const asset=await loadWorldModel(file,'ground detail');entries.push([file,asset?.scene||null]);}return entries;})().then(async entries=>{
  const sources=Object.fromEntries(entries.filter(entry=>entry[1]));
  const bounds={};
  for(const [file,source] of Object.entries(sources)){
@@ -789,11 +801,9 @@ trackWorldBuild((async()=>{
  ];
  let seed=602113;const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
  const loaded=new Map();
- // Load sequentially to avoid a burst of network, decode and GPU-upload work at startup.
- for(const [file] of additions){
-  try{loaded.set(file,(await forestLoader.loadAsync('./models/'+file)).scene);}
-  catch(error){console.warn('Optional ecosystem asset unavailable:',file,error);}
- }
+ // Use the shared bounded queue to overlap downloads without flooding the device.
+ const additionAssets=await Promise.all(additions.map(([file])=>loadWorldModel(file,'ecosystem')));
+ additions.forEach(([file],index)=>{if(additionAssets[index])loaded.set(file,additionAssets[index].scene);});
  for(const [file,count,targetSize,minMoisture,minHeight,maxHeight] of additions){
   const source=loaded.get(file);if(!source)continue;
   source.updateMatrixWorld(true);
@@ -823,8 +833,7 @@ trackWorldBuild((async()=>{
  ];
  for(const [file,count,targetSize,minDepth] of aquatic){
   let source;
-  try{source=(await forestLoader.loadAsync('./models/'+file)).scene;}
-  catch(error){console.warn('Optional aquatic asset unavailable:',file,error);continue;}
+  const aquaticAsset=await loadWorldModel(file,'aquatic');if(!aquaticAsset)continue;source=aquaticAsset.scene;
   source.updateMatrixWorld(true);
   const box=new THREE.Box3().setFromObject(source),size=new THREE.Vector3();box.getSize(size);
   const maxDim=Math.max(size.x,size.y,size.z,.01),minY=box.min.y;
@@ -852,7 +861,7 @@ trackWorldBuild((async()=>{
 
  // Damp soil accents: small irregular patches placed only on moist ground beside real lake edges.
  try{
-  const wetSoilSource=(await forestLoader.loadAsync('./models/watered-soil-tile.glb')).scene;
+  const wetSoilAsset=await loadWorldModel('watered-soil-tile.glb','shoreline soil');if(!wetSoilAsset)throw new Error('watered-soil-tile.glb unavailable');const wetSoilSource=wetSoilAsset.scene;
   wetSoilSource.updateMatrixWorld(true);
   const wetBounds=new THREE.Box3().setFromObject(wetSoilSource),wetSize=new THREE.Vector3();
   wetBounds.getSize(wetSize);
@@ -904,7 +913,7 @@ const underwaterFiles=[
  ['sunken-cargo-crates.glb',30,8.0,2.0],
  ['underwater-amphora-pile.glb',42,6.5,1.8]
 ];
-trackWorldBuild((async()=>{const loaded=[];for(const [file] of underwaterFiles){try{loaded.push([file,(await forestLoader.loadAsync('./models/'+file)).scene]);}catch(error){console.warn('Could not load underwater model '+file,error);loaded.push([file,null]);}await new Promise(resolve=>requestAnimationFrame(resolve));}})().then(async loaded=>{
+trackWorldBuild((async()=>{const assets=await Promise.all(underwaterFiles.map(([file])=>loadWorldModel(file,'underwater')));return underwaterFiles.map(([file],index)=>[file,assets[index]?.scene||null]);})().then(async loaded=>{
  const models=Object.fromEntries(loaded.filter(entry=>entry[1]));
  const info={};
  for(const [file,source] of Object.entries(models)){
