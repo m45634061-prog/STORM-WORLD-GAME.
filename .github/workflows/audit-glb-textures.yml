@@ -1,0 +1,63 @@
+name: Audit GLB texture sizes and GPU memory
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/audit-glb-textures.yml'
+      - 'models/**/*.glb'
+
+permissions:
+  contents: read
+
+jobs:
+  audit-textures:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install glTF Transform
+        run: npm install --no-save @gltf-transform/cli@4.5.1
+
+      - name: Inspect every GLB texture
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p texture-audit
+          count=0
+          while IFS= read -r -d '' file; do
+            name=$(basename "${file%.glb}")
+            echo "Inspecting $file"
+            npx --no-install gltf-transform inspect "$file" --format md > "texture-audit/$name.md"
+            count=$((count + 1))
+          done < <(find models -type f -iname '*.glb' -print0)
+          if [ "$count" -eq 0 ]; then
+            echo "No GLB files found." >&2
+            exit 1
+          fi
+          {
+            echo "# GLB texture audit"
+            echo
+            echo "Inspected $count models. No source files were modified."
+            echo
+            for report in texture-audit/*.md; do
+              echo "## $(basename "$report" .md)"
+              cat "$report"
+              echo
+            done
+          } > texture-audit/REPORT.md
+          echo "Audited $count GLB files."
+
+      - name: Upload texture audit report
+        uses: actions/upload-artifact@v4
+        with:
+          name: glb-texture-audit
+          path: texture-audit/REPORT.md
+          if-no-files-found: error
+          retention-days: 14
