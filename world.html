@@ -778,26 +778,24 @@ const groundDetailFiles=['acorn.glb','pine-cone.glb','leaf.glb','tree-stump.glb'
    const score=soil.moisture+detailRandom()*.012;
    if(score>bestScore){bestScore=score;groveX=x;groveZ=z;}
   }
-  let clusters=0;
+  let clusters=0;const bambooPlacements=[];
   for(let attempt=0;attempt<21600&&clusters<246;attempt++){
    const angle=detailRandom()*Math.PI*2,radius=Math.sqrt(detailRandom())*235;
    const x=groveX+Math.cos(angle)*radius,z=groveZ+Math.sin(angle)*radius;
    if(Math.hypot(x,z)>habitatRadius-35)continue;
    const soil=sampleInnerTerrain(x,z);
    if(soil.moisture<.58||soil.height<1.5||soil.height>22)continue;
-   const group=new THREE.Group(),stalkCount=5+Math.floor(detailRandom()*5);
+   const groupYaw=detailRandom()*Math.PI*2,stalkCount=5+Math.floor(detailRandom()*5);
    for(let i=0;i<stalkCount;i++){
-    const scale=(5.8+detailRandom()*2.2)/bambooInfo.height,stalk=bamboo.clone(true);
-    stalk.scale.setScalar(scale);
-    stalk.position.set((detailRandom()-.5)*4.2,-bambooInfo.minY*scale,(detailRandom()-.5)*4.2);
-    stalk.rotation.y=detailRandom()*Math.PI*2;
-    stalk.traverse(node=>{if(node.isMesh){node.castShadow=false;node.receiveShadow=true;}});
-    group.add(stalk);
+    const scale=(5.8+detailRandom()*2.2)/bambooInfo.height;
+    const localX=(detailRandom()-.5)*4.2,localZ=(detailRandom()-.5)*4.2;
+    const c=Math.cos(groupYaw),sn=Math.sin(groupYaw);
+    bambooPlacements.push({x:x+c*localX+sn*localZ,y:innerTerrainMeshHeightAt(x,z)-bambooInfo.minY*scale,z:z-sn*localX+c*localZ,scale,yaw:groupYaw+detailRandom()*Math.PI*2});
    }
-   group.position.set(x,innerTerrainMeshHeightAt(x,z),z);group.rotation.y=detailRandom()*Math.PI*2;
-   habitatRoot.add(group);clusters++;
+   clusters++;
    if(clusters%8===0)await new Promise(resolve=>requestAnimationFrame(resolve));
   }
+  addInstancedAssetBatch(bamboo,bambooPlacements,'Bamboo stalks');
   console.info('Bamboo grove placed',{clusters,center:[Math.round(groveX),Math.round(groveZ)]});
  }
 }).catch(error=>console.warn('Ground detail loading failed',error));
