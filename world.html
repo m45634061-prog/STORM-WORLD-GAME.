@@ -1153,7 +1153,7 @@ const helmet=new THREE.Mesh(new THREE.SphereGeometry(.36,20,16),dark);helmet.pos
 const visor=new THREE.Mesh(new THREE.SphereGeometry(.27,16,12),new THREE.MeshStandardMaterial({color:0x397b91,metalness:.6,roughness:.16,emissive:0x08212b}));visor.scale.set(1,.78,.55);visor.position.set(0,2,-.22);astronaut.add(visor);
 for(const side of [-1,1]){const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.14,.55,4,8),suit);leg.position.set(side*.19,.43,0);astronaut.add(leg);const boot=new THREE.Mesh(new THREE.BoxGeometry(.3,.16,.42),dark);boot.position.set(side*.19,.12,-.06);astronaut.add(boot);const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.12,.54,4,8),suit);arm.position.set(side*.49,1.25,0);arm.rotation.z=side*.12;astronaut.add(arm);const shoulder=new THREE.Mesh(new THREE.SphereGeometry(.15,10,8),gold);shoulder.position.set(side*.48,1.58,0);astronaut.add(shoulder);}
 const keys=new Set();let yaw=0,pitch=.12,vy=0,onGround=true;const playerVelocity=new THREE.Vector3();const windVelocity=new THREE.Vector3(),windDirection=new THREE.Vector3(.72,0,.69).normalize();let playerHealth=100,lifeBank=3,damageAccumulator=0,gameOver=false;
-function placePlayerAtSpawn(){astronaut.position.set(0,worldFloorAt(0,0)+.16,0);vy=0;onGround=true;playerVelocity.set(0,0,0);windVelocity.set(0,0,0);}
+function placePlayerAtSpawn(){astronaut.position.set(0,worldFloorAt(0,0)+.32,0);vy=0;onGround=true;playerVelocity.set(0,0,0);windVelocity.set(0,0,0);}
 placePlayerAtSpawn();
 // Procedural 3D meadow grass: clustered curved blades, streamed around the explorer.
 // One instanced draw call keeps the dense close-up meadow affordable.
@@ -1447,9 +1447,9 @@ if(!gameOver){
 }else{playerVelocity.set(0,0,0);vy=0;}
 astronaut.position.x=THREE.MathUtils.clamp(astronaut.position.x,-HALF_X+30,HALF_X-30);astronaut.position.z=THREE.MathUtils.clamp(astronaut.position.z,-HALF_Z+30,HALF_Z-30);
 playerRadius=Math.hypot(astronaut.position.x,astronaut.position.z);swimming=isWaterAt(astronaut.position.x,astronaut.position.z);lakeSwimming=swimming&&playerRadius<habitatRadius&&innerTerrainMeshHeightAt(astronaut.position.x,astronaut.position.z)<INNER_WATER_LEVEL-2.6;oceanSwimming=swimming&&playerRadius>=habitatRadius&&surfaceHeightAt(astronaut.position.x,astronaut.position.z)<OCEAN_WATER_LEVEL-2.6;inWater=lakeSwimming||oceanSwimming;
-const floor=worldFloorAt(astronaut.position.x,astronaut.position.z)+.16;
+const floor=worldFloorAt(astronaut.position.x,astronaut.position.z)+.32;
 if(inWater){
- const waterSurfaceY=lakeSwimming?baseLevel+.16+INNER_WATER_LEVEL:OCEAN_WATER_LEVEL+.045,swimFloor=lakeSwimming?floor+.8:surfaceHeightAt(astronaut.position.x,astronaut.position.z)+.16,swimCeiling=waterSurfaceY-1.65;
+ const waterSurfaceY=lakeSwimming?baseLevel+.16+INNER_WATER_LEVEL:OCEAN_WATER_LEVEL+.045,swimFloor=lakeSwimming?floor+.8:surfaceHeightAt(astronaut.position.x,astronaut.position.z)+.32,swimCeiling=waterSurfaceY-1.65;
  if(keys.has('Space'))vy=Math.min(vy+22*dt,9);
  else if(keys.has('ControlLeft')||keys.has('ControlRight'))vy=Math.max(vy-22*dt,-9);
  else{const buoyancyTarget=THREE.MathUtils.clamp(waterSurfaceY-3.2,swimFloor,swimCeiling);vy+=(buoyancyTarget-astronaut.position.y)*5*dt;vy*=Math.exp(-3*dt);}
@@ -1460,7 +1460,7 @@ if(inWater){
 }else{
  if(!gameOver&&keys.has('Space')&&onGround){vy=13;onGround=false;}
  vy-=24*dt;astronaut.position.y+=vy*dt;
- if(astronaut.position.y<=floor){astronaut.position.y=floor;vy=0;onGround=true;}
+ if(vy<=0&&astronaut.position.y<=floor+.08){astronaut.position.y=floor;vy=0;onGround=true;}
 }
 
 if(launchState){launchState.elapsed+=dt;const t=launchState.elapsed;launchVehicle.position.y=launchState.startY+34*t+42*t*t;launchVehicle.rotation.y+=dt*.22;launchFlame.scale.setScalar(.9+Math.random()*.35);scene.fog.density=Math.min(.0011,launchState.baseFog+t*.00022);const chase=new THREE.Vector3(launchVehicle.position.x,launchVehicle.position.y-55,launchVehicle.position.z+125);camera.position.lerp(chase,1-Math.exp(-dt*2.8));camera.lookAt(launchVehicle.position.x,launchVehicle.position.y+8,launchVehicle.position.z);if(t>=5){try{localStorage.setItem(KEY,JSON.stringify({elapsed:clock.elapsed,savedAt:Date.now()}));localStorage.setItem('storm-world-launch-v1',JSON.stringify({elapsed:clock.elapsed,player:{x:astronaut.position.x,z:astronaut.position.z,yaw}}));}catch(e){}location.href='./tempestas-4.html?launch=1';launchState=null;}}
