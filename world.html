@@ -585,28 +585,43 @@ const alonFrame=new THREE.Mesh(new THREE.SphereGeometry(habitatRadius*1.002,6,24
  ];
 // All three previously added habitat buildings removed.
 // Existing uploaded tree assets are reused, but placement is now selected per local soil and moisture.
-// Batch repeated static GLB props into one InstancedMesh per source mesh/material.
+// Spatially batch repeated static GLB props: one InstancedMesh per asset mesh and 240 m cell.
+const staticPropBatches=[];
 function addInstancedAssetBatch(source,placements,name){
  if(!source||!placements.length)return;
  source.updateMatrixWorld(true);
+ const cells=new Map(),cellSize=240;
+ for(const p of placements){
+  const cx=Math.floor(p.x/cellSize),cz=Math.floor(p.z/cellSize),key=cx+':'+cz;
+  if(!cells.has(key))cells.set(key,[]);
+  cells.get(key).push(p);
+ }
  const entries=[];
  source.traverse(node=>{if(node.isMesh&&node.geometry&&node.material)entries.push(node);});
  const up=new THREE.Vector3(0,1,0);
- for(let meshIndex=0;meshIndex<entries.length;meshIndex++){
-  const node=entries[meshIndex],batch=new THREE.InstancedMesh(node.geometry,node.material,placements.length);
-  batch.name=name+' batch '+meshIndex;batch.castShadow=false;batch.receiveShadow=false;batch.frustumCulled=true;
-  const rootMatrix=new THREE.Matrix4(),modelMatrix=new THREE.Matrix4(),finalMatrix=new THREE.Matrix4();
-  const position=new THREE.Vector3(),rootQuat=new THREE.Quaternion(),unitScale=new THREE.Vector3(1,1,1);
-  const modelPosition=new THREE.Vector3(),modelQuat=new THREE.Quaternion(),modelScale=new THREE.Vector3();
-  for(let i=0;i<placements.length;i++){
-   const p=placements[i];
-   position.set(p.x,p.y,p.z);rootQuat.setFromAxisAngle(up,p.yaw||0);rootMatrix.compose(position,rootQuat,unitScale);
-   modelPosition.set(p.offsetX||0,p.offsetY||0,p.offsetZ||0);modelQuat.setFromAxisAngle(up,p.modelYaw||0);modelScale.setScalar(p.scale);
-   modelMatrix.compose(modelPosition,modelQuat,modelScale);
-   finalMatrix.copy(rootMatrix).multiply(modelMatrix).multiply(node.matrixWorld);
-   batch.setMatrixAt(i,finalMatrix);
+ for(const [cellKey,cellPlacements] of cells){
+  let centerX=0,centerZ=0;
+  for(const p of cellPlacements){centerX+=p.x;centerZ+=p.z;}
+  centerX/=cellPlacements.length;centerZ/=cellPlacements.length;
+  for(let meshIndex=0;meshIndex<entries.length;meshIndex++){
+   const node=entries[meshIndex],batch=new THREE.InstancedMesh(node.geometry,node.material,cellPlacements.length);
+   batch.name=name+' '+cellKey+' mesh '+meshIndex;
+   batch.castShadow=false;batch.receiveShadow=false;batch.frustumCulled=true;
+   const rootMatrix=new THREE.Matrix4(),modelMatrix=new THREE.Matrix4(),finalMatrix=new THREE.Matrix4();
+   const position=new THREE.Vector3(),rootQuat=new THREE.Quaternion(),unitScale=new THREE.Vector3(1,1,1);
+   const modelPosition=new THREE.Vector3(),modelQuat=new THREE.Quaternion(),modelScale=new THREE.Vector3();
+   for(let i=0;i<cellPlacements.length;i++){
+    const p=cellPlacements[i];
+    position.set(p.x,p.y,p.z);rootQuat.setFromAxisAngle(up,p.yaw||0);rootMatrix.compose(position,rootQuat,unitScale);
+    modelPosition.set(p.offsetX||0,p.offsetY||0,p.offsetZ||0);modelQuat.setFromAxisAngle(up,p.modelYaw||0);modelScale.setScalar(p.scale);
+    modelMatrix.compose(modelPosition,modelQuat,modelScale);
+    finalMatrix.copy(rootMatrix).multiply(modelMatrix).multiply(node.matrixWorld);
+    batch.setMatrixAt(i,finalMatrix);
+   }
+   batch.count=cellPlacements.length;batch.instanceMatrix.needsUpdate=true;
+   batch.userData.cullX=centerX;batch.userData.cullZ=centerZ;
+   habitatRoot.add(batch);staticPropBatches.push(batch);
   }
-  batch.count=placements.length;batch.instanceMatrix.needsUpdate=true;habitatRoot.add(batch);
  }
 }
 const forestLoader=new GLTFLoader(),innerTreeModels={},animatedPlants=[],floraModelInfo={};
