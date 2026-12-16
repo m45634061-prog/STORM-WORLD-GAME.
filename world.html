@@ -924,7 +924,7 @@ function createGrassTexture(){
   canvas.width=128;canvas.height=128;
   const ctx=canvas.getContext('2d');
   ctx.clearRect(0,0,128,128);
-  for(let i=0;i<22;i++){
+  for(let i=0;i<18;i++){
     const startX=12+Math.random()*104;
     const bladeHeight=48+Math.random()*76;
     const bend=(Math.random()-.5)*34;
@@ -950,8 +950,8 @@ const grassBladeGeometry=new THREE.BufferGeometry();
 {
   const positions=[],uvs=[],indices=[];
   // Three intersecting cards (0, 60 and 120 degrees) keep each tuft full from every view.
-  for(let plane=0;plane<5;plane++){
-    const angle=plane*Math.PI/5,cs=Math.cos(angle),sn=Math.sin(angle),base=positions.length/3;
+  for(let plane=0;plane<3;plane++){
+    const angle=plane*Math.PI/3,cs=Math.cos(angle),sn=Math.sin(angle),base=positions.length/3;
     const w=.72,h=.86;
     const corners=[[-w/2,0,0,0,0],[w/2,0,0,1,0],[-w/2,h,0,0,1],[w/2,h,0,1,1]];
     for(const p of corners){
@@ -980,7 +980,8 @@ grassMaterial.onBeforeCompile=shader=>{
   transformed.x += grassWind * transformed.y * 0.075;
   transformed.z += cos(worldPhase*0.78 + 0.8) * transformed.y * 0.038;`);
 };
-const grassCapacity=64000;
+// A smaller local field with three crossed cards gives dense coverage at a fraction of the old vertex cost.
+const grassCapacity=30000;
 const grassField=new THREE.InstancedMesh(grassBladeGeometry,grassMaterial,grassCapacity);
 grassField.count=0;grassField.frustumCulled=false;grassField.castShadow=false;grassField.receiveShadow=true;scene.add(grassField);
 const grassDummy=new THREE.Object3D(),grassColor=new THREE.Color();
@@ -989,12 +990,12 @@ const grassRandom=()=>{grassSeed=(grassSeed*1664525+1013904223)>>>0;return grass
 function refreshGrass(cx,cz){
   grassSeed=(Math.floor(cx)*73856093 ^ Math.floor(cz)*19349663 ^ 93751)>>>0;
   let placed=0,attempts=0;
-  // Build a genuinely dense, overlapping meadow around the explorer; retain a light distant layer.
-  while(placed<grassCapacity&&attempts<grassCapacity*16){
+  // Keep most blades close to the explorer; a lighter outer ring prevents a visible grass cutoff.
+  while(placed<grassCapacity&&attempts<grassCapacity*12){
     attempts++;
     const angle=grassRandom()*Math.PI*2;
-    const nearField=grassRandom()<.88;
-    const radius=nearField ? Math.sqrt(grassRandom())*36 : Math.sqrt(grassRandom())*225;
+    const nearField=grassRandom()<.90;
+    const radius=nearField ? Math.sqrt(grassRandom())*34 : Math.sqrt(grassRandom())*165;
     const x=cx+Math.cos(angle)*radius,z=cz+Math.sin(angle)*radius,r=Math.hypot(x,z);
     const [land,green]=sampleGeography(x,z);
     if(land<.58)continue;
@@ -1031,11 +1032,77 @@ function refreshGrass(cx,cz){
   if(grassField.instanceColor)grassField.instanceColor.needsUpdate=true;
   grassCenterX=cx;grassCenterZ=cz;
 }
-// Small, streamed ground clutter: only two extra draw calls, with biome-aware placement.
-const clutterDummy=new THREE.Object3D(),clutterColor=new THREE.Color();
+// Small procedural wildflowers: three instanced meshes, so thousands of flowers cost only three draw calls.
+const flowerCapacity=1800,flowerPetalGeometry=new THREE.BufferGeometry();
+{
+ const p=[],ix=[];
+ for(let n=0;n<5;n++){
+  const a=n*Math.PI*2/5,dx=Math.cos(a),dz=Math.sin(a),sx=-dz*.034,sz=dx*.034;
+  const bx=dx*.035,bz=dz*.035,tx=dx*.155,tz=dz*.155,y=.56;
+  const start=p.length/3;
+  p.push(bx+sx,y,bz+sz,tx,y+.012,tz,bx-sx,y,bz-sz);
+  ix.push(start,start+1,start+2);
+ }
+ flowerPetalGeometry.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
+ flowerPetalGeometry.setIndex(ix);flowerPetalGeometry.computeVertexNormals();
+}
+const flowerStemGeometry=new THREE.CylinderGeometry(.008,.015,.56,4,1);
+const flowerCenterGeometry=new THREE.SphereGeometry(.038,6,5);
+const flowerPetalMaterial=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.86,side:THREE.DoubleSide});
+const flowerStemMaterial=new THREE.MeshStandardMaterial({color:0x477a32,roughness:1});
+const flowerCenterMaterial=new THREE.MeshStandardMaterial({color:0xf4cf55,roughness:.82});
+const flowerWindMaterials=[flowerPetalMaterial,flowerStemMaterial,flowerCenterMaterial];
+for(const material of flowerWindMaterials){
+ material.onBeforeCompile=shader=>{
+  shader.uniforms.uFlowerTime={value:0};material.userData.flowerShader=shader;
+  shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\\nuniform float uFlowerTime;');
+  shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex', '#include <begin_vertex');
+  shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+  float flowerHeight=max(transformed.y,0.0);
+  float flowerPhase=uFlowerTime*.82+instanceMatrix[3][0]*.021+instanceMatrix[3][2]*.019;
+  transformed.x+=sin(flowerPhase)*flowerHeight*.035;
+  transformed.z+=cos(flowerPhase*.83+1.1)*flowerHeight*.025;`);
+ };
+}
+const flowerPetals=new THREE.InstancedMesh(flowerPetalGeometry,flowerPetalMaterial,flowerCapacity);
+const flowerStems=new THREE.InstancedMesh(flowerStemGeometry,flowerStemMaterial,flowerCapacity);
+const flowerCenters=new THREE.InstancedMesh(flowerCenterGeometry,flowerCenterMaterial,flowerCapacity);
+for(const field of [flowerPetals,flowerStems,flowerCenters]){
+ field.count=0;field.frustumCulled=false;field.castShadow=false;field.receiveShadow=false;scene.add(field);
+}
+const flowerDummy=new THREE.Object3D(),flowerStemDummy=new THREE.Object3D(),flowerCenterDummy=new THREE.Object3D();
+const flowerTint=new THREE.Color(),flowerPalette=[0xa66bd0,0xe4d8f2,0xe99ab7,0x9b83d8,0xf0d78c];
 let clutterCenterX=Infinity,clutterCenterZ=Infinity,clutterSeed=58231;
 const clutterRandom=()=>{clutterSeed=(clutterSeed*1664525+1013904223)>>>0;return clutterSeed/4294967296;};
 function refreshGroundClutter(cx,cz){
+ clutterSeed=(Math.floor(cx)*73856093^Math.floor(cz)*19349663^58231)>>>0;
+ let placed=0,attempts=0;
+ while(placed<flowerCapacity&&attempts<flowerCapacity*10){
+  attempts++;
+  const angle=clutterRandom()*Math.PI*2,radius=Math.sqrt(clutterRandom())*96;
+  const x=cx+Math.cos(angle)*radius,z=cz+Math.sin(angle)*radius;
+  if(Math.hypot(x,z)>habitatRadius-45)continue;
+  const soil=sampleInnerTerrain(x,z);
+  if(soil.height<0||soil.height>19||soil.moisture<.52)continue;
+  // Moisture and low-frequency noise form irregular flower drifts rather than circular planting beds.
+  const bloom=noise(x*.026+117,z*.026-53);
+  if(bloom<.38)continue;
+  const scale=.72+clutterRandom()*.62,rotation=clutterRandom()*Math.PI*2;
+  const y=baseLevel+.16+innerTerrainHeightAt(x,z);
+  flowerDummy.position.set(x,y,z);flowerDummy.rotation.set(0,rotation,0);flowerDummy.scale.setScalar(scale);flowerDummy.updateMatrix();
+  flowerPetals.setMatrixAt(placed,flowerDummy.matrix);
+  flowerTint.setHex(flowerPalette[Math.floor(clutterRandom()*flowerPalette.length)]);
+  flowerPetals.setColorAt(placed,flowerTint);
+  flowerStemDummy.position.set(x,y+.28*scale,z);flowerStemDummy.rotation.set(0,rotation,0);flowerStemDummy.scale.setScalar(scale);flowerStemDummy.updateMatrix();
+  flowerStems.setMatrixAt(placed,flowerStemDummy.matrix);
+  flowerCenterDummy.position.set(x,y+.56*scale,z);flowerCenterDummy.rotation.set(0,rotation,0);flowerCenterDummy.scale.setScalar(scale);flowerCenterDummy.updateMatrix();
+  flowerCenters.setMatrixAt(placed,flowerCenterDummy.matrix);
+  placed++;
+ }
+ for(const field of [flowerPetals,flowerStems,flowerCenters]){
+  field.count=placed;field.instanceMatrix.needsUpdate=true;
+  if(field.instanceColor)field.instanceColor.needsUpdate=true;
+ }
  clutterCenterX=cx;clutterCenterZ=cz;
 }
 refreshGrass(astronaut.position.x,astronaut.position.z);
@@ -1053,8 +1120,10 @@ document.addEventListener('keydown',e=>{if(['KeyW','KeyA','KeyS','KeyD','KeyB','
 document.addEventListener('keyup',e=>keys.delete(e.code));
 $('rocket').addEventListener('click',()=>{if(launchState)return;$('rocket').disabled=true;$('rocket').textContent='🚀 الصاروخ يغادر الغلاف الجوي...';launchVehicle.visible=true;launchFlame.visible=true;launchState={elapsed:0,startY:launchVehicle.position.y,baseFog:scene.fog.density};if(document.pointerLockElement===renderer.domElement)document.exitPointerLock();});
 function animate(){requestAnimationFrame(animate);const dt=Math.min(timer.getDelta(),.05),state=clock.update(dt);const storm=weather.update(dt,state);for(const wm of waterMaterials){wm.uniforms.uTime.value=clock.elapsed;if(wm.uniforms.uCamera)wm.uniforms.uCamera.value.copy(camera.position);if(wm.uniforms.uCamPos)wm.uniforms.uCamPos.value.copy(camera.position);}crystalWaterNormal.offset.x=(clock.elapsed*.16)%1;crystalWaterNormal.offset.y=(clock.elapsed*.12)%1;const lakeShader=innerWaterMaterial.userData.lakeShader;if(lakeShader){lakeShader.uniforms.uLakeTime.value=clock.elapsed;const gh=clock.gameHour;const night=THREE.MathUtils.clamp(1-THREE.MathUtils.smoothstep(gh,5,8)+THREE.MathUtils.smoothstep(gh,17,20),0,1);lakeShader.uniforms.uLakeNight.value=night;}
-const grassShader=grassMaterial.userData.grassShader;if(grassShader)grassShader.uniforms.uGrassTime.value=clock.elapsed;if(Math.hypot(astronaut.position.x-grassCenterX,astronaut.position.z-grassCenterZ)>130)refreshGrass(astronaut.position.x,astronaut.position.z);
-if(Math.hypot(astronaut.position.x-clutterCenterX,astronaut.position.z-clutterCenterZ)>82)refreshGroundClutter(astronaut.position.x,astronaut.position.z);
+const grassShader=grassMaterial.userData.grassShader;if(grassShader)grassShader.uniforms.uGrassTime.value=clock.elapsed;
+for(const material of flowerWindMaterials){const flowerShader=material.userData.flowerShader;if(flowerShader)flowerShader.uniforms.uFlowerTime.value=clock.elapsed;}
+if(Math.hypot(astronaut.position.x-grassCenterX,astronaut.position.z-grassCenterZ)>130)refreshGrass(astronaut.position.x,astronaut.position.z);
+if(Math.hypot(astronaut.position.x-clutterCenterX,astronaut.position.z-clutterCenterZ)>62)refreshGroundClutter(astronaut.position.x,astronaut.position.z);
 updateWindAnimation(clock.elapsed);
 if(Math.floor(clock.elapsed)!==Math.floor(clock.elapsed-dt)){try{localStorage.setItem(KEY,JSON.stringify({elapsed:clock.elapsed,savedAt:Date.now()}));}catch(e){}}
 if(buildMode){buildRaycaster.setFromCamera(buildCenter,camera);const hit=buildRaycaster.intersectObject(ground,false)[0];if(hit){const gx=Math.round(hit.point.x/12)*12,gz=Math.round(hit.point.z/12)*12;const offsets=[.5,3,6];buildGhost.position.set(gx,surfaceHeightAt(gx,gz)+offsets[buildType-1],gz);buildGhost.visible=true;}else buildGhost.visible=false;}
