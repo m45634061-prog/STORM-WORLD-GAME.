@@ -1205,7 +1205,7 @@ const grassField=new THREE.InstancedMesh(grassBladeGeometry,grassMaterial,grassC
 grassField.count=0;grassField.frustumCulled=true;grassField.castShadow=false;grassField.receiveShadow=false;
 habitatRoot.add(grassField);
 const grassDummy=new THREE.Object3D(),grassColor=new THREE.Color();
-let grassCenterX=Infinity,grassCenterZ=Infinity,grassSeed=73821;
+let grassCenterX=Infinity,grassCenterZ=Infinity,grassSeed=73821,grassRefreshToken=0;
 const grassRandom=()=>{grassSeed=(grassSeed*1664525+1013904223)>>>0;return grassSeed/4294967296;};
 const grassPalette=[0xffffff];
 
@@ -1272,52 +1272,55 @@ buildWorldGrass();
 function refreshGrassField(cx,cz){
  grassField.visible=true;
  grassSeed=(Math.floor(cx)*73856093^Math.floor(cz)*19349663^73821)>>>0;
- let placed=0;
- // Uneven meadow patches: many small clusters overlap, leaving natural breathing spaces.
- for(let cluster=0;cluster<1450&&placed<grassCapacity;cluster++){
-  const a=grassRandom()*Math.PI*2,r=Math.sqrt(grassRandom())*330;
-  const clusterX=cx+Math.cos(a)*r,clusterZ=cz+Math.sin(a)*r;
-  const clusterSize=26+Math.floor(grassRandom()*26);
-  for(let blade=0;blade<clusterSize&&placed<grassCapacity;blade++){
-   const ox=((grassRandom()+grassRandom()+grassRandom()+grassRandom())-2)*5.2;
-   const oz=((grassRandom()+grassRandom()+grassRandom()+grassRandom())-2)*5.8;
-   const x=clusterX+ox,z=clusterZ+oz;
-   if(Math.hypot(x,z)>habitatRadius-22)continue;
-   const soil=sampleInnerTerrain(x,z);
-   // Keep meadow grass off lake water, the full sandy/damp beach band, rocky peaks and true desert.
-   const shorelineWarp=Math.sin(x*.012+Math.sin(z*.009)*1.4)*1.05+Math.sin(z*.021-x*.008)*.48+Math.sin(x*.043+z*.037)*.16;
-   const shoreDistance=Math.max(0,soil.height-INNER_WATER_LEVEL+shorelineWarp);
-   if(soil.height<INNER_WATER_LEVEL+1.65||soil.height>36||soil.moisture<.285)continue;
-   if(soil.height<INNER_WATER_LEVEL+14.5&&shoreDistance<2.35)continue;
-   // Avoid four additional terrain-noise evaluations per candidate; existing height and biome checks already exclude unsuitable ground.
-   const patchNoise=noise(x*.018+37,z*.018-91);
-   const climateDensity=THREE.MathUtils.smoothstep(soil.moisture,.20,.60);
-   const shoreDensity=1-THREE.MathUtils.smoothstep(shoreDistance,11.8,45)*.42;
-   const mountainDensity=1-THREE.MathUtils.smoothstep(soil.height,18,36)*.78;
-   const grassDensity=THREE.MathUtils.clamp(climateDensity*shoreDensity*mountainDensity*1.42,0,1);
-   if(grassRandom()>grassDensity||patchNoise<.004)continue;
-   // Close-up grass stays full-sized; distant blades gently shrink into the green ground cover.
-   const distanceFromExplorer=Math.hypot(x-cx,z-cz);
-   const distanceFade=1-THREE.MathUtils.smoothstep(distanceFromExplorer,235,360);
-   if(distanceFade<.035||grassRandom()>THREE.MathUtils.lerp(.12,1,distanceFade))continue;
-   const naturalScale=1.05+grassRandom()*.62;
+ let placed=0,cluster=0;
+ const refreshToken=++grassRefreshToken;
+ grassCenterX=cx;grassCenterZ=cz;
+ const buildChunk=()=>{
+  if(refreshToken!==grassRefreshToken)return;
+  const stop=Math.min(1450,cluster+120);
+  for(;cluster<stop&&placed<grassCapacity;cluster++){
+   const a=grassRandom()*Math.PI*2,r=Math.sqrt(grassRandom())*330;
+   const clusterX=cx+Math.cos(a)*r,clusterZ=cz+Math.sin(a)*r;
+   const clusterSize=26+Math.floor(grassRandom()*26);
+   for(let blade=0;blade<clusterSize&&placed<grassCapacity;blade++){
+    const ox=((grassRandom()+grassRandom()+grassRandom()+grassRandom())-2)*5.2;
+    const oz=((grassRandom()+grassRandom()+grassRandom()+grassRandom())-2)*5.8;
+    const x=clusterX+ox,z=clusterZ+oz;
+    if(Math.hypot(x,z)>habitatRadius-22)continue;
+    const soil=sampleInnerTerrain(x,z);
+    const shorelineWarp=Math.sin(x*.012+Math.sin(z*.009)*1.4)*1.05+Math.sin(z*.021-x*.008)*.48+Math.sin(x*.043+z*.037)*.16;
+    const shoreDistance=Math.max(0,soil.height-INNER_WATER_LEVEL+shorelineWarp);
+    if(soil.height<INNER_WATER_LEVEL+1.65||soil.height>36||soil.moisture<.285)continue;
+    if(soil.height<INNER_WATER_LEVEL+14.5&&shoreDistance<2.35)continue;
+    const patchNoise=noise(x*.018+37,z*.018-91);
+    const climateDensity=THREE.MathUtils.smoothstep(soil.moisture,.20,.60);
+    const shoreDensity=1-THREE.MathUtils.smoothstep(shoreDistance,11.8,45)*.42;
+    const mountainDensity=1-THREE.MathUtils.smoothstep(soil.height,18,36)*.78;
+    const grassDensity=THREE.MathUtils.clamp(climateDensity*shoreDensity*mountainDensity*1.42,0,1);
+    if(grassRandom()>grassDensity||patchNoise<.004)continue;
+    const distanceFromExplorer=Math.hypot(x-cx,z-cz);
+    const distanceFade=1-THREE.MathUtils.smoothstep(distanceFromExplorer,235,360);
+    if(distanceFade<.035||grassRandom()>THREE.MathUtils.lerp(.12,1,distanceFade))continue;
+    const naturalScale=1.05+grassRandom()*.62;
     const height=naturalScale*THREE.MathUtils.lerp(.38,1,distanceFade)*.82;
     const width=(1.85+grassRandom()*.95)*naturalScale*THREE.MathUtils.lerp(.62,1,distanceFade);
-   const rotation=grassRandom()*Math.PI*2;
-   grassDummy.position.set(x,innerTerrainMeshHeightAt(x,z)+.045,z);
-   grassDummy.rotation.set((grassRandom()-.5)*.34,rotation,(grassRandom()-.5)*.38);
-   grassDummy.scale.set(width*(.78+grassRandom()*.42),height,width*(.78+grassRandom()*.42));grassDummy.updateMatrix();
-   grassField.setMatrixAt(placed,grassDummy.matrix);
-   grassColor.setHex(0xffffff);
-    grassColor.multiplyScalar(.96+grassRandom()*.08);
-   grassField.setColorAt(placed,grassColor);
-   placed++;
+    const rotation=grassRandom()*Math.PI*2;
+    grassDummy.position.set(x,innerTerrainMeshHeightAt(x,z)+.045,z);
+    grassDummy.rotation.set((grassRandom()-.5)*.34,rotation,(grassRandom()-.5)*.38);
+    grassDummy.scale.set(width*(.78+grassRandom()*.42),height,width*(.78+grassRandom()*.42));grassDummy.updateMatrix();
+    grassField.setMatrixAt(placed,grassDummy.matrix);
+    grassColor.setHex(0xffffff);grassColor.multiplyScalar(.96+grassRandom()*.08);
+    grassField.setColorAt(placed,grassColor);
+    placed++;
+   }
   }
- }
- grassField.count=placed;grassField.instanceMatrix.needsUpdate=true;
- if(grassField.instanceColor)grassField.instanceColor.needsUpdate=true;
- grassField.computeBoundingSphere();
- grassCenterX=cx;grassCenterZ=cz;
+  grassField.count=placed;
+  grassField.instanceMatrix.needsUpdate=true;
+  if(grassField.instanceColor)grassField.instanceColor.needsUpdate=true;
+  if(cluster<1450&&placed<grassCapacity)requestAnimationFrame(buildChunk);
+  else grassField.computeBoundingSphere();
+ };
+ requestAnimationFrame(buildChunk);
 }
 refreshGrassField(astronaut.position.x,astronaut.position.z);
 // Small procedural wildflowers: three instanced meshes, so thousands of flowers cost only three draw calls.
@@ -1409,6 +1412,7 @@ document.addEventListener('pointerlockchange',()=>{$('hint').style.opacity=docum
 document.addEventListener('mousemove',e=>{if(document.pointerLockElement!==renderer.domElement&&!pointerLockFallback)return;yaw+=e.movementX*.0032;pitch=THREE.MathUtils.clamp(pitch-e.movementY*.0022,-.38,1.28);});
 document.addEventListener('keydown',e=>{if(['KeyW','KeyA','KeyS','KeyD','KeyB','Space','ControlLeft','ControlRight','ShiftLeft','ShiftRight','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();if(e.code==='KeyB'&&!e.repeat){buildMode=!buildMode;buildGhost.visible=buildMode;$('buildHelp').textContent=buildMode?'1 منصة · 2 جدار · 3 برج · انقر للتثبيت':'1 منصة · 2 جدار · 3 برج · انقر للتثبيت';$('hint').textContent=buildMode?'وضع البناء: وجّه المؤشر وانقر للتثبيت':'تم إغلاق وضع البناء';}if(buildMode&&['Digit1','Digit2','Digit3'].includes(e.code)){buildType=Number(e.code.slice(5));const shapes=[new THREE.BoxGeometry(12,1,12),new THREE.BoxGeometry(12,6,1),new THREE.CylinderGeometry(1.5,2.2,12,8)];buildGhost.geometry.dispose();buildGhost.geometry=shapes[buildType-1];}keys.add(e.code);});
 document.addEventListener('keyup',e=>keys.delete(e.code));
+window.addEventListener('blur',()=>keys.clear());document.addEventListener('visibilitychange',()=>{if(document.hidden)keys.clear();});
 $('rocket').addEventListener('click',()=>{if(launchState)return;$('rocket').disabled=true;$('rocket').textContent='🚀 الصاروخ يغادر الغلاف الجوي...';launchVehicle.visible=true;launchFlame.visible=true;launchState={elapsed:0,startY:launchVehicle.position.y,baseFog:scene.fog.density};if(document.pointerLockElement===renderer.domElement)document.exitPointerLock();});
 function animate(){requestAnimationFrame(animate);const dt=Math.min(timer.getDelta(),.05),state=clock.update(dt);const storm=weather.update(dt,state);skyStats?.updateStarAnimation?.(clock.elapsed);for(const wm of waterMaterials){wm.uniforms.uTime.value=clock.elapsed;if(wm.uniforms.uCamera)wm.uniforms.uCamera.value.copy(camera.position);if(wm.uniforms.uCamPos)wm.uniforms.uCamPos.value.copy(camera.position);}crystalWaterNormal.offset.x=(clock.elapsed*.16)%1;crystalWaterNormal.offset.y=(clock.elapsed*.12)%1;const lakeShader=innerWaterMaterial.userData.lakeShader;if(lakeShader){lakeShader.uniforms.uLakeTime.value=clock.elapsed;const gh=clock.gameHour;const night=THREE.MathUtils.clamp(1-THREE.MathUtils.smoothstep(gh,5,8)+THREE.MathUtils.smoothstep(gh,17,20),0,1);lakeShader.uniforms.uLakeNight.value=night;}
 for(const material of flowerWindMaterials){const flowerShader=material.userData.flowerShader;if(flowerShader)flowerShader.uniforms.uFlowerTime.value=clock.elapsed;}const grassShader=grassMaterial.userData.grassShader;if(grassShader)grassShader.uniforms.uGrassTime.value=clock.elapsed;
@@ -1416,7 +1420,7 @@ if(Math.hypot(astronaut.position.x-clutterCenterX,astronaut.position.z-clutterCe
 updateFloraVisibility(clock.elapsed);
 updateWindAnimation(clock.elapsed);
 if(Math.floor(clock.elapsed)!==Math.floor(clock.elapsed-dt)){try{localStorage.setItem(KEY,JSON.stringify({elapsed:clock.elapsed,savedAt:Date.now()}));}catch(e){}}
-if(buildMode){buildRaycaster.setFromCamera(buildCenter,camera);const hit=buildRaycaster.intersectObject(ground,false)[0];if(hit){const gx=Math.round(hit.point.x/12)*12,gz=Math.round(hit.point.z/12)*12;const offsets=[.5,3,6];buildGhost.position.set(gx,surfaceHeightAt(gx,gz)+offsets[buildType-1],gz);buildGhost.visible=true;}else buildGhost.visible=false;}
+if(buildMode){buildRaycaster.setFromCamera(buildCenter,camera);const buildingOnHabitat=Math.hypot(astronaut.position.x,astronaut.position.z)<habitatRadius-12;const buildSurface=buildingOnHabitat?habitatGround:ground;const hit=buildRaycaster.intersectObject(buildSurface,false)[0];if(hit){const gx=Math.round(hit.point.x/12)*12,gz=Math.round(hit.point.z/12)*12;const offsets=[.5,3,6];const terrainY=buildingOnHabitat?baseLevel+.16+innerTerrainHeightAt(gx,gz):surfaceHeightAt(gx,gz);buildGhost.position.set(gx,terrainY+offsets[buildType-1],gz);buildGhost.visible=true;}else buildGhost.visible=false;}
 const swimming=isWaterAt(astronaut.position.x,astronaut.position.z),lakeSwimming=swimming&&Math.hypot(astronaut.position.x,astronaut.position.z)<habitatRadius,sprinting=keys.has('ShiftLeft')||keys.has('ShiftRight'),maxMoveSpeed=(sprinting?68:42)*(swimming ? 0.42 : 1);
 camera.getWorldDirection(forward);forward.y=0;forward.normalize();right.crossVectors(up,forward).normalize();move.set(0,0,0);
 if(keys.has('KeyW')||keys.has('ArrowUp'))move.add(forward);if(keys.has('KeyS')||keys.has('ArrowDown'))move.sub(forward);if(keys.has('KeyD')||keys.has('ArrowRight'))move.add(right);if(keys.has('KeyA')||keys.has('ArrowLeft'))move.sub(right);
