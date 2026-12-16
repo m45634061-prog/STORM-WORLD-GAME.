@@ -1393,12 +1393,13 @@ const flowerTint=new THREE.Color(),flowerPalette=[0xa66bd0,0xe4d8f2,0xe99ab7,0x9
 let clutterCenterX=Infinity,clutterCenterZ=Infinity,clutterSeed=58231,clutterRefreshToken=0;
 const clutterRandom=()=>{clutterSeed=(clutterSeed*1664525+1013904223)>>>0;return clutterSeed/4294967296;};
 function refreshGroundClutter(cx,cz){
+ return new Promise(resolve=>{
  clutterSeed=(Math.floor(cx)*73856093^Math.floor(cz)*19349663^58231)>>>0;
  let placed=0,attempts=0;
  const token=++clutterRefreshToken;
  clutterCenterX=cx;clutterCenterZ=cz;
  const buildChunk=()=>{
-  if(token!==clutterRefreshToken)return;
+  if(token!==clutterRefreshToken){resolve();return;}
   const stop=Math.min(flowerCapacity*4,attempts+180);
   for(;attempts<stop&&placed<flowerCapacity;attempts++){
    const angle=clutterRandom()*Math.PI*2,radius=Math.sqrt(clutterRandom())*72;
@@ -1429,12 +1430,13 @@ function refreshGroundClutter(cx,cz){
    if(field.instanceColor)field.instanceColor.needsUpdate=true;
   }
   if(attempts<flowerCapacity*4&&placed<flowerCapacity)requestAnimationFrame(buildChunk);
-  else for(const field of [flowerPetals,flowerStems,flowerCenters])field.computeBoundingSphere();
+  else{for(const field of [flowerPetals,flowerStems,flowerCenters])field.computeBoundingSphere();resolve();}
  };
  for(const field of [flowerPetals,flowerStems,flowerCenters])field.count=0;
  requestAnimationFrame(buildChunk);
+ });
 }
-refreshGroundClutter(astronaut.position.x,astronaut.position.z);
+trackWorldBuild(refreshGroundClutter(astronaut.position.x,astronaut.position.z),'الزهور والأعشاب القريبة');
 // Local dust field follows the explorer and intensifies with the planetary storm.
 const dustCount=1800,dustPositions=new Float32Array(dustCount*3),dustMaterial=new THREE.PointsMaterial({color:0xc9a58b,size:5,transparent:true,opacity:0,depthWrite:false,sizeAttenuation:true});
 for(let i=0;i<dustCount;i++){dustPositions[i*3]=(Math.random()-.5)*4200;dustPositions[i*3+1]=(Math.random()-.5)*900;dustPositions[i*3+2]=(Math.random()-.5)*4200;}
