@@ -1086,17 +1086,17 @@ function updateFloraVisibility(time){
  // Keep nearby GLTF vegetation detailed, but skip rendering distant multi-mesh tree models.
  if(time-lastFloraVisibilityUpdate<.25)return;
  lastFloraVisibilityUpdate=time;
- const px=astronaut.position.x,pz=astronaut.position.z,rangeSq=600*600;
+ const px=astronaut.position.x,pz=astronaut.position.z,rangeSq=540*540;
  for(let i=0;i<animatedPlants.length;i++){
   const plant=animatedPlants[i],dx=plant.position.x-px,dz=plant.position.z-pz;
   plant.visible=dx*dx+dz*dz<rangeSq;
  }
 }
 function updateWindAnimation(time){
- // Animate only nearby vegetation at 10 Hz; distant trees remain static.
- if(time-lastWindUpdate<.1)return;
+ // Animate only nearby vegetation at roughly 8 Hz; distant trees remain static.
+ if(time-lastWindUpdate<.125)return;
  const dt=lastWindUpdate<0?0:Math.min(time-lastWindUpdate,.15);lastWindUpdate=time;
- const px=astronaut.position.x,pz=astronaut.position.z,rangeSq=300*300;
+ const px=astronaut.position.x,pz=astronaut.position.z,rangeSq=250*250;
  for(let i=0;i<animatedPlants.length;i++){
   const plant=animatedPlants[i],dx=plant.position.x-px,dz=plant.position.z-pz;
   if(dx*dx+dz*dz>rangeSq)continue;
