@@ -916,15 +916,15 @@ placePlayerAtSpawn();
 const grassBladeGeometry=new THREE.BufferGeometry();
 {
   const positions=[],indices=[];
-  // Three narrow, gently curved blades per tuft; crossed planes keep the clump visible from every angle.
-  for(let blade=0;blade<3;blade++){
-    const angle=blade*Math.PI/3,cs=Math.cos(angle),sn=Math.sin(angle),base=positions.length/3;
-    // Broad, soft grass blades with a curved body and a tiny blunt tip.
+  // Five broader, tapered and gently curved blades make each instance read as a real grass tuft.
+  for(let blade=0;blade<5;blade++){
+    const angle=blade*Math.PI*2/5,cs=Math.cos(angle),sn=Math.sin(angle),base=positions.length/3;
+    const bend=.035+(blade%3)*.018;
     const rows=[
-      [-.045,0,0,.045,0,0],
-      [-.058,.19,.010,.058,.19,.010],
-      [-.043,.39,.030,.043,.39,.030],
-      [-.012,.56,.055,.012,.56,.055]
+      [-.060,0,0,.060,0,0],
+      [-.076,.22,bend*.22,.076,.22,bend*.22],
+      [-.052,.46,bend*.62,.052,.46,bend*.62],
+      [-.008,.70,bend*1.35,.008,.70,bend*1.35]
     ];
     for(const row of rows){
       for(let side=0;side<2;side++){
@@ -962,10 +962,16 @@ const grassRandom=()=>{grassSeed=(grassSeed*1664525+1013904223)>>>0;return grass
 function refreshGrass(cx,cz){
   grassSeed=(Math.floor(cx)*73856093 ^ Math.floor(cz)*19349663 ^ 93751)>>>0;
   let placed=0,attempts=0;
-  while(placed<grassCapacity&&attempts<grassCapacity*7){
-    attempts++;
+  // 300 loose patch centres, with roughly 25 tufts gathered within a 3 m radius.
+  const grassPatches=Array.from({length:300},()=>{
     const angle=grassRandom()*Math.PI*2,radius=Math.sqrt(grassRandom())*225;
-    const x=cx+Math.cos(angle)*radius,z=cz+Math.sin(angle)*radius,r=Math.hypot(x,z);
+    return {x:cx+Math.cos(angle)*radius,z:cz+Math.sin(angle)*radius};
+  });
+  while(placed<grassCapacity&&attempts<grassCapacity*12){
+    attempts++;
+    const patch=grassPatches[Math.floor(grassRandom()*grassPatches.length)];
+    const clusterAngle=grassRandom()*Math.PI*2,clusterRadius=Math.sqrt(grassRandom())*3;
+    const x=patch.x+Math.cos(clusterAngle)*clusterRadius,z=patch.z+Math.sin(clusterAngle)*clusterRadius,r=Math.hypot(x,z);
     const [land,green]=sampleGeography(x,z);
     if(land<.58)continue;
     let y,biomeHeight=1,biomeColor;
