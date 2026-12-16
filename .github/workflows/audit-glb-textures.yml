@@ -29,12 +29,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p texture-audit
+          mkdir -p texture-audit/details
           count=0
           while IFS= read -r -d '' file; do
             name=$(basename "${file%.glb}")
             echo "Inspecting $file"
-            npx --no-install gltf-transform inspect "$file" --format md > "texture-audit/$name.md"
+            npx --no-install gltf-transform inspect "$file" --format md > "texture-audit/details/$name.md"
             count=$((count + 1))
           done < <(find models -type f -iname '*.glb' -print0)
           if [ "$count" -eq 0 ]; then
@@ -46,7 +46,7 @@ jobs:
             echo
             echo "Inspected $count models. No source files were modified."
             echo
-            for report in texture-audit/*.md; do
+            for report in texture-audit/details/*.md; do
               echo "## $(basename "$report" .md)"
               cat "$report"
               echo
