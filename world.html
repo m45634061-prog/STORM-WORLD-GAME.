@@ -1193,23 +1193,23 @@ function placePlayerAtSpawn(){astronaut.position.set(0,worldFloorAt(0,0)+.05,0);
 placePlayerAtSpawn();
 // Procedural 3D meadow grass: clustered curved blades, streamed around the explorer.
 // One instanced draw call keeps the dense close-up meadow affordable.
-const grassCapacity=96000; // Bounded instanced GPU budget for smooth performance.
+const grassCapacity=96000; // Preserve the full close-up grass population.
 const grassBladeGeometry=new THREE.BufferGeometry();
 {
  // Narrow, softly rounded leaf with a gentle S-curve and a subtly cupped surface.
  const p=[],indices=[];
- const rows=[0,.10,.23,.39,.56,.72,.85,.94,1];
- const widths=[.050,.067,.071,.067,.058,.046,.032,.019,.010];
+ const rows=[0,.18,.40,.64,.84,1];
+ const widths=[.050,.070,.061,.042,.023,.010];
  for(let r=0;r<rows.length;r++){
   const t=rows[r],w=widths[r];
   const bend=.10*t+.13*t*t+.018*Math.sin(t*Math.PI*1.35);
-  for(let c=0;c<5;c++){
-   const u=(c-2)/2;
+  for(let c=0;c<3;c++){
+   const u=c-1;
    const cup=(1-u*u)*.010;
    p.push(u*w,t,bend+cup);
   }
  }
- for(let r=0;r<rows.length-1;r++)for(let c=0;c<4;c++){
+ for(let r=0;r<rows.length-1;r++)for(let c=0;c<2;c++){
   const a=r*5+c,b=a+1,d=(r+1)*5+c,e=d+1;
   indices.push(a,d,b,b,d,e);
  }
@@ -1230,23 +1230,26 @@ const grassMaterial=new THREE.MeshStandardMaterial({
  color:0xffffff,vertexColors:true,roughness:.96,metalness:0,side:THREE.DoubleSide,emissive:0x000000,emissiveIntensity:0
 });
 grassMaterial.onBeforeCompile=shader=>{
- shader.uniforms.uGrassTime={value:0};grassMaterial.userData.grassShader=shader;
- shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nuniform float uGrassTime;\nvarying float vBladeHeight;');
+ shader.uniforms.uGrassTime={value:0};shader.uniforms.uGrassPlayerXZ={value:new THREE.Vector2()};grassMaterial.userData.grassShader=shader;
+ shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nuniform float uGrassTime;\nuniform vec2 uGrassPlayerXZ;\nvarying float vBladeHeight;');
  shader.vertexShader=shader.vertexShader.replace('#include <defaultnormal_vertex>','#include <defaultnormal_vertex>\n transformedNormal=normalize(normalMatrix*vec3(0.0,1.0,0.0));');
  shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
  vBladeHeight=clamp(transformed.y,0.0,1.0);
- float phase=uGrassTime*(.78+fract(instanceMatrix[3][0]*.017)*.22)+instanceMatrix[3][0]*.021+instanceMatrix[3][2]*.026;
- float broadGust=sin(phase*.34+sin(phase*.17)*.32)+.38*sin(phase*.83+instanceMatrix[3][2]*.011);
- float fineRipple=sin(phase*1.7+instanceMatrix[3][0]*.043+instanceMatrix[3][2]*.037);
- float bladeTip=vBladeHeight*vBladeHeight;
- float sway=bladeTip*(.24*broadGust+.055*fineRipple);
- transformed.x+=sway;
- transformed.z+=bladeTip*(.17*cos(phase*.58+instanceMatrix[3][2]*.018)+.045*fineRipple);`);
+ float windFade=1.0-smoothstep(170.0,460.0,distance(instanceMatrix[3].xz,uGrassPlayerXZ));
+ if(windFade>0.001){
+  float phase=uGrassTime*(.78+fract(instanceMatrix[3][0]*.017)*.22)+instanceMatrix[3][0]*.021+instanceMatrix[3][2]*.026;
+  float broadGust=sin(phase*.34+sin(phase*.17)*.32)+.38*sin(phase*.83+instanceMatrix[3][2]*.011);
+  float fineRipple=sin(phase*1.7+instanceMatrix[3][0]*.043+instanceMatrix[3][2]*.037);
+  float bladeTip=vBladeHeight*vBladeHeight;
+  float sway=bladeTip*(.24*broadGust+.055*fineRipple)*windFade;
+  transformed.x+=sway;
+  transformed.z+=bladeTip*(.17*cos(phase*.58+instanceMatrix[3][2]*.018)+.045*fineRipple)*windFade;
+ }`);
  shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying float vBladeHeight;');
  // Vertex colors provide the full base-to-tip gradient; no extra fragment tint is needed.
 };
 const grassField=new THREE.InstancedMesh(grassBladeGeometry,grassMaterial,grassCapacity);
-grassField.count=0;grassField.frustumCulled=false;grassField.castShadow=false;grassField.receiveShadow=false;
+grassField.count=0;grassField.frustumCulled=true;grassField.castShadow=false;grassField.receiveShadow=false;
 habitatRoot.add(grassField);
 const grassDummy=new THREE.Object3D(),grassColor=new THREE.Color();
 let grassCenterX=Infinity,grassCenterZ=Infinity,grassSeed=73821,grassRefreshToken=0;
@@ -1258,7 +1261,7 @@ const grassPalette=[0xffffff];
 const worldGrassCapacity=270000;
 const worldGrassField=new THREE.InstancedMesh(grassBladeGeometry,grassMaterial,worldGrassCapacity);
 worldGrassField.name='World-wide grass excluding desert biomes';
-worldGrassField.frustumCulled=false;worldGrassField.castShadow=false;worldGrassField.receiveShadow=false;
+worldGrassField.frustumCulled=true;worldGrassField.castShadow=false;worldGrassField.receiveShadow=false;
 habitatRoot.add(worldGrassField);
 let worldGrassSeed=912731;
 const worldGrassRandom=()=>{worldGrassSeed=(worldGrassSeed*1664525+1013904223)>>>0;return worldGrassSeed/4294967296;};
@@ -1451,8 +1454,11 @@ document.addEventListener('keydown',e=>{if(['KeyW','KeyA','KeyS','KeyD','KeyB','
 document.addEventListener('keyup',e=>keys.delete(e.code));
 window.addEventListener('blur',()=>keys.clear());document.addEventListener('visibilitychange',()=>{if(document.hidden)keys.clear();});
 $('rocket').addEventListener('click',()=>{if(launchState||gameOver)return;$('rocket').disabled=true;$('rocket').textContent='🚀 الصاروخ يغادر الغلاف الجوي...';launchVehicle.visible=true;launchFlame.visible=true;launchState={elapsed:0,startY:launchVehicle.position.y,baseFog:scene.fog.density};if(document.pointerLockElement===renderer.domElement)document.exitPointerLock();});
-function animate(){requestAnimationFrame(animate);const dt=Math.min(timer.getDelta(),.05),state=clock.update(dt);const storm=weather.update(dt,state);skyStats?.updateStarAnimation?.(clock.elapsed);for(const wm of waterMaterials){wm.uniforms.uTime.value=clock.elapsed;if(wm.uniforms.uCamera)wm.uniforms.uCamera.value.copy(camera.position);if(wm.uniforms.uCamPos)wm.uniforms.uCamPos.value.copy(camera.position);}crystalWaterNormal.offset.x=(clock.elapsed*.16)%1;crystalWaterNormal.offset.y=(clock.elapsed*.12)%1;const lakeShader=innerWaterMaterial.userData.lakeShader;if(lakeShader){lakeShader.uniforms.uLakeTime.value=clock.elapsed;const gh=clock.gameHour;const night=THREE.MathUtils.clamp(1-THREE.MathUtils.smoothstep(gh,5,8)+THREE.MathUtils.smoothstep(gh,17,20),0,1);lakeShader.uniforms.uLakeNight.value=night;}
-for(const material of flowerWindMaterials){const flowerShader=material.userData.flowerShader;if(flowerShader)flowerShader.uniforms.uFlowerTime.value=clock.elapsed;}const grassShader=grassMaterial.userData.grassShader;if(grassShader)grassShader.uniforms.uGrassTime.value=clock.elapsed;
+const nativePixelRatio=Math.min(devicePixelRatio,1),resolutionState={scale:1,started:performance.now(),frames:0};
+function tuneRenderResolution(now){resolutionState.frames++;const elapsed=now-resolutionState.started;if(elapsed<1800)return;const averageFrameMs=elapsed/resolutionState.frames;let next=resolutionState.scale;if(averageFrameMs>20.5)next=Math.max(.68,next-.08);else if(averageFrameMs<16.2)next=Math.min(1,next+.04);if(next!==resolutionState.scale){resolutionState.scale=next;renderer.setPixelRatio(nativePixelRatio*next);renderer.setSize(innerWidth,innerHeight,false);console.info('Adaptive render scale:',next.toFixed(2),'average frame ms:',averageFrameMs.toFixed(1));}resolutionState.started=now;resolutionState.frames=0;}
+let lastConstellationCull=0;
+function animate(){requestAnimationFrame(animate);const frameNow=performance.now();tuneRenderResolution(frameNow);const dt=Math.min(timer.getDelta(),.05),state=clock.update(dt);const storm=weather.update(dt,state);skyStats?.updateStarAnimation?.(clock.elapsed);for(const wm of waterMaterials){wm.uniforms.uTime.value=clock.elapsed;if(wm.uniforms.uCamera)wm.uniforms.uCamera.value.copy(camera.position);if(wm.uniforms.uCamPos)wm.uniforms.uCamPos.value.copy(camera.position);}crystalWaterNormal.offset.x=(clock.elapsed*.16)%1;crystalWaterNormal.offset.y=(clock.elapsed*.12)%1;const lakeShader=innerWaterMaterial.userData.lakeShader;if(lakeShader){lakeShader.uniforms.uLakeTime.value=clock.elapsed;const gh=clock.gameHour;const night=THREE.MathUtils.clamp(1-THREE.MathUtils.smoothstep(gh,5,8)+THREE.MathUtils.smoothstep(gh,17,20),0,1);lakeShader.uniforms.uLakeNight.value=night;}
+for(const material of flowerWindMaterials){const flowerShader=material.userData.flowerShader;if(flowerShader)flowerShader.uniforms.uFlowerTime.value=clock.elapsed;}const grassShader=grassMaterial.userData.grassShader;if(grassShader){grassShader.uniforms.uGrassTime.value=clock.elapsed;grassShader.uniforms.uGrassPlayerXZ.value.set(astronaut.position.x,astronaut.position.z);}
 if(Math.hypot(astronaut.position.x-clutterCenterX,astronaut.position.z-clutterCenterZ)>320)refreshGroundClutter(astronaut.position.x,astronaut.position.z);// Keep the close-up grass field stable; the world-wide grass layer covers distant terrain.
 updateFloraVisibility(clock.elapsed);
 updateWindAnimation(clock.elapsed);
@@ -1533,7 +1539,7 @@ if(inWater){
  if(astronaut.position.y>swimCeiling){astronaut.position.y=swimCeiling;vy=Math.min(0,vy);}
  onGround=false;
 }else if(onGround||astronaut.position.y<postWindFloor){astronaut.position.y=postWindFloor;vy=0;onGround=true;}
-if(!launchState){target.set(astronaut.position.x,astronaut.position.y+1.55,astronaut.position.z);const cameraUnderwater=inWater&&astronaut.position.y<(lakeSwimming?baseLevel+.16+INNER_WATER_LEVEL:OCEAN_WATER_LEVEL+.045)-.25,cameraBack=cameraUnderwater?7.5:11,cameraHeight=cameraUnderwater?1.15:4.4;desired.copy(target).add(new THREE.Vector3(-Math.sin(yaw)*cameraBack,cameraHeight,-Math.cos(yaw)*cameraBack));camera.position.lerp(desired,1-Math.exp(-dt*8));camera.lookAt(target.x,target.y+pitch*18,target.z);if(skyStats?.updateConstellationVisibility&&skyStats.constellationGroup){skyStats.updateConstellationVisibility(camera,constellationsVisible);skyStats.constellationGroup.visible=constellationsVisible;}}
+if(!launchState){target.set(astronaut.position.x,astronaut.position.y+1.55,astronaut.position.z);const cameraUnderwater=inWater&&astronaut.position.y<(lakeSwimming?baseLevel+.16+INNER_WATER_LEVEL:OCEAN_WATER_LEVEL+.045)-.25,cameraBack=cameraUnderwater?7.5:11,cameraHeight=cameraUnderwater?1.15:4.4;desired.copy(target).add(new THREE.Vector3(-Math.sin(yaw)*cameraBack,cameraHeight,-Math.cos(yaw)*cameraBack));camera.position.lerp(desired,1-Math.exp(-dt*8));camera.lookAt(target.x,target.y+pitch*18,target.z);if(constellationsVisible&&skyStats?.updateConstellationVisibility&&skyStats.constellationGroup&&frameNow-lastConstellationCull>220){lastConstellationCull=frameNow;skyStats.updateConstellationVisibility(camera,true);skyStats.constellationGroup.visible=true;}}
 dust.position.copy(camera.position);const finalInsideHabitat=Math.hypot(astronaut.position.x,astronaut.position.z)<habitatRadius-12;dustMaterial.opacity=finalInsideHabitat?0:stormPower*(protectedByShield?.10:.42);dustUpdateAccumulator+=dt;if(dustUpdateAccumulator>=1/30){const dustDt=Math.min(dustUpdateAccumulator,.1);dustUpdateAccumulator=0;const dustAttr=dustGeometry.attributes.position;for(let i=0;i<dustCount;i++){let x=dustPositions[i*3],y=dustPositions[i*3+1],z=dustPositions[i*3+2];x-=windDirection.x*(18+stormPower*150)*dustDt;y+=Math.sin(clock.elapsed+i*.17)*stormPower*2*dustDt;z-=windDirection.z*(18+stormPower*150)*dustDt;if(x< -2100)x=2100;if(z< -2100)z=2100;if(x>2100)x=-2100;if(z>2100)z=-2100;dustPositions[i*3]=x;dustPositions[i*3+1]=y;dustPositions[i*3+2]=z;}dustAttr.needsUpdate=true;}
 lightningCooldown-=dt;if(stormPower>.28&&lightningCooldown<=0){lightningFlash=.12+Math.random()*.12;lightningCooldown=3+Math.random()*8;}if(lightningFlash>0){lightningFlash-=dt;lightning.position.copy(camera.position).add(new THREE.Vector3(120,380,-240));lightning.intensity=lightningFlash>0?Math.max(0,stormPower*18*(lightningFlash/.18)):0;}else lightning.intensity=0;
 $('shieldState').textContent=protectedByShield?'الدرع: محمي':'الدرع: خارج النطاق';$('shieldState').className=protectedByShield?'safe':'danger';$('windReadout').textContent=Math.round(stormPower*100)+'%';
