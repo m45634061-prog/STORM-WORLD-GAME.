@@ -1244,7 +1244,7 @@ grassMaterial.onBeforeCompile=shader=>{
  // Vertex colors provide the full base-to-tip gradient; no extra fragment tint is needed.
 };
 const grassField=new THREE.InstancedMesh(grassBladeGeometry,grassMaterial,grassCapacity);
-grassField.count=0;grassField.frustumCulled=true;grassField.castShadow=false;grassField.receiveShadow=false;
+grassField.count=0;grassField.frustumCulled=false;grassField.castShadow=false;grassField.receiveShadow=false;
 habitatRoot.add(grassField);
 const grassDummy=new THREE.Object3D(),grassColor=new THREE.Color();
 let grassCenterX=Infinity,grassCenterZ=Infinity,grassSeed=73821,grassRefreshToken=0;
