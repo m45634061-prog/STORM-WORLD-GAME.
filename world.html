@@ -1025,7 +1025,7 @@ trackWorldBuild((async()=>{const assets=await Promise.all(underwaterFiles.map(([
   if(!placements.length)continue;
   const meadow=new THREE.InstancedMesh(seagrassGeometry,seagrassMaterial,placements.length);
   meadow.name='Procedural lake seagrass meadow '+(lakeIndex+1);
-  meadow.frustumCulled=false;
+  meadow.frustumCulled=true;
   for(let i=0;i<placements.length;i++){
    meadow.setMatrixAt(i,placements[i].matrix);
    const shade=placements[i].shade;
