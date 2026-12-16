@@ -1261,25 +1261,20 @@ habitatRoot.add(worldGrassField);
 let worldGrassSeed=912731;
 const worldGrassRandom=()=>{worldGrassSeed=(worldGrassSeed*1664525+1013904223)>>>0;return worldGrassSeed/4294967296;};
 function buildWorldGrass(){
- worldGrassField.visible=true;
- let placed=0,attempt=0;
- const maxAttempts=780000,attemptsPerFrame=1500;
- const buildChunk=()=>{
-  const stop=Math.min(maxAttempts,attempt+attemptsPerFrame);
-  for(;attempt<stop&&placed<worldGrassCapacity;attempt++){
+  // Generate the complete world meadow in one pass; no frame-by-frame batches.
+  let placed=0;
+  const maxAttempts=780000;
+  for(let attempt=0;attempt<maxAttempts&&placed<worldGrassCapacity;attempt++){
    const angle=worldGrassRandom()*Math.PI*2;
    const radius=Math.sqrt(worldGrassRandom())*(habitatRadius-28);
    const x=Math.cos(angle)*radius,z=Math.sin(angle)*radius;
    const soil=sampleInnerTerrain(x,z);
-   // Desert is deliberately excluded; water, beaches and bare high rock stay clear too.
-   // Cover every visible green and savanna region; exclude only genuinely dry desert.
    if(soil.height<INNER_WATER_LEVEL+1.65||soil.height>34||soil.moisture<.17)continue;
    const shorelineWarp=Math.sin(x*.012+Math.sin(z*.009)*1.4)*1.05+Math.sin(z*.021-x*.008)*.48+Math.sin(x*.043+z*.037)*.16;
    const shoreDistance=Math.max(0,soil.height-INNER_WATER_LEVEL+shorelineWarp);
    if(soil.height<INNER_WATER_LEVEL+14.5&&shoreDistance<2.35)continue;
    const patchNoise=noise(x*.018+37,z*.018-91);
    if(patchNoise<.004)continue;
-   // Density ramps up across the green transition, not just in deep-green forest.
    const climateDensity=THREE.MathUtils.smoothstep(soil.moisture,.16,.29);
    const shoreDensity=THREE.MathUtils.lerp(1.0,.62,THREE.MathUtils.smoothstep(shoreDistance,12,40));
    const mountainDensity=1-THREE.MathUtils.smoothstep(soil.height,18,36)*.72;
@@ -1301,26 +1296,17 @@ function buildWorldGrass(){
   worldGrassField.count=placed;
   worldGrassField.instanceMatrix.needsUpdate=true;
   if(worldGrassField.instanceColor)worldGrassField.instanceColor.needsUpdate=true;
-  if(attempt<maxAttempts&&placed<worldGrassCapacity){
-   requestAnimationFrame(buildChunk);
-  }else{
-   worldGrassField.computeBoundingSphere();
-   console.info('World grass generation complete:',placed,'instances');
-  }
- };
- requestAnimationFrame(buildChunk);
+  worldGrassField.computeBoundingSphere();
+  console.info('World grass generation complete:',placed,'instances');
 }
 buildWorldGrass();
 function refreshGrassField(cx,cz){
- grassField.visible=true;
- grassSeed=(Math.floor(cx)*73856093^Math.floor(cz)*19349663^73821)>>>0;
- let placed=0,cluster=0;
- const refreshToken=++grassRefreshToken;
- grassCenterX=cx;grassCenterZ=cz;
- const buildChunk=()=>{
-  if(refreshToken!==grassRefreshToken)return;
-  const stop=Math.min(4350,cluster+30);
-  for(;cluster<stop&&placed<grassCapacity;cluster++){
+  // Build the complete local grass field immediately, with no progressive reveal.
+  grassField.visible=true;
+  grassSeed=(Math.floor(cx)*73856093^Math.floor(cz)*19349663^73821)>>>0;
+  let placed=0;
+  grassCenterX=cx;grassCenterZ=cz;
+  for(let cluster=0;cluster<4350&&placed<grassCapacity;cluster++){
    const a=grassRandom()*Math.PI*2,r=Math.sqrt(grassRandom())*330;
    const clusterX=cx+Math.cos(a)*r,clusterZ=cz+Math.sin(a)*r;
    const clusterSize=26+Math.floor(grassRandom()*26);
@@ -1349,7 +1335,8 @@ function refreshGrassField(cx,cz){
     const rotation=grassRandom()*Math.PI*2;
     grassDummy.position.set(x,innerTerrainMeshHeightAt(x,z)+.045,z);
     grassDummy.rotation.set((grassRandom()-.5)*.34,rotation,(grassRandom()-.5)*.38);
-    grassDummy.scale.set(width*(.78+grassRandom()*.42),height,width*(.78+grassRandom()*.42));grassDummy.updateMatrix();
+    grassDummy.scale.set(width*(.78+grassRandom()*.42),height,width*(.78+grassRandom()*.42));
+    grassDummy.updateMatrix();
     grassField.setMatrixAt(placed,grassDummy.matrix);
     grassColor.setHex(0xffffff);grassColor.multiplyScalar(.96+grassRandom()*.08);
     grassField.setColorAt(placed,grassColor);
@@ -1359,10 +1346,7 @@ function refreshGrassField(cx,cz){
   grassField.count=placed;
   grassField.instanceMatrix.needsUpdate=true;
   if(grassField.instanceColor)grassField.instanceColor.needsUpdate=true;
-  if(cluster<4350&&placed<grassCapacity)requestAnimationFrame(buildChunk);
-  else grassField.computeBoundingSphere();
- };
- requestAnimationFrame(buildChunk);
+  grassField.computeBoundingSphere();
 }
 refreshGrassField(astronaut.position.x,astronaut.position.z);
 // Small procedural wildflowers: three instanced meshes, so thousands of flowers cost only three draw calls.
