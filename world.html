@@ -1347,12 +1347,17 @@ function buildWorldGrass(){
 }
 trackWorldBuild(buildWorldGrass(),'العشب العالمي',false);
 function refreshGrassField(cx,cz){
-  // Build the complete local grass field immediately, with no progressive reveal.
+  // Stream close-up grass in small chunks while the previous patch remains visible.
   grassField.visible=true;
   grassSeed=(Math.floor(cx)*73856093^Math.floor(cz)*19349663^73821)>>>0;
-  let placed=0;
+  let placed=0,cluster=0;
+  const token=++grassRefreshToken;
   grassCenterX=cx;grassCenterZ=cz;
-  for(let cluster=0;cluster<4350&&placed<grassCapacity;cluster++){
+  grassField.frustumCulled=false;
+  const buildChunk=()=>{
+   if(token!==grassRefreshToken)return;
+   const stop=Math.min(4350,cluster+70);
+   for(;cluster<stop&&placed<grassCapacity;cluster++){
    const a=grassRandom()*Math.PI*2,r=Math.sqrt(grassRandom())*330;
    const clusterX=cx+Math.cos(a)*r,clusterZ=cz+Math.sin(a)*r;
    const clusterSize=26+Math.floor(grassRandom()*26);
@@ -1388,11 +1393,15 @@ function refreshGrassField(cx,cz){
     grassField.setColorAt(placed,grassColor);
     placed++;
    }
-  }
-  grassField.count=placed;
-  grassField.instanceMatrix.needsUpdate=true;
-  if(grassField.instanceColor)grassField.instanceColor.needsUpdate=true;
-  grassField.computeBoundingSphere();
+   }
+   grassField.instanceMatrix.needsUpdate=true;
+   if(grassField.instanceColor)grassField.instanceColor.needsUpdate=true;
+   if(cluster<4350&&placed<grassCapacity){requestAnimationFrame(buildChunk);return;}
+   grassField.count=placed;
+   grassField.computeBoundingSphere();
+   grassField.frustumCulled=true;
+  };
+  requestAnimationFrame(buildChunk);
 }
 refreshGrassField(astronaut.position.x,astronaut.position.z);
 // Small procedural wildflowers: three instanced meshes, so thousands of flowers cost only three draw calls.
@@ -1502,6 +1511,7 @@ function tuneRenderResolution(now){resolutionState.frames++;const elapsed=now-re
 let lastConstellationCull=0;
 function animate(){requestAnimationFrame(animate);const frameNow=performance.now();tuneRenderResolution(frameNow);const dt=Math.min(timer.getDelta(),.05),state=clock.update(dt);const storm=weather.update(dt,state);skyStats?.updateStarAnimation?.(clock.elapsed);for(const wm of waterMaterials){wm.uniforms.uTime.value=clock.elapsed;if(wm.uniforms.uCamera)wm.uniforms.uCamera.value.copy(camera.position);if(wm.uniforms.uCamPos)wm.uniforms.uCamPos.value.copy(camera.position);}crystalWaterNormal.offset.x=(clock.elapsed*.16)%1;crystalWaterNormal.offset.y=(clock.elapsed*.12)%1;const lakeShader=innerWaterMaterial.userData.lakeShader;if(lakeShader){lakeShader.uniforms.uLakeTime.value=clock.elapsed;const gh=clock.gameHour;const night=THREE.MathUtils.clamp(1-THREE.MathUtils.smoothstep(gh,5,8)+THREE.MathUtils.smoothstep(gh,17,20),0,1);lakeShader.uniforms.uLakeNight.value=night;}
 for(const material of flowerWindMaterials){const flowerShader=material.userData.flowerShader;if(flowerShader)flowerShader.uniforms.uFlowerTime.value=clock.elapsed;}const grassShader=grassMaterial.userData.grassShader;if(grassShader){grassShader.uniforms.uGrassTime.value=clock.elapsed;grassShader.uniforms.uGrassPlayerXZ.value.set(astronaut.position.x,astronaut.position.z);}
+if(Math.hypot(astronaut.position.x-grassCenterX,astronaut.position.z-grassCenterZ)>240)refreshGrassField(astronaut.position.x,astronaut.position.z);
 if(Math.hypot(astronaut.position.x-clutterCenterX,astronaut.position.z-clutterCenterZ)>320)refreshGroundClutter(astronaut.position.x,astronaut.position.z);// Keep the close-up grass field stable; the world-wide grass layer covers distant terrain.
 updateFloraVisibility(clock.elapsed);
 updateWindAnimation(clock.elapsed);
