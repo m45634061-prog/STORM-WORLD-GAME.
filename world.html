@@ -1153,7 +1153,7 @@ const helmet=new THREE.Mesh(new THREE.SphereGeometry(.36,20,16),dark);helmet.pos
 const visor=new THREE.Mesh(new THREE.SphereGeometry(.27,16,12),new THREE.MeshStandardMaterial({color:0x397b91,metalness:.6,roughness:.16,emissive:0x08212b}));visor.scale.set(1,.78,.55);visor.position.set(0,2,-.22);astronaut.add(visor);
 for(const side of [-1,1]){const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.14,.55,4,8),suit);leg.position.set(side*.19,.43,0);astronaut.add(leg);const boot=new THREE.Mesh(new THREE.BoxGeometry(.3,.16,.42),dark);boot.position.set(side*.19,.12,-.06);astronaut.add(boot);const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.12,.54,4,8),suit);arm.position.set(side*.49,1.25,0);arm.rotation.z=side*.12;astronaut.add(arm);const shoulder=new THREE.Mesh(new THREE.SphereGeometry(.15,10,8),gold);shoulder.position.set(side*.48,1.58,0);astronaut.add(shoulder);}
 const keys=new Set();let yaw=0,pitch=.12,vy=0,onGround=true;const playerVelocity=new THREE.Vector3();const windVelocity=new THREE.Vector3(),windDirection=new THREE.Vector3(.72,0,.69).normalize();let playerHealth=100,lifeBank=3,damageAccumulator=0,gameOver=false;
-function placePlayerAtSpawn(){astronaut.position.set(0,worldFloorAt(0,0)+.32,0);vy=0;onGround=true;playerVelocity.set(0,0,0);windVelocity.set(0,0,0);}
+function placePlayerAtSpawn(){astronaut.position.set(0,worldFloorAt(0,0)+.05,0);vy=0;onGround=true;playerVelocity.set(0,0,0);windVelocity.set(0,0,0);}
 placePlayerAtSpawn();
 // Procedural 3D meadow grass: clustered curved blades, streamed around the explorer.
 // One instanced draw call keeps the dense close-up meadow affordable.
@@ -1447,9 +1447,9 @@ if(!gameOver){
 }else{playerVelocity.set(0,0,0);vy=0;}
 astronaut.position.x=THREE.MathUtils.clamp(astronaut.position.x,-HALF_X+30,HALF_X-30);astronaut.position.z=THREE.MathUtils.clamp(astronaut.position.z,-HALF_Z+30,HALF_Z-30);
 playerRadius=Math.hypot(astronaut.position.x,astronaut.position.z);swimming=isWaterAt(astronaut.position.x,astronaut.position.z);lakeSwimming=swimming&&playerRadius<habitatRadius&&innerTerrainMeshHeightAt(astronaut.position.x,astronaut.position.z)<INNER_WATER_LEVEL-2.6;oceanSwimming=swimming&&playerRadius>=habitatRadius&&surfaceHeightAt(astronaut.position.x,astronaut.position.z)<OCEAN_WATER_LEVEL-2.6;inWater=lakeSwimming||oceanSwimming;
-const floor=worldFloorAt(astronaut.position.x,astronaut.position.z)+.32;
+const floor=worldFloorAt(astronaut.position.x,astronaut.position.z)+.05;
 if(inWater){
- const waterSurfaceY=lakeSwimming?baseLevel+.16+INNER_WATER_LEVEL:OCEAN_WATER_LEVEL+.045,swimFloor=lakeSwimming?floor+.8:surfaceHeightAt(astronaut.position.x,astronaut.position.z)+.32,swimCeiling=waterSurfaceY-1.65;
+ const waterSurfaceY=lakeSwimming?baseLevel+.16+INNER_WATER_LEVEL:OCEAN_WATER_LEVEL+.045,swimFloor=lakeSwimming?floor+.8:surfaceHeightAt(astronaut.position.x,astronaut.position.z)+.05,swimCeiling=waterSurfaceY-1.65;
  if(keys.has('Space'))vy=Math.min(vy+22*dt,9);
  else if(keys.has('ControlLeft')||keys.has('ControlRight'))vy=Math.max(vy-22*dt,-9);
  else{const buoyancyTarget=THREE.MathUtils.clamp(waterSurfaceY-3.2,swimFloor,swimCeiling);vy+=(buoyancyTarget-astronaut.position.y)*5*dt;vy*=Math.exp(-3*dt);}
@@ -1503,10 +1503,10 @@ $('healthReadout').textContent=Math.round(playerHealth)+'%';$('lifeReadout').tex
 const windStepX=windVelocity.x*dt,windStepY=windVelocity.y*dt,windStepZ=windVelocity.z*dt;astronaut.position.x+=windStepX;astronaut.position.y+=windStepY;astronaut.position.z+=windStepZ;astronaut.position.x=THREE.MathUtils.clamp(astronaut.position.x,-HALF_X+30,HALF_X-30);astronaut.position.z=THREE.MathUtils.clamp(astronaut.position.z,-HALF_Z+30,HALF_Z-30);
 outsideShield=Math.hypot(astronaut.position.x,astronaut.position.z)>shieldRadius-8;protectedByShield=!outsideShield;
  playerRadius=Math.hypot(astronaut.position.x,astronaut.position.z);swimming=isWaterAt(astronaut.position.x,astronaut.position.z);lakeSwimming=swimming&&playerRadius<habitatRadius&&innerTerrainMeshHeightAt(astronaut.position.x,astronaut.position.z)<INNER_WATER_LEVEL-2.6;oceanSwimming=swimming&&playerRadius>=habitatRadius&&surfaceHeightAt(astronaut.position.x,astronaut.position.z)<OCEAN_WATER_LEVEL-2.6;inWater=lakeSwimming||oceanSwimming;
- const postWindFloor=(windStepX*windStepX+windStepZ*windStepZ>.0001?worldFloorAt(astronaut.position.x,astronaut.position.z)+.32:floor);
+ const postWindFloor=(windStepX*windStepX+windStepZ*windStepZ>.0001?worldFloorAt(astronaut.position.x,astronaut.position.z)+.05:floor);
 if(inWater){
  const waterSurfaceY=lakeSwimming?baseLevel+.16+INNER_WATER_LEVEL:OCEAN_WATER_LEVEL+.045;
- const swimFloor=lakeSwimming?postWindFloor+.8:surfaceHeightAt(astronaut.position.x,astronaut.position.z)+.32,swimCeiling=waterSurfaceY-1.65;
+ const swimFloor=lakeSwimming?postWindFloor+.8:surfaceHeightAt(astronaut.position.x,astronaut.position.z)+.05,swimCeiling=waterSurfaceY-1.65;
  if(astronaut.position.y<swimFloor){astronaut.position.y=swimFloor;vy=Math.max(0,vy);}
  if(astronaut.position.y>swimCeiling){astronaut.position.y=swimCeiling;vy=Math.min(0,vy);}
  onGround=false;
