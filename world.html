@@ -591,8 +591,8 @@ const alonFrame=new THREE.Mesh(new THREE.SphereGeometry(habitatRadius*1.002,6,24
 const forestLoader=new GLTFLoader(),innerTreeModels={},animatedPlants=[],floraModelInfo={};
 forestLoader.setMeshoptDecoder(MeshoptDecoder);
 const worldModelQueue=[],worldModelCache=new Map();let activeWorldModelLoads=0,worldModelsBackgroundEnabled=false;
- // Keep GLTF network/decoder work deliberately low; extra assets wait in the queue instead of
- // competing with terrain generation and the first playable frames.
+ // Background GLBs must not compete with terrain, water, and the first playable frame.
+ // Requests may be registered during setup, but the loader stays paused until startup is ready.
  const MAX_WORLD_MODEL_LOADS=2;
 function loadWorldModel(file,label){
  if(worldModelCache.has(file))return worldModelCache.get(file);
@@ -601,6 +601,7 @@ function loadWorldModel(file,label){
  return request;
 }
 function pumpWorldModelQueue(){
+ if(!worldModelsBackgroundEnabled)return;
  while(activeWorldModelLoads<MAX_WORLD_MODEL_LOADS&&worldModelQueue.length){
   const job=worldModelQueue.shift();activeWorldModelLoads++;
   forestLoader.loadAsync('./models/'+job.file).then(asset=>job.resolve(asset)).catch(error=>{
