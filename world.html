@@ -1103,7 +1103,7 @@ $('constellationsToggle').addEventListener('click',async()=>{
   sky.traverse(o=>{if(o.material)(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.fog=false);});
   if(skyStats?.updateConstellationVisibility&&skyStats.constellationGroup){
    skyStats.updateConstellationVisibility(camera,false);
-   skyStats.constellationGroup.visible=true;
+   skyStats.constellationGroup.visible=false;
   }
  }catch(error){console.warn('Initial Tempestas sky load failed',error);}
  finally{skyLoading=false;}
