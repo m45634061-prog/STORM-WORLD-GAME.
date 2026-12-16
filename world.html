@@ -444,7 +444,7 @@ function sampleInnerTerrain(x,z){
  // A continuous deep-green meadow base prevents sandy pinholes between grass blades.
  if(height>INNER_WATER_LEVEL+10&&moisture>.48&&height<18){
   const lush=THREE.MathUtils.smoothstep(moisture,.48,.82);
-  color.lerp(new THREE.Color(0x32652c),.58+.30*lush);
+  color.lerp(new THREE.Color(0x244b25),.78+.18*lush);
  }
  // Organic lake-bank transition: layered low-frequency noise breaks up any geometric-looking color edge.
  if(height>INNER_WATER_LEVEL-1.8){
@@ -945,7 +945,7 @@ function placePlayerAtSpawn(){astronaut.position.set(0,worldFloorAt(0,0)+.16,0);
 placePlayerAtSpawn();
 // Procedural 3D meadow grass: clustered curved blades, streamed around the explorer.
 // One instanced draw call keeps the dense close-up meadow affordable.
-const grassCapacity=85000;
+const grassCapacity=85000; // Fixed GPU budget; density is redistributed near the explorer.
 const grassBladeGeometry=new THREE.BufferGeometry();
 {
  // Narrow, softly rounded leaf with a gentle S-curve and a subtly cupped surface.
@@ -995,15 +995,15 @@ habitatRoot.add(grassField);
 const grassDummy=new THREE.Object3D(),grassColor=new THREE.Color();
 let grassCenterX=Infinity,grassCenterZ=Infinity,grassSeed=73821;
 const grassRandom=()=>{grassSeed=(grassSeed*1664525+1013904223)>>>0;return grassSeed/4294967296;};
-const grassPalette=[0x3d7132,0x4d8239,0x568b40,0x63964a,0x345f2b,0x6b984d,0x47783a,0x78a653,0x527f40,0x416d35,0x83a95a,0x5d8744];
+const grassPalette=[0x315f2b,0x3d7132,0x4d8239,0x568b40,0x345f2b,0x63964a,0x47783a,0x527f40,0x416d35,0x5d8744,0x6b984d,0x78a653];
 function refreshGrassField(cx,cz){
  grassSeed=(Math.floor(cx)*73856093^Math.floor(cz)*19349663^73821)>>>0;
  let placed=0;
  // Uneven meadow patches: many small clusters overlap, leaving natural breathing spaces.
- for(let cluster=0;cluster<2600&&placed<grassCapacity;cluster++){
-  const a=grassRandom()*Math.PI*2,r=Math.sqrt(grassRandom())*142;
+ for(let cluster=0;cluster<3000&&placed<grassCapacity;cluster++){
+  const a=grassRandom()*Math.PI*2,r=Math.sqrt(grassRandom())*112;
   const clusterX=cx+Math.cos(a)*r,clusterZ=cz+Math.sin(a)*r;
-  const clusterSize=28+Math.floor(grassRandom()*35);
+  const clusterSize=34+Math.floor(grassRandom()*38);
   for(let blade=0;blade<clusterSize&&placed<grassCapacity;blade++){
    const ox=((grassRandom()+grassRandom()+grassRandom()+grassRandom())-2)*5.2;
    const oz=((grassRandom()+grassRandom()+grassRandom()+grassRandom())-2)*5.8;
@@ -1022,13 +1022,17 @@ function refreshGrassField(cx,cz){
    const climateDensity=THREE.MathUtils.smoothstep(soil.moisture,.20,.60);
    const shoreDensity=THREE.MathUtils.smoothstep(shoreDistance,11.8,31);
    const mountainDensity=1-THREE.MathUtils.smoothstep(soil.height,18,36)*.78;
-   const grassDensity=THREE.MathUtils.clamp(climateDensity*shoreDensity*mountainDensity*1.28,0,1);
+   const grassDensity=THREE.MathUtils.clamp(climateDensity*shoreDensity*mountainDensity*1.42,0,1);
    if(grassRandom()>grassDensity||patchNoise<.004)continue;
-   const height=.58+Math.pow(grassRandom(),.72)*1.05;
-   const width=1.45+grassRandom()*.72;
+   // Close-up grass stays full-sized; distant blades gently shrink into the green ground cover.
+   const distanceFromExplorer=Math.hypot(x-cx,z-cz);
+   const distanceFade=1-THREE.MathUtils.smoothstep(distanceFromExplorer,48,112);
+   if(distanceFade<.035||grassRandom()>THREE.MathUtils.lerp(.12,1,distanceFade))continue;
+   const height=(.58+Math.pow(grassRandom(),.72)*1.05)*THREE.MathUtils.lerp(.24,1,distanceFade);
+   const width=(1.45+grassRandom()*.72)*THREE.MathUtils.lerp(.48,1,distanceFade);
    const rotation=grassRandom()*Math.PI*2;
    grassDummy.position.set(x,soil.height+.018,z);
-   grassDummy.rotation.set((grassRandom()-.5)*.25,rotation,(grassRandom()-.5)*.29);
+   grassDummy.rotation.set((grassRandom()-.5)*.34,rotation,(grassRandom()-.5)*.38);
    grassDummy.scale.set(width*(.78+grassRandom()*.42),height,width*(.78+grassRandom()*.42));grassDummy.updateMatrix();
    grassField.setMatrixAt(placed,grassDummy.matrix);
    grassColor.setHex(grassPalette[Math.floor(grassRandom()*grassPalette.length)]);
