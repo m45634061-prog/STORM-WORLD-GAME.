@@ -926,9 +926,9 @@ function createGrassTexture(){
     const halfWidth=2.2+Math.random()*2.8;
     const tipX=startX+bend,tipY=128-bladeHeight;
     const gradient=ctx.createLinearGradient(0,128,0,tipY);
-    gradient.addColorStop(0,'rgba(24,61,20,.98)');
-    gradient.addColorStop(.55,'rgba(49,112,35,.96)');
-    gradient.addColorStop(1,'rgba(111,177,67,.88)');
+    gradient.addColorStop(0,'rgba(55,105,28,.98)');
+    gradient.addColorStop(.55,'rgba(103,166,48,.97)');
+    gradient.addColorStop(1,'rgba(164,211,88,.92)');
     ctx.fillStyle=gradient;ctx.beginPath();
     ctx.moveTo(startX-halfWidth,128);
     ctx.quadraticCurveTo(startX+bend*.18-halfWidth*.35,128-bladeHeight*.48,tipX,tipY);
@@ -1001,17 +1001,17 @@ function refreshGrass(cx,cz){
       if(local.height<0||local.height>26||local.moisture<.22)continue;
       y=baseLevel+.16+innerTerrainHeightAt(x,z);
       const patch=noise(x*.018+83,z*.018-47);
-      if(local.height>18){biomeHeight=.34+patch*.34;biomeColor=[.34,.43,.20];}
-      else if(local.moisture<.35){biomeHeight=.28+patch*.34;biomeColor=[.49,.55,.25];}
-      else if(local.moisture<.70){biomeHeight=.62+patch*.72;biomeColor=[.34,.57,.17];}
-      else{biomeHeight=1.05+patch*1.35;biomeColor=[.19,.48,.12];}
+      if(local.height>18){biomeHeight=.34+patch*.34;biomeColor=[.46,.67,.27];}
+      else if(local.moisture<.35){biomeHeight=.28+patch*.34;biomeColor=[.62,.76,.34];}
+      else if(local.moisture<.70){biomeHeight=.62+patch*.72;biomeColor=[.43,.76,.23];}
+      else{biomeHeight=1.05+patch*1.35;biomeColor=[.29,.66,.18];}
       // Keep the meadow carpet continuous; biome moisture changes color and height, not random gaps.
     }else{
       if(green<.40)continue;
       y=surfaceHeightAt(x,z);
       const patch=noise(x*.012+19,z*.012-61);
       biomeHeight=.62+green*1.15+patch*.72;
-      biomeColor=[.18+green*.08,.43+green*.20,.10+green*.035];
+      biomeColor=[.30+green*.10,.64+green*.22,.16+green*.07];
     }
     const height=biomeHeight*(1.05+grassRandom()*.48);
     const width=1.18+grassRandom()*.52;
@@ -1019,7 +1019,7 @@ function refreshGrass(cx,cz){
     grassDummy.rotation.set(0,grassRandom()*Math.PI,0);
     grassDummy.scale.set(width,height,width);
     grassDummy.updateMatrix();grassField.setMatrixAt(placed,grassDummy.matrix);
-    const shade=.78+grassRandom()*.38;
+    const shade=.90+grassRandom()*.22;
     grassColor.setRGB(biomeColor[0]*shade,biomeColor[1]*shade,biomeColor[2]*shade);
     grassField.setColorAt(placed,grassColor);
     placed++;
