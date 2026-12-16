@@ -35,6 +35,7 @@ jobs:
             tmp="${file%.glb}.webp.tmp.glb"
             before=$(stat -c%s "$file")
             npx --no-install gltf-transform webp "$file" "$tmp" --lossless true
+            npx --no-install gltf-transform validate "$tmp"
             after=$(stat -c%s "$tmp")
             count=$((count + 1))
             if [ "$after" -lt "$before" ]; then
