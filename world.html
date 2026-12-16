@@ -932,7 +932,7 @@ function placePlayerAtSpawn(){astronaut.position.set(0,worldFloorAt(0,0)+.16,0);
 placePlayerAtSpawn();
 // Procedural 3D meadow grass: clustered curved blades, streamed around the explorer.
 // One instanced draw call keeps the dense close-up meadow affordable.
-const grassCapacity=16500;
+const grassCapacity=23000;
 const grassBladeGeometry=new THREE.BufferGeometry();
 {
  // Narrow, softly rounded leaf with a gentle S-curve and a subtly cupped surface.
@@ -965,11 +965,11 @@ grassMaterial.onBeforeCompile=shader=>{
  shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nuniform float uGrassTime;\nvarying float vBladeHeight;');
  shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
  vBladeHeight=clamp(transformed.y,0.0,1.0);
- float phase=uGrassTime*(.40+fract(instanceMatrix[3][0]*.017)*.14)+instanceMatrix[3][0]*.021+instanceMatrix[3][2]*.026;
- float broadGust=sin(phase*.36)+.18*sin(phase*.63+instanceMatrix[3][2]*.011);
+ float phase=uGrassTime*(.78+fract(instanceMatrix[3][0]*.017)*.22)+instanceMatrix[3][0]*.021+instanceMatrix[3][2]*.026;
+ float broadGust=sin(phase*.42)+.28*sin(phase*.91+instanceMatrix[3][2]*.011);
  float bladeTip=vBladeHeight*vBladeHeight;
- transformed.x+=broadGust*bladeTip*.078;
- transformed.z+=cos(phase*.51+instanceMatrix[3][2]*.018)*bladeTip*.044;`);
+ transformed.x+=broadGust*bladeTip*.145;
+ transformed.z+=cos(phase*.67+instanceMatrix[3][2]*.018)*bladeTip*.092;`);
  shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying float vBladeHeight;');
  shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
  // Fresh sunlit tips and softly shaded bases keep the leaves readable without a flat green fill.
@@ -987,23 +987,26 @@ function refreshGrassField(cx,cz){
  grassSeed=(Math.floor(cx)*73856093^Math.floor(cz)*19349663^73821)>>>0;
  let placed=0;
  // Uneven meadow patches: many small clusters overlap, leaving natural breathing spaces.
- for(let cluster=0;cluster<520&&placed<grassCapacity;cluster++){
+ for(let cluster=0;cluster<700&&placed<grassCapacity;cluster++){
   const a=grassRandom()*Math.PI*2,r=Math.sqrt(grassRandom())*142;
   const clusterX=cx+Math.cos(a)*r,clusterZ=cz+Math.sin(a)*r;
-  const clusterSize=13+Math.floor(grassRandom()*25);
+  const clusterSize=16+Math.floor(grassRandom()*27);
   for(let blade=0;blade<clusterSize&&placed<grassCapacity;blade++){
    const ox=((grassRandom()+grassRandom()+grassRandom()+grassRandom())-2)*6.6;
    const oz=((grassRandom()+grassRandom()+grassRandom()+grassRandom())-2)*7.2;
    const x=clusterX+ox,z=clusterZ+oz;
    if(Math.hypot(x,z)>habitatRadius-22)continue;
    const soil=sampleInnerTerrain(x,z);
-   // No grass in lakes, on exposed rock/high slopes, or dry desert soil.
-   if(soil.height<INNER_WATER_LEVEL+1.65||soil.height>17.5||soil.moisture<.49)continue;
+   // Keep meadow grass off lake water, the full sandy/damp beach band, rocky peaks and true desert.
+   const shorelineWarp=Math.sin(x*.012+Math.sin(z*.009)*1.4)*1.05+Math.sin(z*.021-x*.008)*.48+Math.sin(x*.043+z*.037)*.16;
+   const shoreDistance=Math.max(0,soil.height-INNER_WATER_LEVEL+shorelineWarp);
+   if(soil.height<INNER_WATER_LEVEL+1.65||soil.height>19.2||soil.moisture<.39)continue;
+   if(soil.height<INNER_WATER_LEVEL+14.5&&shoreDistance<11.8)continue;
    const slopeX=Math.abs(sampleInnerTerrain(x+2,z).height-sampleInnerTerrain(x-2,z).height);
    const slopeZ=Math.abs(sampleInnerTerrain(x,z+2).height-sampleInnerTerrain(x,z-2).height);
    if(slopeX+slopeZ>3.1)continue;
    const patchNoise=noise(x*.018+37,z*.018-91);
-   if(patchNoise<.18)continue;
+   if(patchNoise<.10)continue;
    const height=.48+Math.pow(grassRandom(),.82)*.82;
    const width=.78+grassRandom()*.48;
    const rotation=grassRandom()*Math.PI*2;
