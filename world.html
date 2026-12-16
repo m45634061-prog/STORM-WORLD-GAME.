@@ -1054,7 +1054,7 @@ function updateWindAnimation(time){
    const direction=plant.userData.rollDirection,speed=plant.userData.rollSpeed;
    let nx=plant.position.x+direction.x*speed*dt,nz=plant.position.z+direction.z*speed*dt;
    const ground=sampleInnerTerrain(nx,nz);
-   if(nx<-HALF_X+80||nx>HALF_X-80||nz<-HALF_Z+80||nz>HALF_Z-80||ground.height<0||ground.height>42||ground.moisture>=.48){
+   if(Math.hypot(nx,nz)>habitatRadius-35||nx<-HALF_X+80||nx>HALF_X-80||nz<-HALF_Z+80||nz>HALF_Z-80||ground.height<0||ground.height>42||ground.moisture>=.48){
     direction.multiplyScalar(-1);plant.rotation.y=Math.atan2(direction.x,direction.z);nx=plant.position.x+direction.x*speed*dt;nz=plant.position.z+direction.z*speed*dt;
    }
    plant.position.x=nx;plant.position.z=nz;plant.position.y=innerTerrainMeshHeightAt(nx,nz);
