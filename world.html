@@ -1268,7 +1268,23 @@ const grassPalette=[0xffffff];
 // World-wide meadow layer: this is generated once across the complete habitat,
 // not streamed around the astronaut. The local field below adds close-up detail.
 const worldGrassCapacity=270000;
-const worldGrassMaterial=new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.96,metalness:0,side:THREE.DoubleSide});\nconst worldGrassField=new THREE.InstancedMesh(grassBladeGeometry,worldGrassMaterial,worldGrassCapacity);
+const worldGrassMaterial=new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.96,metalness:0,side:THREE.DoubleSide});
+const distantGrassGeometry=new THREE.BufferGeometry();
+{
+ const positions=[],colors=[],indices=[];
+ const base=new THREE.Color(0x426f2e),tip=new THREE.Color(0x68a34e);
+ for(let blade=0;blade<3;blade++){
+  const angle=blade*Math.PI*2/3,dx=Math.cos(angle),dz=Math.sin(angle),px=-dz*.15,pz=dx*.15;
+  const start=positions.length/3;
+  positions.push(-px,0,-pz,dx*.16,1,dz*.16,px,0,pz);
+  colors.push(base.r,base.g,base.b,tip.r,tip.g,tip.b,base.r,base.g,base.b);
+  indices.push(start,start+1,start+2);
+ }
+ distantGrassGeometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+ distantGrassGeometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+ distantGrassGeometry.setIndex(indices);distantGrassGeometry.computeVertexNormals();
+}
+const worldGrassField=new THREE.InstancedMesh(distantGrassGeometry,worldGrassMaterial,worldGrassCapacity);
 worldGrassField.name='World-wide grass excluding desert biomes';
 worldGrassField.frustumCulled=true;worldGrassField.castShadow=false;worldGrassField.receiveShadow=false;
 habitatRoot.add(worldGrassField);
