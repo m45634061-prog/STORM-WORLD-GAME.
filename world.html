@@ -22,7 +22,7 @@ import {PlanetaryClock,PlanetWeatherSystem} from './js/planet/PlanetEnvironment.
 import {TEMPESTAS_4_CONFIG} from './js/planet/planet-config.js';
 import {createTempestasStarfield} from './js/planet/Starfield.js';
 const $=id=>document.getElementById(id),KEY='storm-world-tempestas-clock-v2',SIZE_X=1000000,SIZE_Z=500000,HALF_X=SIZE_X/2,HALF_Z=SIZE_Z/2;
-const worldBuildTasks=[];function trackWorldBuild(task,label){const tracked=Promise.resolve(task).catch(error=>console.warn('World preparation failed: '+label,error));worldBuildTasks.push(tracked);return tracked;}
+const worldBuildTasks=[];function trackWorldBuild(task,label,blocking=true){const tracked=Promise.resolve(task).catch(error=>console.warn('World preparation failed: '+label,error));if(blocking)worldBuildTasks.push(tracked);else tracked.then(()=>console.info('Background world content ready: '+label));return tracked;}
 function updateLoadingLabel(label){$('loading').textContent='جاري تجهيز العالم: '+label+'...';}
 addEventListener('error',e=>{$('error').style.display='block';$('error').textContent='خطأ في عالم السطح: '+e.message;});
 addEventListener('unhandledrejection',e=>{$('error').style.display='block';$('error').textContent='تعذّر تحميل مكوّن: '+(e.reason?.message||e.reason);});
@@ -588,12 +588,12 @@ const alonFrame=new THREE.Mesh(new THREE.SphereGeometry(habitatRadius*1.002,6,24
 // All three previously added habitat buildings removed.
 // Existing uploaded tree assets are reused, but placement is now selected per local soil and moisture.
 const forestLoader=new GLTFLoader(),innerTreeModels={},animatedPlants=[],floraModelInfo={};
-const worldModelQueue=[];let activeWorldModelLoads=0;
+const worldModelQueue=[];let activeWorldModelLoads=0;const MAX_WORLD_MODEL_LOADS=8;
 function loadWorldModel(file,label){
  return new Promise(resolve=>{worldModelQueue.push({file,label,resolve});pumpWorldModelQueue();});
 }
 function pumpWorldModelQueue(){
- while(activeWorldModelLoads<5&&worldModelQueue.length){
+ while(activeWorldModelLoads<MAX_WORLD_MODEL_LOADS&&worldModelQueue.length){
   const job=worldModelQueue.shift();activeWorldModelLoads++;
   forestLoader.loadAsync('./models/'+job.file).then(asset=>job.resolve(asset)).catch(error=>{
    console.warn('Could not load '+job.label+' model '+job.file,error);job.resolve(null);
@@ -777,7 +777,7 @@ trackWorldBuild((async()=>{const assets=await Promise.all(groundDetailFiles.map(
   }
   console.info('Bamboo grove placed',{clusters,center:[Math.round(groveX),Math.round(groveZ)]});
  }
-}), 'تفاصيل التربة والخيزران');
+}), 'تفاصيل التربة والخيزران', false);
 
 // Newly uploaded ecosystem assets: sparse, biome-aware placement keeps the world rich without flooding draw calls.
 trackWorldBuild((async()=>{
@@ -891,7 +891,7 @@ trackWorldBuild((async()=>{
   console.info('Damp shoreline soil patches placed',wetPlaced);
  }catch(error){console.warn('Optional watered soil asset unavailable',error);}
 
-})(), 'النظام البيئي والبحيرات');
+})(), 'النظام البيئي والبحيرات', false);
 
 // Underwater lake life: models are normalized by their real GLB bounds, then models are normalized by their real GLB bounds, then
 // placed only on sufficiently deep lake-bed cells to keep every shoreline clear.
@@ -929,9 +929,12 @@ trackWorldBuild((async()=>{const assets=await Promise.all(underwaterFiles.map(([
  // Four-neighbour flood fill keeps disconnected lakes independent.
  const lakeCellStep=2*habitatRadius/innerSegments,lakeCellTotal=innerSegments*innerSegments;
  const lakeWaterMask=new Uint8Array(lakeCellTotal),lakeVisited=new Uint8Array(lakeCellTotal);
- for(let iz=0;iz<innerSegments;iz++)for(let ix=0;ix<innerSegments;ix++){
-  const x=-habitatRadius+(ix+.5)*lakeCellStep,z=-habitatRadius+(iz+.5)*lakeCellStep;
-  if(Math.hypot(x,z)<habitatRadius-8&&sampleInnerTerrain(x,z).height<INNER_WATER_LEVEL)lakeWaterMask[iz*innerSegments+ix]=1;
+ for(let iz=0;iz<innerSegments;iz++){
+  for(let ix=0;ix<innerSegments;ix++){
+   const x=-habitatRadius+(ix+.5)*lakeCellStep,z=-habitatRadius+(iz+.5)*lakeCellStep;
+   if(Math.hypot(x,z)<habitatRadius-8&&sampleInnerTerrain(x,z).height<INNER_WATER_LEVEL)lakeWaterMask[iz*innerSegments+ix]=1;
+  }
+  if(iz%12===11)await new Promise(resolve=>requestAnimationFrame(resolve));
  }
  const lakeComponents=[];
  for(let start=0;start<lakeCellTotal;start++){
@@ -946,6 +949,7 @@ trackWorldBuild((async()=>{const assets=await Promise.all(underwaterFiles.map(([
    if(iz>0)neighbours.push(id-innerSegments);
    if(iz<innerSegments-1)neighbours.push(id+innerSegments);
    for(const next of neighbours)if(lakeWaterMask[next]&&!lakeVisited[next]){lakeVisited[next]=1;queue.push(next);}
+   if(q%4096===4095)await new Promise(resolve=>requestAnimationFrame(resolve));
   }
   // Ignore tiny isolated wet patches; count only recognisable lakes.
   if(cells.length<8)continue;
@@ -1073,7 +1077,7 @@ trackWorldBuild((async()=>{const assets=await Promise.all(underwaterFiles.map(([
   }
   if(placed<count)console.info('Underwater placement '+file+': '+placed+'/'+count);
  }
-}), 'الشعاب والكائنات تحت الماء');
+}), 'الشعاب والكائنات تحت الماء', false);
 
 let lastWindUpdate=-1,lastFloraVisibilityUpdate=-1;
 function updateFloraVisibility(time){
