@@ -393,7 +393,7 @@ function surfaceHeightAt(x,z){
 const shieldRadius=2800,baseLevel=surfaceHeightAt(0,0),shieldRoot=new THREE.Group();shieldRoot.position.set(0,baseLevel,0);scene.add(shieldRoot);
 const INNER_WATER_LEVEL=-1.15;
 function isWaterAt(x,z){const r=Math.hypot(x,z);return r<habitatRadius?innerTerrainHeightAt(x,z)<INNER_WATER_LEVEL:surfaceHeightAt(x,z)<OCEAN_WATER_LEVEL;}
-function worldFloorAt(x,z){const r=Math.hypot(x,z);if(r<habitatRadius){const h=innerTerrainHeightAt(x,z);return baseLevel+h;}const h=surfaceHeightAt(x,z);return h<OCEAN_WATER_LEVEL?OCEAN_WATER_LEVEL-.72:h;}
+function worldFloorAt(x,z){const r=Math.hypot(x,z);if(r<habitatRadius){const h=innerTerrainHeightAt(x,z);return baseLevel+h;}const h=surfaceHeightAt(x,z);if(h<OCEAN_WATER_LEVEL)return h<OCEAN_WATER_LEVEL-2.6?OCEAN_WATER_LEVEL-.72:h;return h;}
 const shieldMaterial=new THREE.MeshPhysicalMaterial({color:0xffc928,transparent:true,opacity:.115,side:THREE.DoubleSide,depthWrite:false,toneMapped:false,roughness:.24,metalness:.12,clearcoat:1});
 const shield=new THREE.Mesh(new THREE.SphereGeometry(shieldRadius,96,48,0,Math.PI*2,0,Math.PI/2),shieldMaterial);shield.renderOrder=2;shieldRoot.add(shield);
 const shieldWire=new THREE.Mesh(new THREE.SphereGeometry(shieldRadius*1.003,24,36,0,Math.PI*2,0,Math.PI/2),new THREE.MeshBasicMaterial({color:0xffe47b,wireframe:true,transparent:true,opacity:.16,depthWrite:false,toneMapped:false}));shieldWire.renderOrder=3;shieldRoot.add(shieldWire);
