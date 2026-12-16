@@ -927,122 +927,6 @@ for(const side of [-1,1]){const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.14
 const keys=new Set();let yaw=0,pitch=.12,vy=0,onGround=true;const playerVelocity=new THREE.Vector3();const windVelocity=new THREE.Vector3(),windDirection=new THREE.Vector3(.72,0,.69).normalize();let playerHealth=100,lifeBank=3,damageAccumulator=0,gameOver=false;
 function placePlayerAtSpawn(){astronaut.position.set(0,worldFloorAt(0,0)+.16,0);vy=0;onGround=true;playerVelocity.set(0,0,0);windVelocity.set(0,0,0);}
 placePlayerAtSpawn();
-// A living grass layer streams around the explorer, keeping the distant planetary terrain lightweight.
-// Textured grass tufts: three crossed vertical cards with a soft, tapered blade atlas.
-function createGrassTexture(){
-  const canvas=document.createElement('canvas');
-  canvas.width=128;canvas.height=128;
-  const ctx=canvas.getContext('2d');
-  ctx.clearRect(0,0,128,128);
-  for(let i=0;i<18;i++){
-    const startX=12+Math.random()*104;
-    const bladeHeight=48+Math.random()*76;
-    const bend=(Math.random()-.5)*34;
-    const halfWidth=2.2+Math.random()*2.8;
-    const tipX=startX+bend,tipY=128-bladeHeight;
-    const gradient=ctx.createLinearGradient(0,128,0,tipY);
-    gradient.addColorStop(0,'rgba(55,105,28,.98)');
-    gradient.addColorStop(.55,'rgba(103,166,48,.97)');
-    gradient.addColorStop(1,'rgba(164,211,88,.92)');
-    ctx.fillStyle=gradient;ctx.beginPath();
-    ctx.moveTo(startX-halfWidth,128);
-    ctx.quadraticCurveTo(startX+bend*.18-halfWidth*.35,128-bladeHeight*.48,tipX,tipY);
-    ctx.quadraticCurveTo(startX+bend*.18+halfWidth*.35,128-bladeHeight*.48,startX+halfWidth,128);
-    ctx.closePath();ctx.fill();
-  }
-  const texture=new THREE.CanvasTexture(canvas);
-  texture.colorSpace=THREE.SRGBColorSpace;
-  texture.wrapS=THREE.ClampToEdgeWrapping;texture.wrapT=THREE.ClampToEdgeWrapping;
-  texture.needsUpdate=true;
-  return texture;
-}
-const grassBladeGeometry=new THREE.BufferGeometry();
-{
-  const positions=[],uvs=[],indices=[];
-  // Three intersecting cards (0, 60 and 120 degrees) keep each tuft full from every view.
-  for(let plane=0;plane<2;plane++){
-    const angle=plane*Math.PI/2,cs=Math.cos(angle),sn=Math.sin(angle),base=positions.length/3;
-    const w=.72,h=.86;
-    const corners=[[-w/2,0,0,0,0],[w/2,0,0,1,0],[-w/2,h,0,0,1],[w/2,h,0,1,1]];
-    for(const p of corners){
-      const x=p[0],z=p[2];
-      positions.push(x*cs-z*sn,p[1],x*sn+z*cs);
-      uvs.push(p[3],p[4]);
-    }
-    indices.push(base,base+1,base+2,base+2,base+1,base+3);
-  }
-  grassBladeGeometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
-  grassBladeGeometry.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
-  grassBladeGeometry.setIndex(indices);
-  grassBladeGeometry.computeVertexNormals();
-}
-const grassMaterial=new THREE.MeshStandardMaterial({
-  map:createGrassTexture(),alphaTest:.42,transparent:false,
-  roughness:.88,metalness:0,side:THREE.DoubleSide
-});
-grassMaterial.onBeforeCompile=shader=>{
-  shader.uniforms.uGrassTime={value:0};
-  grassMaterial.userData.grassShader=shader;
-  shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nuniform float uGrassTime;');
-  shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
-  float worldPhase = uGrassTime*0.72 + instanceMatrix[3][0]*0.018 + instanceMatrix[3][2]*0.021;
-  float grassWind = sin(worldPhase) + 0.32*sin(worldPhase*0.57 + 1.7);
-  transformed.x += grassWind * transformed.y * 0.075;
-  transformed.z += cos(worldPhase*0.78 + 0.8) * transformed.y * 0.038;`);
-};
-// Compact local grass field: avoid rebuilding hundreds of thousands of rejected samples while moving.
-const grassCapacity=9000;
-const grassField=new THREE.InstancedMesh(grassBladeGeometry,grassMaterial,grassCapacity);
-grassField.count=0;grassField.frustumCulled=true;grassField.castShadow=false;grassField.receiveShadow=false;scene.add(grassField);
-const grassDummy=new THREE.Object3D(),grassColor=new THREE.Color();
-let grassCenterX=Infinity,grassCenterZ=Infinity,grassSeed=93751;
-const grassRandom=()=>{grassSeed=(grassSeed*1664525+1013904223)>>>0;return grassSeed/4294967296;};
-function refreshGrass(cx,cz){
-  grassSeed=(Math.floor(cx)*73856093 ^ Math.floor(cz)*19349663 ^ 93751)>>>0;
-  let placed=0,attempts=0;
-  // Keep most blades close to the explorer; a lighter outer ring prevents a visible grass cutoff.
-  while(placed<grassCapacity&&attempts<grassCapacity*4){
-    attempts++;
-    const angle=grassRandom()*Math.PI*2;
-    const nearField=grassRandom()<.88;
-    const radius=nearField ? Math.sqrt(grassRandom())*25 : Math.sqrt(grassRandom())*105;
-    const x=cx+Math.cos(angle)*radius,z=cz+Math.sin(angle)*radius,r=Math.hypot(x,z);
-    const [land,green]=sampleGeography(x,z);
-    if(land<.58)continue;
-    let y,biomeHeight=1,biomeColor;
-    if(r<habitatRadius-35){
-      const local=sampleInnerTerrain(x,z);
-      if(local.height<0||local.height>26||local.moisture<.22)continue;
-      y=baseLevel+.16+innerTerrainHeightAt(x,z);
-      const patch=noise(x*.018+83,z*.018-47);
-      if(local.height>18){biomeHeight=.34+patch*.34;biomeColor=[.46,.67,.27];}
-      else if(local.moisture<.35){biomeHeight=.28+patch*.34;biomeColor=[.62,.76,.34];}
-      else if(local.moisture<.70){biomeHeight=.62+patch*.72;biomeColor=[.43,.76,.23];}
-      else{biomeHeight=1.05+patch*1.35;biomeColor=[.29,.66,.18];}
-      // Keep the meadow carpet continuous; biome moisture changes color and height, not random gaps.
-    }else{
-      if(green<.40)continue;
-      y=surfaceHeightAt(x,z);
-      const patch=noise(x*.012+19,z*.012-61);
-      biomeHeight=.62+green*1.15+patch*.72;
-      biomeColor=[.30+green*.10,.64+green*.22,.16+green*.07];
-    }
-    const height=biomeHeight*(.88+grassRandom()*.62);
-    const width=1.38+grassRandom()*.72;
-    grassDummy.position.set(x,y+.018,z);
-    grassDummy.rotation.set((grassRandom()-.5)*.22,grassRandom()*Math.PI*2,(grassRandom()-.5)*.22);
-    grassDummy.scale.set(width,height,width);
-    grassDummy.updateMatrix();grassField.setMatrixAt(placed,grassDummy.matrix);
-    const shade=.90+grassRandom()*.22;
-    grassColor.setRGB(biomeColor[0]*shade,biomeColor[1]*shade,biomeColor[2]*shade);
-    grassField.setColorAt(placed,grassColor);
-    placed++;
-  }
-  grassField.count=placed;grassField.instanceMatrix.needsUpdate=true;
-  if(grassField.instanceColor)grassField.instanceColor.needsUpdate=true;
-  grassField.computeBoundingSphere();
-  grassCenterX=cx;grassCenterZ=cz;
-}
 // Small procedural wildflowers: three instanced meshes, so thousands of flowers cost only three draw calls.
 const flowerCapacity=500,flowerPetalGeometry=new THREE.BufferGeometry();
 {
@@ -1116,7 +1000,6 @@ function refreshGroundClutter(cx,cz){
  }
  clutterCenterX=cx;clutterCenterZ=cz;
 }
-refreshGrass(astronaut.position.x,astronaut.position.z);
 refreshGroundClutter(astronaut.position.x,astronaut.position.z);
 // Local dust field follows the explorer and intensifies with the planetary storm.
 const dustCount=600,dustPositions=new Float32Array(dustCount*3),dustMaterial=new THREE.PointsMaterial({color:0xc9a58b,size:5,transparent:true,opacity:0,depthWrite:false,sizeAttenuation:true});
@@ -1131,9 +1014,7 @@ document.addEventListener('keydown',e=>{if(['KeyW','KeyA','KeyS','KeyD','KeyB','
 document.addEventListener('keyup',e=>keys.delete(e.code));
 $('rocket').addEventListener('click',()=>{if(launchState)return;$('rocket').disabled=true;$('rocket').textContent='🚀 الصاروخ يغادر الغلاف الجوي...';launchVehicle.visible=true;launchFlame.visible=true;launchState={elapsed:0,startY:launchVehicle.position.y,baseFog:scene.fog.density};if(document.pointerLockElement===renderer.domElement)document.exitPointerLock();});
 function animate(){requestAnimationFrame(animate);const dt=Math.min(timer.getDelta(),.05),state=clock.update(dt);const storm=weather.update(dt,state);for(const wm of waterMaterials){wm.uniforms.uTime.value=clock.elapsed;if(wm.uniforms.uCamera)wm.uniforms.uCamera.value.copy(camera.position);if(wm.uniforms.uCamPos)wm.uniforms.uCamPos.value.copy(camera.position);}crystalWaterNormal.offset.x=(clock.elapsed*.16)%1;crystalWaterNormal.offset.y=(clock.elapsed*.12)%1;const lakeShader=innerWaterMaterial.userData.lakeShader;if(lakeShader){lakeShader.uniforms.uLakeTime.value=clock.elapsed;const gh=clock.gameHour;const night=THREE.MathUtils.clamp(1-THREE.MathUtils.smoothstep(gh,5,8)+THREE.MathUtils.smoothstep(gh,17,20),0,1);lakeShader.uniforms.uLakeNight.value=night;}
-const grassShader=grassMaterial.userData.grassShader;if(grassShader)grassShader.uniforms.uGrassTime.value=clock.elapsed;
 for(const material of flowerWindMaterials){const flowerShader=material.userData.flowerShader;if(flowerShader)flowerShader.uniforms.uFlowerTime.value=clock.elapsed;}
-if(Math.hypot(astronaut.position.x-grassCenterX,astronaut.position.z-grassCenterZ)>260)refreshGrass(astronaut.position.x,astronaut.position.z);
 if(Math.hypot(astronaut.position.x-clutterCenterX,astronaut.position.z-clutterCenterZ)>150)refreshGroundClutter(astronaut.position.x,astronaut.position.z);
 updateFloraVisibility(clock.elapsed);
 updateWindAnimation(clock.elapsed);
