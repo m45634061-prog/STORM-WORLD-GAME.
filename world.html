@@ -1079,9 +1079,9 @@ function buildWorldGrass(){
   const climateDensity=THREE.MathUtils.smoothstep(soil.moisture,.16,.29);
   const shoreDensity=THREE.MathUtils.lerp(1.0,.62,THREE.MathUtils.smoothstep(shoreDistance,12,40));
   const mountainDensity=1-THREE.MathUtils.smoothstep(soil.height,18,36)*.72;
-  const density=THREE.MathUtils.clamp(climateDensity*shoreDensity*mountainDensity*1.08,0,1);
+  const density=THREE.MathUtils.clamp(climateDensity*shoreDensity*mountainDensity*1.18,0,1);
   if(worldGrassRandom()>density)continue;
-  const h=.62+Math.pow(worldGrassRandom(),.72)*.82;
+  const h=(.62+Math.pow(worldGrassRandom(),.72)*.82)*.82;
   const w=2.15+worldGrassRandom()*2.15;
   const yaw=worldGrassRandom()*Math.PI*2;
   grassDummy.position.set(x,innerTerrainMeshHeightAt(x,z)+.045,z);
@@ -1105,10 +1105,10 @@ function refreshGrassField(cx,cz){
  grassSeed=(Math.floor(cx)*73856093^Math.floor(cz)*19349663^73821)>>>0;
  let placed=0;
  // Uneven meadow patches: many small clusters overlap, leaving natural breathing spaces.
- for(let cluster=0;cluster<1100&&placed<grassCapacity;cluster++){
-  const a=grassRandom()*Math.PI*2,r=Math.sqrt(grassRandom())*360;
+ for(let cluster=0;cluster<1450&&placed<grassCapacity;cluster++){
+  const a=grassRandom()*Math.PI*2,r=Math.sqrt(grassRandom())*330;
   const clusterX=cx+Math.cos(a)*r,clusterZ=cz+Math.sin(a)*r;
-  const clusterSize=20+Math.floor(grassRandom()*24);
+  const clusterSize=26+Math.floor(grassRandom()*26);
   for(let blade=0;blade<clusterSize&&placed<grassCapacity;blade++){
    const ox=((grassRandom()+grassRandom()+grassRandom()+grassRandom())-2)*5.2;
    const oz=((grassRandom()+grassRandom()+grassRandom()+grassRandom())-2)*5.8;
@@ -1132,7 +1132,7 @@ function refreshGrassField(cx,cz){
    const distanceFade=1-THREE.MathUtils.smoothstep(distanceFromExplorer,235,360);
    if(distanceFade<.035||grassRandom()>THREE.MathUtils.lerp(.12,1,distanceFade))continue;
    const naturalScale=1.05+grassRandom()*.62;
-    const height=naturalScale*THREE.MathUtils.lerp(.38,1,distanceFade);
+    const height=naturalScale*THREE.MathUtils.lerp(.38,1,distanceFade)*.82;
     const width=(1.85+grassRandom()*.95)*naturalScale*THREE.MathUtils.lerp(.62,1,distanceFade);
    const rotation=grassRandom()*Math.PI*2;
    grassDummy.position.set(x,innerTerrainMeshHeightAt(x,z)+.045,z);
