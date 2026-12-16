@@ -715,13 +715,18 @@ Promise.all(underwaterFiles.map(async entry=>{
   const deepCells=lakeComponents[lakeIndex];
   // Increase meadow coverage while keeping all blades batched in one InstancedMesh per lake.
   const targetClumps=Math.min(3600,Math.max(240,deepCells.length*20));
+  // Scatter meadow patches irregularly, then grow uneven clusters around each patch.
+  const patchCount=Math.max(8,Math.ceil(targetClumps/34));
+  const meadowPatches=Array.from({length:patchCount},()=>deepCells[Math.floor(rand()*deepCells.length)]);
   const placements=[];
   for(let i=0;i<targetClumps;i++){
    let x=0,z=0,terrain=null,valid=false;
-   for(let attempt=0;attempt<18;attempt++){
-    const cell=deepCells[Math.floor(rand()*deepCells.length)];
-    x=cell.x+(rand()-.5)*lakeCellStep*.92;
-    z=cell.z+(rand()-.5)*lakeCellStep*.92;
+   for(let attempt=0;attempt<24;attempt++){
+    const patch=meadowPatches[Math.floor(rand()*meadowPatches.length)];
+    const angle=rand()*Math.PI*2;
+    const radius=Math.sqrt(rand())*lakeCellStep*(1.4+rand()*3.8);
+    x=patch.x+Math.cos(angle)*radius+(rand()-.5)*lakeCellStep*.5;
+    z=patch.z+Math.sin(angle)*radius+(rand()-.5)*lakeCellStep*.5;
     terrain=sampleInnerTerrain(x,z);
     if(INNER_WATER_LEVEL-terrain.height>=2.2){valid=true;break;}
    }
@@ -729,7 +734,7 @@ Promise.all(underwaterFiles.map(async entry=>{
    const depth=INNER_WATER_LEVEL-terrain.height;
    const scale=.82+rand()*.88;
    grassDummy.position.set(x,terrain.height+.045,z);
-   grassDummy.rotation.set((rand()-.5)*.12,rand()*Math.PI*2,(rand()-.5)*.12);
+   grassDummy.rotation.set((rand()-.5)*.3,rand()*Math.PI*2,(rand()-.5)*.3);
    grassDummy.scale.set(scale,Math.min(scale*(.78+rand()*.58),depth*.72/1.75),scale);
    grassDummy.updateMatrix();
    placements.push({matrix:grassDummy.matrix.clone(),shade:.78+rand()*.42});
