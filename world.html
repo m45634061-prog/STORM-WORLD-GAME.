@@ -409,7 +409,7 @@ const shellCrown=new THREE.Mesh(new THREE.SphereGeometry(10,20,12),new THREE.Mes
 // THE YELLOW SHELL: continuous procedural terrain and climate-based flora.
 const habitatRoot=new THREE.Group();habitatRoot.position.set(0,baseLevel+.16,0);scene.add(habitatRoot);
 const INNER_COLORS={
- grass:new THREE.Color(0x397b32),
+ grass:new THREE.Color(0x326b2d),
  savanna:new THREE.Color(0x687b39),desert:new THREE.Color(0x806044),
  rock:new THREE.Color(0x6e6a66)
 };
@@ -444,7 +444,7 @@ function sampleInnerTerrain(x,z){
  // A continuous deep-green meadow base prevents sandy pinholes between grass blades.
  if(height>INNER_WATER_LEVEL+10&&moisture>.48&&height<18){
   const lush=THREE.MathUtils.smoothstep(moisture,.48,.82);
-  color.lerp(new THREE.Color(0x397333),.58+.30*lush);
+  color.lerp(new THREE.Color(0x32652c),.58+.30*lush);
  }
  // Organic lake-bank transition: layered low-frequency noise breaks up any geometric-looking color edge.
  if(height>INNER_WATER_LEVEL-1.8){
