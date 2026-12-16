@@ -1444,7 +1444,7 @@ if(!gameOver){
  playerVelocity.x+=(move.x*maxMoveSpeed-playerVelocity.x)*(1-Math.exp(-14*dt));playerVelocity.z+=(move.z*maxMoveSpeed-playerVelocity.z)*(1-Math.exp(-14*dt));
  astronaut.position.x+=playerVelocity.x*dt;astronaut.position.z+=playerVelocity.z*dt;
  if(playerVelocity.lengthSq()>.5){const desiredFacing=Math.atan2(playerVelocity.x,playerVelocity.z);let turn=THREE.MathUtils.euclideanModulo(desiredFacing-astronaut.rotation.y+Math.PI,Math.PI*2)-Math.PI;astronaut.rotation.y+=turn*(1-Math.exp(-12*dt));}
-}
+}else{playerVelocity.set(0,0,0);vy=0;}
 astronaut.position.x=THREE.MathUtils.clamp(astronaut.position.x,-HALF_X+30,HALF_X-30);astronaut.position.z=THREE.MathUtils.clamp(astronaut.position.z,-HALF_Z+30,HALF_Z-30);
 playerRadius=Math.hypot(astronaut.position.x,astronaut.position.z);swimming=isWaterAt(astronaut.position.x,astronaut.position.z);lakeSwimming=swimming&&playerRadius<habitatRadius&&innerTerrainMeshHeightAt(astronaut.position.x,astronaut.position.z)<INNER_WATER_LEVEL-2.6;oceanSwimming=swimming&&playerRadius>=habitatRadius&&surfaceHeightAt(astronaut.position.x,astronaut.position.z)<OCEAN_WATER_LEVEL-2.6;inWater=lakeSwimming||oceanSwimming;
 const floor=worldFloorAt(astronaut.position.x,astronaut.position.z)+.16;
@@ -1497,7 +1497,7 @@ const shieldPulse=.5+.5*Math.sin(clock.elapsed*2.1);shieldMaterial.opacity=.045+
  const proximityVisibility=1-THREE.MathUtils.smoothstep(shellDistance,4.5,5.5);
  const shellVisibility=Math.max(daylightVisibility,proximityVisibility);
  for(const [material,baseOpacity] of shellVisibilityMaterials)material.opacity=(material===shieldMaterial?shieldMaterial.opacity:material===shieldWire.material?shieldWire.material.opacity:baseOpacity)*shellVisibility;
-if(outsideShield&&stormPower>.02){windVelocity.addScaledVector(windDirection,stormPower*24*dt);windVelocity.clampLength(0,38);damageAccumulator+=dt*stormPower;if(damageAccumulator>=1){playerHealth=Math.max(0,playerHealth-4);damageAccumulator=0;}}else{if(protectedByShield)windVelocity.set(0,0,0);else windVelocity.multiplyScalar(Math.exp(-dt*1.2));damageAccumulator=0;}
+if(!gameOver&&outsideShield&&stormPower>.02){windVelocity.addScaledVector(windDirection,stormPower*24*dt);windVelocity.clampLength(0,38);damageAccumulator+=dt*stormPower;if(damageAccumulator>=1){playerHealth=Math.max(0,playerHealth-4);damageAccumulator=0;}}else{if(protectedByShield||gameOver)windVelocity.set(0,0,0);else windVelocity.multiplyScalar(Math.exp(-dt*1.2));damageAccumulator=0;}
 if(playerHealth<=0&&!gameOver){lifeBank=Math.max(0,lifeBank-1);windVelocity.set(0,0,0);if(lifeBank===0){gameOver=true;keys.clear();$('gameOver').style.display='grid';}else{playerHealth=100;placePlayerAtSpawn();$('hint').textContent='أُعيد إحياؤك في القاعدة · بقي '+lifeBank+' من مخزون الحياة';}}
 $('healthReadout').textContent=Math.round(playerHealth)+'%';$('lifeReadout').textContent=String(lifeBank);
 const windStepX=windVelocity.x*dt,windStepY=windVelocity.y*dt,windStepZ=windVelocity.z*dt;astronaut.position.x+=windStepX;astronaut.position.y+=windStepY;astronaut.position.z+=windStepZ;astronaut.position.x=THREE.MathUtils.clamp(astronaut.position.x,-HALF_X+30,HALF_X-30);astronaut.position.z=THREE.MathUtils.clamp(astronaut.position.z,-HALF_Z+30,HALF_Z-30);
