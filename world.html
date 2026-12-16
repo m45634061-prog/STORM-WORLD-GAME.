@@ -440,15 +440,21 @@ function sampleInnerTerrain(x,z){
   const beachT=THREE.MathUtils.clamp(shoreDistance/9.5,0,1);
   const beachBlend=1-beachT*beachT*(3-2*beachT);
   const wetness=1-THREE.MathUtils.clamp(shoreDistance/1.8,0,1);
-  const drySand=new THREE.Color(0xc9bea5);
-  const wetSand=new THREE.Color(0x9f9b83);
-  const beachColor=wetSand.clone().lerp(drySand,1-wetness*.58);
-  const sandGrain=(Math.sin(x*.19+Math.sin(z*.13))*Math.cos(z*.17-x*.07))*.012;
-  beachColor.offsetHSL(0,sandGrain,sandGrain*.45);
-  color.lerp(beachColor,beachBlend*.96);
+  // Replace the sandy shoreline with natural soil: darker and damp beside the water, earthy farther inland.
+  const drySoil=new THREE.Color(0x8b704f);
+  const dampSoil=new THREE.Color(0x594a37);
+  const soilColor=dampSoil.clone().lerp(drySoil,1-wetness*.72);
+  const soilGrain=(Math.sin(x*.19+Math.sin(z*.13))*Math.cos(z*.17-x*.07))*.018;
+  soilColor.offsetHSL(0,soilGrain,soilGrain*.55);
+  color.lerp(soilColor,beachBlend*.98);
  }
- // Static, subtle caustic-like light pattern is baked only into submerged lake-bed vertices.
- if(height<INNER_WATER_LEVEL){const caustic=Math.sin(x*.035)*Math.cos(z*.035);color.lerp(new THREE.Color(0xa9cbd4),THREE.MathUtils.clamp(.025+caustic*.018,.008,.045));}
+ // The lake floor is visibly earthy brown beneath the clear shallow water.
+ if(height<INNER_WATER_LEVEL){
+  const bedVariation=Math.sin(x*.035)*Math.cos(z*.035);
+  const lakeBed=new THREE.Color(0x594532);
+  lakeBed.offsetHSL(0,bedVariation*.012,bedVariation*.025);
+  color.lerp(lakeBed,.94);
+ }
  return {height,moisture,color};
 }
 // A clipped grid gives the dome a real, smoothly blended height field instead of flat sector discs.
