@@ -658,7 +658,8 @@ Promise.all(underwaterFiles.map(async entry=>{
     if(dx*dx+dz*dz<Math.pow(Math.max(spacing,occupied[j].spacing),2)){crowded=true;break;}
    }
    if(crowded)continue;
-   const scale=targetHeight*(.82+rand()*.36)/bounds.height;
+   const desiredHeight=targetHeight*(.82+rand()*.36),maxSubmergedHeight=Math.max(1,depth-.55)*.88;
+   const scale=Math.min(desiredHeight,maxSubmergedHeight)/bounds.height;
    const group=new THREE.Group(),model=source.clone(true);
    model.scale.setScalar(scale);
    model.position.set(-bounds.centerX*scale,-bounds.minY*scale,-bounds.centerZ*scale);
@@ -958,7 +959,7 @@ const insideHabitat=Math.hypot(astronaut.position.x,astronaut.position.z)<habita
 helmet.visible=!insideHabitat;visor.visible=!insideHabitat;suit.color.set(insideHabitat?0x82947c:0xd8ddd9);
 if(insideHabitat){scene.background.copy(atmosphereColors.nightSky).lerp(habitatDaySky,daylight);scene.fog.color.copy(atmosphereColors.nightFog).lerp(atmosphereColors.dayFog,daylight);scene.fog.density=.0000007;ambient.color.copy(atmosphereColors.nightAmbient).lerp(atmosphereColors.dayAmbient,daylight);ambient.groundColor.copy(atmosphereColors.nightGround).lerp(atmosphereColors.dayGround,daylight);ambient.intensity=THREE.MathUtils.lerp(.72,2.15,daylight);sunLight.color.copy(atmosphereColors.nightSun).lerp(atmosphereColors.daySun,daylight);sunLight.intensity=THREE.MathUtils.lerp(.035,2.85,daylight);habitatSun.intensity=THREE.MathUtils.lerp(.025,1.35,daylight);habitatSun.color.set(0xffffff).lerp(atmosphereColors.nightAmbient,nightMix);dustMaterial.opacity=0;lightning.intensity=0;}
 const stormPower=THREE.MathUtils.clamp(storm.stormIntensity||0,0,1),underwaterView=lakeSwimming&&astronaut.position.y<baseLevel+.16+INNER_WATER_LEVEL-.25;
-scene.fog.density=underwaterView?.00019:insideHabitat?0.0000007:THREE.MathUtils.lerp(.00062,.00044,daylight)+stormPower*.00010;
+scene.fog.density=underwaterView ? 0.00019 : (insideHabitat ? 0.0000007 : THREE.MathUtils.lerp(.00062,.00044,daylight)+stormPower*.00010);
 if(underwaterView){scene.fog.color.set(0x174f70);ambient.color.set(0x8acfe2);ambient.groundColor.set(0x174052);ambient.intensity=.78;}const outsideShield=Math.hypot(astronaut.position.x,astronaut.position.z)>shieldRadius-8,protectedByShield=!outsideShield;
 const shieldPulse=.5+.5*Math.sin(clock.elapsed*2.1);shieldMaterial.opacity=.045+stormPower*.025+shieldPulse*.012;shieldWire.material.opacity=.075+stormPower*.12+shieldPulse*.035;shieldMaterial.color.set(protectedByShield?0xffd34e:0xff8a45);
  // During night the shell fades out for a clear sky; within five metres it lights up as a warning.
