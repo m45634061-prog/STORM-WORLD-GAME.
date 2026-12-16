@@ -588,7 +588,7 @@ const alonFrame=new THREE.Mesh(new THREE.SphereGeometry(habitatRadius*1.002,6,24
 // All three previously added habitat buildings removed.
 // Existing uploaded tree assets are reused, but placement is now selected per local soil and moisture.
 const forestLoader=new GLTFLoader(),innerTreeModels={},animatedPlants=[],floraModelInfo={};
-const worldModelQueue=[];let activeWorldModelLoads=0,worldModelsBackgroundEnabled=false;const MAX_WORLD_MODEL_LOADS=8;
+const worldModelQueue=[];let activeWorldModelLoads=0,worldModelsBackgroundEnabled=false;const MAX_WORLD_MODEL_LOADS=4;
 function loadWorldModel(file,label){
  return new Promise(resolve=>{worldModelQueue.push({file,label,resolve});pumpWorldModelQueue();});
 }
