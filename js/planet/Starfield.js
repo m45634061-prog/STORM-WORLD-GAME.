@@ -47,7 +47,32 @@ function colorFromBV(THREE, value) {
   return new THREE.Color(0xdce6ff);
 }
 
-function addPointLayer(THREE, scene, rows, options) {
+
+function enableStarTwinkle(THREE, points, animatedMaterials, seedOffset = 0) {
+  const count = points.geometry.attributes.position.count;
+  const phases = new Float32Array(count);
+  let seed = (0x6d2b79f5 ^ seedOffset) >>> 0;
+  for (let i = 0; i < count; i++) {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    phases[i] = (seed / 4294967296) * Math.PI * 2;
+  }
+  points.geometry.setAttribute('aTwinkle', new THREE.BufferAttribute(phases, 1));
+  const material = points.material;
+  material.userData.twinkleUniforms = { uTwinkleTime: { value: 0 } };
+  material.onBeforeCompile = shader => {
+    shader.uniforms.uTwinkleTime = material.userData.twinkleUniforms.uTwinkleTime;
+    shader.vertexShader = shader.vertexShader
+      .replace('void main() {', 'attribute float aTwinkle; varying float vTwinkle; uniform float uTwinkleTime;\\nvoid main() {')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\\nvTwinkle = 0.88 + 0.12 * sin(uTwinkleTime * (0.75 + fract(aTwinkle) * 0.65) + aTwinkle);');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('void main() {', 'varying float vTwinkle;\\nvoid main() {')
+      .replace('#include <color_fragment>', '#include <color_fragment>\\ndiffuseColor.a *= vTwinkle;');
+  };
+  material.customProgramCacheKey = () => 'tempestas-star-twinkle-v1';
+  animatedMaterials.push(material);
+}
+
+function addPointLayer(THREE, scene, rows, options, animatedMaterials) {
   if (!rows.length) return null;
   const positions = new Float32Array(rows.length * 3);
   const colors = new Float32Array(rows.length * 3);
@@ -84,6 +109,7 @@ function addPointLayer(THREE, scene, rows, options) {
   points.frustumCulled = false;
   points.renderOrder = options.renderOrder ?? 2;
   scene.add(points);
+  enableStarTwinkle(THREE, points, animatedMaterials, options.name.length * 97);
   return points;
 }
 
@@ -140,7 +166,7 @@ function addGalacticGlow(THREE, scene) {
   scene.add(shell);
 }
 
-function addProceduralBackgroundStars(THREE, scene, count = 5000) {
+function addProceduralBackgroundStars(THREE, scene, animatedMaterials, count = 5000) {
   // Stochastic starfield: uneven galactic belt, loose star clouds, and scattered stars.
   let seed=0x7a31c9e5;const random=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
   const gaussian=()=>{const a=Math.max(1e-8,random());return Math.sqrt(-2*Math.log(a))*Math.cos(2*Math.PI*random());};
@@ -159,7 +185,7 @@ function addProceduralBackgroundStars(THREE, scene, count = 5000) {
   [{size:2.35,opacity:.86,name:'synthetic distant stars · bright'},{size:1.55,opacity:.72,name:'synthetic distant stars · medium'},{size:1.05,opacity:.55,name:'synthetic distant stars · faint'}].forEach((layer,i)=>{if(!positions[i].length)return;
     const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions[i],3));geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors[i],3));
     const points=new THREE.Points(geometry,new THREE.PointsMaterial({size:layer.size,sizeAttenuation:false,vertexColors:true,transparent:true,opacity:layer.opacity,depthTest:true,depthWrite:false,toneMapped:false,blending:THREE.AdditiveBlending}));
-    points.name=layer.name;points.frustumCulled=false;points.renderOrder=2;scene.add(points);});
+    points.name=layer.name;points.frustumCulled=false;points.renderOrder=2;scene.add(points);enableStarTwinkle(THREE,points,animatedMaterials,i*131+17);});
   return count;
 }
 
@@ -257,7 +283,8 @@ export async function createTempestasStarfield(THREE, scene, planetConfig) {
   const constellationCount = constellationStats.count;
   let catalogCount = 0;
   let solIncluded = false;
-  const proceduralCount = addProceduralBackgroundStars(THREE, scene, 2200);
+  const animatedStarMaterials = [];
+  const proceduralCount = addProceduralBackgroundStars(THREE, scene, animatedStarMaterials, 2200);
   try {
     const response = await fetch('./js/planet/data/tempestas-hyg-stars.json', { cache: 'no-store' });
     if (!response.ok) throw new Error(`HYG catalogue request failed: ${response.status}`);
@@ -293,7 +320,7 @@ export async function createTempestasStarfield(THREE, scene, planetConfig) {
         colorFor: row => colorFromBV(THREE, row.colorIndex),
         intensityFor: row => THREE.MathUtils.clamp(1.12 - Math.max(0, row.magnitude) * 0.055, 0.62, 1.12),
         renderOrder: 3
-      });
+      }, animatedStarMaterials);
     }
     catalogCount = (catalog.stars || []).length;
     solIncluded = (catalog.specialStars || []).some(row => row[6] === 'Sol');
@@ -302,6 +329,7 @@ export async function createTempestasStarfield(THREE, scene, planetConfig) {
       solIncluded,
       proceduralCount,
       constellationCount,
+      updateStarAnimation: time => { for (const material of animatedStarMaterials) material.userData.twinkleUniforms.uTwinkleTime.value = time; },
       constellationSegments: constellationStats.segments,
       constellationGroup: constellationStats.group,
       updateConstellationVisibility: constellationStats.updateVisibility,
@@ -316,6 +344,7 @@ export async function createTempestasStarfield(THREE, scene, planetConfig) {
       solIncluded: false,
       proceduralCount,
       constellationCount,
+      updateStarAnimation: time => { for (const material of animatedStarMaterials) material.userData.twinkleUniforms.uTwinkleTime.value = time; },
       constellationSegments: constellationStats.segments,
       constellationGroup: constellationStats.group,
       updateConstellationVisibility: constellationStats.updateVisibility,
