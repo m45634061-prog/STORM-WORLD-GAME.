@@ -974,7 +974,7 @@ grassMaterial.onBeforeCompile=shader=>{
   transformed.x += grassWind * transformed.y * 0.055;
   transformed.z += cos(uGrassTime*0.58 + instanceMatrix[3][0]*0.014) * transformed.y * 0.025;`);
 };
-const grassCapacity=6500;
+const grassCapacity=16000;
 const grassField=new THREE.InstancedMesh(grassBladeGeometry,grassMaterial,grassCapacity);
 grassField.count=0;grassField.frustumCulled=false;grassField.castShadow=false;grassField.receiveShadow=true;scene.add(grassField);
 const grassDummy=new THREE.Object3D(),grassColor=new THREE.Color();
@@ -983,16 +983,11 @@ const grassRandom=()=>{grassSeed=(grassSeed*1664525+1013904223)>>>0;return grass
 function refreshGrass(cx,cz){
   grassSeed=(Math.floor(cx)*73856093 ^ Math.floor(cz)*19349663 ^ 93751)>>>0;
   let placed=0,attempts=0;
-  // 300 loose patch centres, with roughly 25 tufts gathered within a 3 m radius.
-  const grassPatches=Array.from({length:300},()=>{
-    const angle=grassRandom()*Math.PI*2,radius=Math.sqrt(grassRandom())*225;
-    return {x:cx+Math.cos(angle)*radius,z:cz+Math.sin(angle)*radius};
-  });
+  // Evenly scattered tufts across the whole streamed meadow: no isolated dense islands or bare gaps.
   while(placed<grassCapacity&&attempts<grassCapacity*12){
     attempts++;
-    const patch=grassPatches[Math.floor(grassRandom()*grassPatches.length)];
-    const clusterAngle=grassRandom()*Math.PI*2,clusterRadius=Math.sqrt(grassRandom())*3;
-    const x=patch.x+Math.cos(clusterAngle)*clusterRadius,z=patch.z+Math.sin(clusterAngle)*clusterRadius,r=Math.hypot(x,z);
+    const angle=grassRandom()*Math.PI*2,radius=Math.sqrt(grassRandom())*225;
+    const x=cx+Math.cos(angle)*radius,z=cz+Math.sin(angle)*radius,r=Math.hypot(x,z);
     const [land,green]=sampleGeography(x,z);
     if(land<.58)continue;
     let y,biomeHeight=1,biomeColor;
