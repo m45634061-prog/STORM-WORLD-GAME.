@@ -392,7 +392,7 @@ function surfaceHeightAt(x,z){
 // Protected human research outpost: compact, quiet and scientifically grounded.
 const shieldRadius=2800,baseLevel=surfaceHeightAt(0,0),shieldRoot=new THREE.Group();shieldRoot.position.set(0,baseLevel,0);scene.add(shieldRoot);
 const INNER_WATER_LEVEL=-1.15;
-function isWaterAt(x,z){const r=Math.hypot(x,z);return r<habitatRadius?sampleInnerTerrain(x,z).height<INNER_WATER_LEVEL:surfaceHeightAt(x,z)<OCEAN_WATER_LEVEL;}
+function isWaterAt(x,z){const r=Math.hypot(x,z);return r<habitatRadius?innerTerrainHeightAt(x,z)<INNER_WATER_LEVEL:surfaceHeightAt(x,z)<OCEAN_WATER_LEVEL;}
 function worldFloorAt(x,z){const r=Math.hypot(x,z);if(r<habitatRadius){const h=innerTerrainHeightAt(x,z);return baseLevel+.16+h;}const h=surfaceHeightAt(x,z);return h<OCEAN_WATER_LEVEL?OCEAN_WATER_LEVEL-.72:h;}
 const shieldMaterial=new THREE.MeshPhysicalMaterial({color:0xffc928,transparent:true,opacity:.115,side:THREE.DoubleSide,depthWrite:false,toneMapped:false,roughness:.24,metalness:.12,clearcoat:1});
 const shield=new THREE.Mesh(new THREE.SphereGeometry(shieldRadius,96,48,0,Math.PI*2,0,Math.PI/2),shieldMaterial);shield.renderOrder=2;shieldRoot.add(shield);
@@ -1251,8 +1251,7 @@ camera.getWorldDirection(forward);forward.y=0;forward.normalize();right.crossVec
 if(keys.has('KeyW')||keys.has('ArrowUp'))move.add(forward);if(keys.has('KeyS')||keys.has('ArrowDown'))move.sub(forward);if(keys.has('KeyD')||keys.has('ArrowRight'))move.add(right);if(keys.has('KeyA')||keys.has('ArrowLeft'))move.sub(right);
 if(move.lengthSq()>0)move.normalize();
 if(!gameOver){
- const desiredVelocity=move.clone().multiplyScalar(maxMoveSpeed);
- playerVelocity.lerp(desiredVelocity,1-Math.exp(-14*dt));
+ playerVelocity.x+=(move.x*maxMoveSpeed-playerVelocity.x)*(1-Math.exp(-14*dt));playerVelocity.z+=(move.z*maxMoveSpeed-playerVelocity.z)*(1-Math.exp(-14*dt));
  astronaut.position.x+=playerVelocity.x*dt;astronaut.position.z+=playerVelocity.z*dt;
  if(playerVelocity.lengthSq()>.5){const desiredFacing=Math.atan2(playerVelocity.x,playerVelocity.z);let turn=THREE.MathUtils.euclideanModulo(desiredFacing-astronaut.rotation.y+Math.PI,Math.PI*2)-Math.PI;astronaut.rotation.y+=turn*(1-Math.exp(-12*dt));}
 }
@@ -1310,8 +1309,8 @@ const shieldPulse=.5+.5*Math.sin(clock.elapsed*2.1);shieldMaterial.opacity=.045+
 if(outsideShield&&stormPower>.02){windVelocity.addScaledVector(windDirection,stormPower*24*dt);windVelocity.clampLength(0,38);damageAccumulator+=dt*stormPower;if(damageAccumulator>=1){playerHealth=Math.max(0,playerHealth-4);damageAccumulator=0;}}else{if(protectedByShield)windVelocity.set(0,0,0);else windVelocity.multiplyScalar(Math.exp(-dt*1.2));damageAccumulator=0;}
 if(playerHealth<=0&&!gameOver){lifeBank=Math.max(0,lifeBank-1);windVelocity.set(0,0,0);if(lifeBank===0){gameOver=true;keys.clear();$('gameOver').style.display='grid';}else{playerHealth=100;placePlayerAtSpawn();$('hint').textContent='أُعيد إحياؤك في القاعدة · بقي '+lifeBank+' من مخزون الحياة';}}
 $('healthReadout').textContent=Math.round(playerHealth)+'%';$('lifeReadout').textContent=String(lifeBank);
-astronaut.position.addScaledVector(windVelocity,dt);astronaut.position.x=THREE.MathUtils.clamp(astronaut.position.x,-HALF_X+30,HALF_X-30);astronaut.position.z=THREE.MathUtils.clamp(astronaut.position.z,-HALF_Z+30,HALF_Z-30);
-const postWindFloor=worldFloorAt(astronaut.position.x,astronaut.position.z)+.16;
+const windStepX=windVelocity.x*dt,windStepY=windVelocity.y*dt,windStepZ=windVelocity.z*dt;astronaut.position.x+=windStepX;astronaut.position.y+=windStepY;astronaut.position.z+=windStepZ;astronaut.position.x=THREE.MathUtils.clamp(astronaut.position.x,-HALF_X+30,HALF_X-30);astronaut.position.z=THREE.MathUtils.clamp(astronaut.position.z,-HALF_Z+30,HALF_Z-30);
+ const postWindFloor=(windStepX*windStepX+windStepZ*windStepZ>.0001?worldFloorAt(astronaut.position.x,astronaut.position.z)+.16:floor);
 if(lakeSwimming){
  const swimFloor=postWindFloor+.8,swimCeiling=baseLevel+.16+INNER_WATER_LEVEL-1.65;
  if(astronaut.position.y<swimFloor){astronaut.position.y=swimFloor;vy=Math.max(0,vy);}
