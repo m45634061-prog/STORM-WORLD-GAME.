@@ -453,12 +453,13 @@ function sampleInnerTerrain(x,z){
    Math.sin(z*.021-x*.008)*.48+
    Math.sin(x*.043+z*.037)*.16;
   const shoreDistance=Math.max(0,height-INNER_WATER_LEVEL+shorelineWarp);
-  const beachT=THREE.MathUtils.clamp(shoreDistance/11.8,0,1);
-  const beachBlend=1-beachT*beachT*(3-2*beachT);
-  const wetness=1-THREE.MathUtils.clamp(shoreDistance/2.8,0,1);
-  // Lighter warm earth along the lake shore, while retaining a subtle damp edge.
-  const drySoil=new THREE.Color(0x8b6948);
-  const dampSoil=new THREE.Color(0x66513d);
+  // A broad natural brown-soil apron replaces the desert-yellow look around every lake.
+  // The transition fades gradually inland rather than forming a sharp ring.
+  const lakeSoilT=THREE.MathUtils.smoothstep(shoreDistance,7.5,48);
+  const beachBlend=1-lakeSoilT;
+  const wetness=1-THREE.MathUtils.clamp(shoreDistance/3.8,0,1);
+  const drySoil=new THREE.Color(0x79583d);
+  const dampSoil=new THREE.Color(0x594633);
   const soilColor=dampSoil.clone().lerp(drySoil,1-wetness*.72);
   // Keep the waterline slightly darker without making the whole shore muddy.
   const wetEdge=1-THREE.MathUtils.smoothstep(shoreDistance,0.04,0.62);
