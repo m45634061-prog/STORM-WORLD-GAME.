@@ -1142,6 +1142,49 @@ trackWorldBuild((async()=>{const assets=await Promise.all(underwaterFiles.map(([
   }
   if(placed<count)console.info('Underwater placement '+file+': '+placed+'/'+count);
  }
+ // Procedural tube sponges add vertical reef detail without loading another external model.
+ // All pieces are instanced in two batches to keep the rendering cost low.
+ const spongeBodyGeometry=new THREE.CylinderGeometry(.19,.34,1.6,8,3,true);
+ const spongeRimGeometry=new THREE.TorusGeometry(.17,.045,5,9);
+ const spongeBodyMaterial=new THREE.MeshStandardMaterial({color:0xc47736,roughness:.88,metalness:0,side:THREE.DoubleSide});
+ const spongeRimMaterial=new THREE.MeshStandardMaterial({color:0xe4a34f,roughness:.82,metalness:0});
+ const spongeBodies=[],spongeRims=[],spongeDummy=new THREE.Object3D();
+ for(const garden of reefGardenAnchors){
+  const spongeCount=2+(rand()<.42?1:0);
+  for(let k=0;k<spongeCount;k++){
+   const angle=rand()*Math.PI*2,distance=13+Math.sqrt(rand())*24;
+   const x=garden.x+Math.cos(angle)*distance,z=garden.z+Math.sin(angle)*distance;
+   const terrain=sampleInnerTerrain(x,z),depth=INNER_WATER_LEVEL-terrain.height;
+   if(depth<2.6)continue;
+   let crowded=false;
+   for(let j=0;j<occupied.length;j++){
+    const dx=x-occupied[j].x,dz=z-occupied[j].z;
+    if(dx*dx+dz*dz<Math.pow(Math.max(5,occupied[j].spacing*.42),2)){crowded=true;break;}
+   }
+   if(crowded)continue;
+   const height=1.05+rand()*1.15,radius=.72+rand()*.52;
+   spongeDummy.position.set(x,terrain.height+height*.5+.045,z);
+   spongeDummy.rotation.set((rand()-.5)*.12,rand()*Math.PI*2,(rand()-.5)*.12);
+   spongeDummy.scale.set(radius,height/1.6,radius);
+   spongeDummy.updateMatrix();spongeBodies.push(spongeDummy.matrix.clone());
+   spongeDummy.position.set(x,terrain.height+height+.045,z);
+   spongeDummy.rotation.set(Math.PI*.5,0,0);
+   spongeDummy.scale.set(radius,radius,radius);
+   spongeDummy.updateMatrix();spongeRims.push(spongeDummy.matrix.clone());
+   occupied.push({x,z,spacing:4.5});
+  }
+ }
+ if(spongeBodies.length){
+  const bodies=new THREE.InstancedMesh(spongeBodyGeometry,spongeBodyMaterial,spongeBodies.length);
+  const rims=new THREE.InstancedMesh(spongeRimGeometry,spongeRimMaterial,spongeRims.length);
+  bodies.name='Procedural orange sea sponge tubes';rims.name='Sea sponge opening rims';
+  bodies.castShadow=false;bodies.receiveShadow=true;rims.castShadow=false;rims.receiveShadow=true;
+  for(let i=0;i<spongeBodies.length;i++)bodies.setMatrixAt(i,spongeBodies[i]);
+  for(let i=0;i<spongeRims.length;i++)rims.setMatrixAt(i,spongeRims[i]);
+  bodies.instanceMatrix.needsUpdate=true;rims.instanceMatrix.needsUpdate=true;
+  habitatRoot.add(bodies,rims);
+  console.info('Procedural sea sponge tubes placed',spongeBodies.length);
+ }
 }), 'الشعاب والكائنات تحت الماء', false);
 
 let lastWindUpdate=-1,lastFloraVisibilityUpdate=-1;
