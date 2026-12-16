@@ -864,10 +864,19 @@ trackWorldBuild((async()=>{
   source.updateMatrixWorld(true);
   const box=new THREE.Box3().setFromObject(source),size=new THREE.Vector3();box.getSize(size);
   const maxDim=Math.max(size.x,size.y,size.z,.01),minY=box.min.y;
-  let placed=0;
+  let placed=0;const aquaticClusters=[];
   for(let attempt=0;attempt<count*180&&placed<count;attempt++){
-   const angle=rand()*Math.PI*2,radius=80+Math.sqrt(rand())*(habitatRadius-130);
-   const x=Math.cos(angle)*radius,z=Math.sin(angle)*radius,soil=sampleInnerTerrain(x,z);
+   let x,z;
+   // Aquatic plants grow in loose colonies rather than evenly scattered single props.
+   if(aquaticClusters.length&&rand()<.72){
+    const colony=aquaticClusters[Math.floor(rand()*aquaticClusters.length)];
+    const offset=rand()*Math.PI*2,distance=5+rand()*17;
+    x=colony.x+Math.cos(offset)*distance;z=colony.z+Math.sin(offset)*distance;
+   }else{
+    const angle=rand()*Math.PI*2,radius=80+Math.sqrt(rand())*(habitatRadius-130);
+    x=Math.cos(angle)*radius;z=Math.sin(angle)*radius;
+   }
+   const soil=sampleInnerTerrain(x,z);
    const depth=INNER_WATER_LEVEL-soil.height;
    if(depth<minDepth)continue;
    // Reeds favour the shallow margin; lily pads stay near the surface; seaweed needs deeper water.
@@ -881,6 +890,7 @@ trackWorldBuild((async()=>{
    const prop=new THREE.Group();prop.add(model);
    const y=file==='lily-pad.glb'?INNER_WATER_LEVEL+.10:innerTerrainMeshHeightAt(x,z)+.04;
    prop.position.set(x,y,z);habitatRoot.add(prop);placed++;
+   if(placed===1||placed%7===0)aquaticClusters.push({x,z});
    if(placed%6===0)await new Promise(resolve=>requestAnimationFrame(resolve));
   }
   console.info('Aquatic asset placed',file,placed);
