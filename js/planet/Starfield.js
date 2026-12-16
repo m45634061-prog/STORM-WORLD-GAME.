@@ -62,11 +62,11 @@ function enableStarTwinkle(THREE, points, animatedMaterials, seedOffset = 0) {
   material.onBeforeCompile = shader => {
     shader.uniforms.uTwinkleTime = material.userData.twinkleUniforms.uTwinkleTime;
     shader.vertexShader = shader.vertexShader
-      .replace('void main() {', 'attribute float aTwinkle; varying float vTwinkle; uniform float uTwinkleTime;\\nvoid main() {')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\\nvTwinkle = 0.88 + 0.12 * sin(uTwinkleTime * (0.75 + fract(aTwinkle) * 0.65) + aTwinkle);');
+      .replace('void main() {', 'attribute float aTwinkle; varying float vTwinkle; uniform float uTwinkleTime;\nvoid main() {')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTwinkle = 0.88 + 0.12 * sin(uTwinkleTime * (0.75 + fract(aTwinkle) * 0.65) + aTwinkle);');
     shader.fragmentShader = shader.fragmentShader
-      .replace('void main() {', 'varying float vTwinkle;\\nvoid main() {')
-      .replace('#include <color_fragment>', '#include <color_fragment>\\ndiffuseColor.a *= vTwinkle;');
+      .replace('void main() {', 'varying float vTwinkle;\nvoid main() {')
+      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.a *= vTwinkle;');
   };
   material.customProgramCacheKey = () => 'tempestas-star-twinkle-v1';
   animatedMaterials.push(material);
