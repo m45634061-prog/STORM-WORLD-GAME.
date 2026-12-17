@@ -929,7 +929,7 @@ trackWorldBuild((async()=>{
   let placed=0;
   for(let attempt=0;attempt<count*100&&placed<count;attempt++){
    let x,z;
-   const caveSideDetail=file==='moss-patch.glb'||file==='bracket-fungus.glb'||file==='glowing-mushroom-log.glb';
+   const caveSideDetail=file==='moss-patch.glb'||file==='glowing-mushroom-log.glb';
    if(caveSideDetail&&caveSites.length&&rand()<.78){
     const cave=caveSites[Math.floor(rand()*caveSites.length)],angle=rand()*Math.PI*2,distance=9+rand()*34;
     x=cave.x+Math.cos(angle)*distance;z=cave.z+Math.sin(angle)*distance;
@@ -1718,7 +1718,7 @@ function refreshGrassField(cx,cz){
 }
 refreshGrassField(astronaut.position.x,astronaut.position.z);
 // Small procedural wildflowers: three instanced meshes, so thousands of flowers cost only three draw calls.
-const flowerCapacity=1500,flowerPetalGeometry=new THREE.BufferGeometry();
+const flowerCapacity=3600,flowerPetalGeometry=new THREE.BufferGeometry();
 {
  const p=[],ix=[];
  for(let n=0;n<5;n++){
@@ -1762,10 +1762,12 @@ for(const field of [flowerPetals,flowerStems,flowerCenters]){
 }
 const flowerDummy=new THREE.Object3D(),flowerStemDummy=new THREE.Object3D(),flowerCenterDummy=new THREE.Object3D();
 const flowerTint=new THREE.Color(),flowerPalette=[0xa66bd0,0xe4d8f2,0xe99ab7,0x9b83d8,0xf0d78c,0xf4eee0,0xd98b62,0xc7d879];
-let clutterCenterX=Infinity,clutterCenterZ=Infinity,clutterSeed=58231,clutterRefreshToken=0;
+let clutterCenterX=Infinity,clutterCenterZ=Infinity,clutterSeed=58231,clutterRefreshToken=0;let flowerMeadowBuilt=false;const flowerMeadowCenter=(()=>{let best={x:0,z:0,score:-Infinity};for(let z=-1500;z<=1500;z+=60)for(let x=-1500;x<=1500;x+=60){const d=Math.hypot(x,z);if(d>1500)continue;const soil=sampleInnerTerrain(x,z);if(soil.height<INNER_WATER_LEVEL+14||soil.height>26||soil.moisture<.42)continue;const shore=Math.max(0,soil.height-INNER_WATER_LEVEL);if(shore<14)continue;const score=soil.moisture*3.2-Math.abs(soil.height-(INNER_WATER_LEVEL+21))*.025-d*.00065+noise(x*.003+27,z*.003-19)*.18;if(score>best.score)best={x,z,score};}return best;})();
 const clutterRandom=()=>{clutterSeed=(clutterSeed*1664525+1013904223)>>>0;return clutterSeed/4294967296;};
 function refreshGroundClutter(cx,cz){
+ if(flowerMeadowBuilt)return Promise.resolve();
  return new Promise(resolve=>{
+ cx=flowerMeadowCenter.x;cz=flowerMeadowCenter.z;
  clutterSeed=(Math.floor(cx)*73856093^Math.floor(cz)*19349663^58231)>>>0;
  let placed=0,attempts=0;
  const token=++clutterRefreshToken;
@@ -1774,22 +1776,22 @@ function refreshGroundClutter(cx,cz){
  for(const field of [flowerPetals,flowerStems,flowerCenters]){field.visible=false;field.frustumCulled=false;}
  const buildChunk=()=>{
   if(token!==clutterRefreshToken){resolve();return;}
-  const stop=Math.min(flowerCapacity*4,attempts+90);
+  const stop=Math.min(flowerCapacity*5,attempts+180);
   for(;attempts<stop&&placed<flowerCapacity;attempts++){
-   const angle=clutterRandom()*Math.PI*2,radius=Math.sqrt(clutterRandom())*72;
+   const angle=clutterRandom()*Math.PI*2,radius=Math.sqrt(clutterRandom())*142;
    const x=cx+Math.cos(angle)*radius,z=cz+Math.sin(angle)*radius;
    if(Math.hypot(x,z)>habitatRadius-45)continue;
    const soil=sampleInnerTerrain(x,z);
-   if(soil.height<INNER_WATER_LEVEL+1.65||soil.height>24||soil.moisture<.30)continue;
+   if(soil.height<INNER_WATER_LEVEL+13||soil.height>27||soil.moisture<.40)continue;
    const shorelineWarp=Math.sin(x*.012+Math.sin(z*.009)*1.4)*1.05+Math.sin(z*.021-x*.008)*.48+Math.sin(x*.043+z*.037)*.16;
    const shoreDistance=Math.max(0,soil.height-INNER_WATER_LEVEL+shorelineWarp);
-   if(shoreDistance<11.8)continue;
+   if(shoreDistance<12.5)continue;
    const moistureBloom=THREE.MathUtils.smoothstep(soil.moisture,.34,.76);
    const bloomPatch=noise(x*.009+83,z*.009-41);
    const bloomDensity=THREE.MathUtils.clamp(moistureBloom*THREE.MathUtils.lerp(.72,1.18,THREE.MathUtils.smoothstep(bloomPatch,.2,.8)),0,1);
    const bloom=noise(x*.026+117,z*.026-53);
    if(bloom<THREE.MathUtils.lerp(.64,.28,bloomDensity)||clutterRandom()>bloomDensity)continue;
-   const scale=.72+clutterRandom()*.62,rotation=clutterRandom()*Math.PI*2;
+   const scale=.78+clutterRandom()*.88,rotation=clutterRandom()*Math.PI*2;
    const y=baseLevel+.16+innerTerrainMeshHeightAt(x,z);
    flowerDummy.position.set(x,y,z);flowerDummy.rotation.set(0,rotation,0);flowerDummy.scale.setScalar(scale);flowerDummy.updateMatrix();
    flowerPetals.setMatrixAt(placed,flowerDummy.matrix);
@@ -1804,7 +1806,7 @@ function refreshGroundClutter(cx,cz){
    flowerCenters.setMatrixAt(placed,flowerCenterDummy.matrix);
    placed++;
   }
-  if(attempts<flowerCapacity*4&&placed<flowerCapacity)requestAnimationFrame(buildChunk);
+  if(attempts<flowerCapacity*5&&placed<flowerCapacity)requestAnimationFrame(buildChunk);
   else{
    for(const field of [flowerPetals,flowerStems,flowerCenters]){
     field.count=placed;
@@ -1853,7 +1855,7 @@ function animate(){requestAnimationFrame(animate);const frameNow=performance.now
  const storm=weather.update(dt,state);skyStats?.updateStarAnimation?.(clock.elapsed);for(const wm of waterMaterials){wm.uniforms.uTime.value=clock.elapsed;if(wm.uniforms.uCamera)wm.uniforms.uCamera.value.copy(camera.position);if(wm.uniforms.uCamPos)wm.uniforms.uCamPos.value.copy(camera.position);}crystalWaterNormal.offset.x=(clock.elapsed*.16)%1;crystalWaterNormal.offset.y=(clock.elapsed*.12)%1;const lakeShader=innerWaterMaterial.userData.lakeShader;if(lakeShader){lakeShader.uniforms.uLakeTime.value=clock.elapsed;const gh=state.hour;const night=THREE.MathUtils.clamp(1-THREE.MathUtils.smoothstep(gh,5,8)+THREE.MathUtils.smoothstep(gh,17,20),0,1);lakeShader.uniforms.uLakeNight.value=night;}
 for(const material of flowerWindMaterials){const flowerShader=material.userData.flowerShader;if(flowerShader)flowerShader.uniforms.uFlowerTime.value=clock.elapsed;}for(const material of underwaterGrassMaterials){const seaShader=material.userData.seagrassShader;if(seaShader)seaShader.uniforms.uSeaGrassTime.value=clock.elapsed;}const grassShader=grassMaterial.userData.grassShader;if(grassShader){grassShader.uniforms.uGrassTime.value=clock.elapsed;grassShader.uniforms.uGrassPlayerXZ.value.set(astronaut.position.x,astronaut.position.z);}
 if(Math.hypot(astronaut.position.x-grassCenterX,astronaut.position.z-grassCenterZ)>360)refreshGrassField(astronaut.position.x,astronaut.position.z);
-if(Math.hypot(astronaut.position.x-clutterCenterX,astronaut.position.z-clutterCenterZ)>480)refreshGroundClutter(astronaut.position.x,astronaut.position.z);// Keep the close-up grass field stable; the world-wide grass layer covers distant terrain.
+// The flower meadow is a fixed, dedicated habitat zone; it does not follow the player.// Keep the close-up grass field stable; the world-wide grass layer covers distant terrain.
 updateFloraVisibility(clock.elapsed);
 updateEnvironmentVisibility(clock.elapsed);
 updateWindAnimation(clock.elapsed);
