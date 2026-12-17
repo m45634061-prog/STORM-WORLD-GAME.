@@ -594,6 +594,31 @@ const forestLoader=new GLTFLoader(),innerTreeModels={},animatedPlants=[],floraMo
 const FLORA_CELL_SIZE=240,floraSpatialGrid=new Map(),visibleFlora=new Set();
 // Static ecosystem props use their own spatial grid: visibility culling must not feed the wind simulation.
 const ENV_CELL_SIZE=240,environmentSpatialGrid=new Map(),visibleEnvironmentObjects=new Set();
+const SOLID_CELL_SIZE=48,solidCollisionGrid=new Map();
+function registerSolidCollider(x,z,radius){
+ if(!(radius>.5))return;
+ const key=Math.floor(x/SOLID_CELL_SIZE)+','+Math.floor(z/SOLID_CELL_SIZE);
+ let bucket=solidCollisionGrid.get(key);if(!bucket){bucket=[];solidCollisionGrid.set(key,bucket);}
+ bucket.push({x,z,radius});
+}
+function resolveSolidCollisions(){
+ const px=astronaut.position.x,pz=astronaut.position.z,reach=38;
+ const minX=Math.floor((px-reach)/SOLID_CELL_SIZE),maxX=Math.floor((px+reach)/SOLID_CELL_SIZE);
+ const minZ=Math.floor((pz-reach)/SOLID_CELL_SIZE),maxZ=Math.floor((pz+reach)/SOLID_CELL_SIZE);
+ for(let cz=minZ;cz<=maxZ;cz++)for(let cx=minX;cx<=maxX;cx++){
+  const bucket=solidCollisionGrid.get(cx+','+cz);if(!bucket)continue;
+  for(const collider of bucket){
+   let dx=astronaut.position.x-collider.x,dz=astronaut.position.z-collider.z;
+   const minDistance=collider.radius+.92,distSq=dx*dx+dz*dz;
+   if(distSq>=minDistance*minDistance)continue;
+   let distance=Math.sqrt(distSq);
+   if(distance<.001){dx=1;dz=0;distance=1;}
+   const push=(minDistance-distance)/distance;
+   astronaut.position.x+=dx*push;astronaut.position.z+=dz*push;
+   playerVelocity.x*=.28;playerVelocity.z*=.28;
+  }
+ }
+}
 let lastEnvironmentVisibilityUpdate=-1;
 function environmentCellKey(x,z){return Math.floor(x/ENV_CELL_SIZE)+','+Math.floor(z/ENV_CELL_SIZE);}
 function registerEnvironmentObject(object){const key=environmentCellKey(object.position.x,object.position.z);let bucket=environmentSpatialGrid.get(key);if(!bucket){bucket=new Set();environmentSpatialGrid.set(key,bucket);}bucket.add(object);object.userData.environmentCellKey=key;object.visible=false;}
@@ -712,6 +737,7 @@ const placeFloraChunk=()=>{
   }
  }
  plant.add(model);plant.position.set(x,innerTerrainMeshHeightAt(x,z),z);plant.rotation.y=floraRandom()*Math.PI*2;
+  if(!file.includes('tumbleweed'))registerSolidCollider(x,z,file.includes('cactus')?1.8:2.15);
  // One woodland tree gets a small hanging wooden swing as a quiet environmental detail.
  if(!forestSwingPlaced&&forestBlend>.62&&(file==='oak-tree.glb'||file==='birch-tree.glb')&&targetHeight>11){
   forestSwingPlaced=true;
@@ -876,6 +902,7 @@ trackWorldBuild((async()=>{
    model.traverse(node=>{if(node.isMesh){node.castShadow=false;node.receiveShadow=false;}});
    const prop=new THREE.Group();prop.add(model);
    prop.position.set(x,innerTerrainMeshHeightAt(x,z)+.035,z);
+    if(isCave||isRock)registerSolidCollider(x,z,Math.max(2.8,Math.min(9,targetSize*.34)));
    // Align the model's up-axis to the sampled terrain normal so it rests on slopes.
    const terrainNormal=new THREE.Vector3(-slopeX,1,-slopeZ).normalize();
    const alignQuaternion=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),terrainNormal);
@@ -975,6 +1002,7 @@ trackWorldBuild((async()=>{
 
 // Underwater lake life: models are normalized by their real GLB bounds, then models are normalized by their real GLB bounds, then
 // placed only on sufficiently deep lake-bed cells to keep every shoreline clear.
+const underwaterGrassMaterials=[];
 const underwaterFiles=[
  // Soft vegetation and coral gardens.
  ['kelp-forest-cluster.glb',66,13.0,2.0],
@@ -1048,14 +1076,14 @@ trackWorldBuild((async()=>{const assets=await Promise.all(underwaterFiles.map(([
  // Dark, natural underwater seagrass tufts built procedurally (no external GLB required).
  // Each tuft contains curved, tapered blades with varied heights and bends.
  const bladePositions=[],bladeIndices=[];
- const bladeDirections=8,bladeSegments=5;
+ const bladeDirections=11,bladeSegments=6;
  for(let blade=0;blade<bladeDirections;blade++){
   const angle=blade*Math.PI*2/bladeDirections+(blade%3)*.17;
   const dx=Math.cos(angle),dz=Math.sin(angle),sideX=-dz,sideZ=dx;
   const base=blade*(bladeSegments+1)*2;
-  const height=1.05+(blade%5)*.24;
-  const bend=.22+(blade%4)*.13;
-  const width=.105+(blade%3)*.012;
+  const height=1.75+(blade%5)*.34;
+  const bend=.34+(blade%4)*.19;
+  const width=.15+(blade%3)*.025;
   for(let segment=0;segment<=bladeSegments;segment++){
    const t=segment/bladeSegments,y=t*height;
    const curve=Math.pow(t,1.65)*bend;
@@ -1071,34 +1099,45 @@ trackWorldBuild((async()=>{const assets=await Promise.all(underwaterFiles.map(([
  const seagrassGeometry=new THREE.BufferGeometry();
  seagrassGeometry.setAttribute('position',new THREE.Float32BufferAttribute(bladePositions,3));
  seagrassGeometry.setIndex(bladeIndices);seagrassGeometry.computeVertexNormals();
- const seagrassMaterial=new THREE.MeshStandardMaterial({color:0x173b2b,roughness:.94,metalness:0,side:THREE.DoubleSide});
+ const seagrassMaterial=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.92,metalness:0,side:THREE.DoubleSide});
+  seagrassMaterial.onBeforeCompile=shader=>{
+   shader.uniforms.uSeaGrassTime={value:0};
+   seagrassMaterial.userData.seagrassShader=shader;
+   shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\\nuniform float uSeaGrassTime;');
+   shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+    float seaTip=pow(clamp(transformed.y/3.5,0.0,1.0),1.7);
+    float seaPhase=uSeaGrassTime*.52+instanceMatrix[3].x*.013+instanceMatrix[3].z*.017;
+    transformed.x+=sin(seaPhase+transformed.y*.72)*.30*seaTip;
+    transformed.z+=cos(seaPhase*.83+transformed.y*.61)*.22*seaTip;`);
+  };
+  underwaterGrassMaterials.push(seagrassMaterial);
  let totalGrassClumps=0;
  const grassDummy=new THREE.Object3D();
  for(let lakeIndex=0;lakeIndex<lakeComponents.length;lakeIndex++){
   const deepCells=lakeComponents[lakeIndex];
   // Increase meadow coverage while keeping all blades batched in one InstancedMesh per lake.
-  const targetClumps=Math.min(240,Math.max(100,Math.floor(deepCells.length*.12)));
+  const targetClumps=Math.min(1250,Math.max(420,Math.floor(deepCells.length*.38)));
   // Scatter meadow patches irregularly, then grow uneven clusters around each patch.
-  const patchCount=Math.max(8,Math.ceil(targetClumps/34));
+  const patchCount=Math.max(12,Math.ceil(targetClumps/42));
   const meadowPatches=Array.from({length:patchCount},()=>deepCells[Math.floor(rand()*deepCells.length)]);
   const placements=[];
   for(let i=0;i<targetClumps;i++){
    let x=0,z=0,terrain=null,valid=false;
-   for(let attempt=0;attempt<24;attempt++){
+   for(let attempt=0;attempt<34;attempt++){
     const patch=meadowPatches[Math.floor(rand()*meadowPatches.length)];
     const angle=rand()*Math.PI*2;
-    const radius=Math.sqrt(rand())*lakeCellStep*(1.4+rand()*3.8);
+    const radius=Math.sqrt(rand())*lakeCellStep*(1.8+rand()*5.8);
     x=patch.x+Math.cos(angle)*radius+(rand()-.5)*lakeCellStep*.5;
     z=patch.z+Math.sin(angle)*radius+(rand()-.5)*lakeCellStep*.5;
     terrain=sampleInnerTerrain(x,z);
-    if(INNER_WATER_LEVEL-terrain.height>=2.2){valid=true;break;}
+    if(INNER_WATER_LEVEL-terrain.height>=3.0){valid=true;break;}
    }
    if(!valid)continue;
    const depth=INNER_WATER_LEVEL-terrain.height;
-   const scale=.82+rand()*.88;
+   const scale=1.02+rand()*1.22;
    grassDummy.position.set(x,terrain.height+.045,z);
    grassDummy.rotation.set((rand()-.5)*.3,rand()*Math.PI*2,(rand()-.5)*.3);
-   grassDummy.scale.set(scale,Math.min(scale*(.78+rand()*.58),depth*.72/2.01),scale);
+   grassDummy.scale.set(scale,Math.min(scale*(.82+rand()*.48),depth*.82/3.45),scale);
    grassDummy.updateMatrix();
    placements.push({matrix:grassDummy.matrix.clone(),shade:.78+rand()*.42});
   }
@@ -1109,13 +1148,40 @@ trackWorldBuild((async()=>{const assets=await Promise.all(underwaterFiles.map(([
   for(let i=0;i<placements.length;i++){
    meadow.setMatrixAt(i,placements[i].matrix);
    const shade=placements[i].shade;
-   meadow.setColorAt(i,new THREE.Color().setRGB(.075*shade,.245*shade,.135*shade));
+   meadow.setColorAt(i,new THREE.Color().setHSL(.43+rand()*.075,.48+rand()*.18,.19+rand()*.12).multiplyScalar(shade));
   }
   meadow.instanceMatrix.needsUpdate=true;
   if(meadow.instanceColor)meadow.instanceColor.needsUpdate=true;
   habitatRoot.add(meadow);
   totalGrassClumps+=placements.length;
  }
+ // Exterior-ocean kelp beds: only place on genuinely submerged seabed beyond the yellow habitat shell.
+ const oceanKelpCapacity=6200,oceanKelpDummy=new THREE.Object3D(),oceanKelpColor=new THREE.Color();
+ const oceanKelp=new THREE.InstancedMesh(seagrassGeometry,seagrassMaterial,oceanKelpCapacity);
+ oceanKelp.name='Dense flowing kelp beds on exterior ocean floor';
+ oceanKelp.frustumCulled=true;oceanKelp.castShadow=false;oceanKelp.receiveShadow=false;
+ let oceanKelpPlaced=0,oceanKelpAttempts=0;
+ while(oceanKelpPlaced<oceanKelpCapacity&&oceanKelpAttempts<180000){
+  oceanKelpAttempts++;
+  const angle=rand()*Math.PI*2,radius=habitatRadius+180+Math.sqrt(rand())*7600;
+  const x=Math.cos(angle)*radius,z=Math.sin(angle)*radius,floor=surfaceHeightAt(x,z);
+  const depth=OCEAN_WATER_LEVEL-floor;
+  if(depth<2.8||depth>22)continue;
+  const scale=1.0+rand()*1.35;
+  oceanKelpDummy.position.set(x,floor+.045,z);
+  oceanKelpDummy.rotation.set((rand()-.5)*.18,rand()*Math.PI*2,(rand()-.5)*.18);
+  oceanKelpDummy.scale.set(scale,Math.min(scale*(.85+rand()*.45),depth*.82/3.45),scale);
+  oceanKelpDummy.updateMatrix();
+  oceanKelp.setMatrixAt(oceanKelpPlaced,oceanKelpDummy.matrix);
+  oceanKelpColor.setHSL(.43+rand()*.075,.48+rand()*.18,.19+rand()*.12);
+  oceanKelp.setColorAt(oceanKelpPlaced,oceanKelpColor);
+  oceanKelpPlaced++;
+ }
+ oceanKelp.count=oceanKelpPlaced;oceanKelp.instanceMatrix.needsUpdate=true;
+ if(oceanKelp.instanceColor)oceanKelp.instanceColor.needsUpdate=true;
+ oceanKelp.computeBoundingSphere();scene.add(oceanKelp);
+ console.info('Exterior ocean kelp clumps placed:',oceanKelpPlaced);
+
  for(const [file,count,targetHeight,minDepth] of underwaterFiles){
   const source=models[file],bounds=info[file];
   if(!source||!bounds)continue;
@@ -1302,7 +1368,7 @@ const rocketWindow=new THREE.Mesh(new THREE.SphereGeometry(1.45,16,12),new THREE
 for(const side of [-1,1]){const fin=new THREE.Mesh(new THREE.BoxGeometry(.65,6,3.5),new THREE.MeshStandardMaterial({color:0x34495e,metalness:.6,roughness:.4}));fin.position.set(side*2.55,-7.5,0);launchVehicle.add(fin);}
 const launchFlameMaterial=new THREE.MeshBasicMaterial({color:0x69eaff,transparent:true,opacity:.9});const launchFlame=new THREE.Mesh(new THREE.ConeGeometry(2.1,10,12),launchFlameMaterial);launchFlame.rotation.x=Math.PI;launchFlame.position.y=-16;launchVehicle.add(launchFlame);
 const rockGeo=new THREE.DodecahedronGeometry(1,0),rockMat=new THREE.MeshStandardMaterial({color:0x62514d,roughness:1,flatShading:true}),rocks=new THREE.InstancedMesh(rockGeo,rockMat,1950),dummy=new THREE.Object3D();let seed=481516;const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
-for(let i=0;i<1950;i++){const x=(rand()-.5)*(SIZE_X-400),z=(rand()-.5)*(SIZE_Z-400),s=2+rand()*15,sx=s*(.7+rand()),sy=s*(.45+rand()),sz=s*(.7+rand()),embedRadius=Math.max(sx,sy,sz);dummy.position.set(x,surfaceHeightAt(x,z)+embedRadius*.68,z);dummy.scale.set(sx,sy,sz);dummy.rotation.set(rand()*1.4,rand()*Math.PI,rand()*1.4);dummy.updateMatrix();rocks.setMatrixAt(i,dummy.matrix);}scene.add(rocks);
+for(let i=0;i<1950;i++){const x=(rand()-.5)*(SIZE_X-400),z=(rand()-.5)*(SIZE_Z-400),s=2+rand()*15,sx=s*(.7+rand()),sy=s*(.45+rand()),sz=s*(.7+rand()),embedRadius=Math.max(sx,sy,sz);dummy.position.set(x,surfaceHeightAt(x,z)+embedRadius*.68,z);dummy.scale.set(sx,sy,sz);dummy.rotation.set(rand()*1.4,rand()*Math.PI,rand()*1.4);dummy.updateMatrix();rocks.setMatrixAt(i,dummy.matrix);registerSolidCollider(x,z,Math.max(sx,sz)*.72);}scene.add(rocks);
 // Exact same HYG catalogue vectors and constellation geometry as the orbital scene; no coordinate edits.
 const sky=new THREE.Group();scene.add(sky);let skyStats=null,skyLoading=false;
 let constellationsVisible=false;
@@ -1709,8 +1775,17 @@ function tuneRenderResolution(now){resolutionState.frames++;const elapsed=now-re
 let lastConstellationCull=0;
 // Optional diagnostics: open world.html?debugPerformance=1 to inspect renderer and GLB pressure.
 const worldPerfDebug=new URLSearchParams(location.search).has('debugPerformance');let lastWorldPerfLog=0;
-function animate(){requestAnimationFrame(animate);const frameNow=performance.now();tuneRenderResolution(frameNow);if(worldPerfDebug&&frameNow-lastWorldPerfLog>=5000){lastWorldPerfLog=frameNow;const info=renderer.info;console.info('[STORM WORLD performance]',{drawCalls:info.render.calls,triangles:info.render.triangles,geometries:info.memory.geometries,textures:info.memory.textures,loadedModelCache:worldModelCache.size,requestedModelLoads:worldModelLoadStats.requested,successfulModelLoads:worldModelLoadStats.loaded,failedModelLoads:worldModelLoadStats.failed,floraSpatialCells:floraSpatialGrid.size,floraIndexed:floraSpatialGrid.size?Array.from(floraSpatialGrid.values()).reduce((total,bucket)=>total+bucket.size,0):0,nearbyVisibleFlora:visibleFlora.size,environmentSpatialCells:environmentSpatialGrid.size,nearbyVisibleEnvironment:visibleEnvironmentObjects.size,averageModelLoadMs:worldModelLoadStats.loaded+worldModelLoadStats.failed?Math.round(worldModelLoadStats.totalLoadMs/(worldModelLoadStats.loaded+worldModelLoadStats.failed)):0,pendingModelLoads:worldModelQueue.length,activeModelLoads:activeWorldModelLoads,renderScale:resolutionState.scale});}const dt=Math.min(timer.getDelta(),.05),state=clock.update(dt);const storm=weather.update(dt,state);skyStats?.updateStarAnimation?.(clock.elapsed);for(const wm of waterMaterials){wm.uniforms.uTime.value=clock.elapsed;if(wm.uniforms.uCamera)wm.uniforms.uCamera.value.copy(camera.position);if(wm.uniforms.uCamPos)wm.uniforms.uCamPos.value.copy(camera.position);}crystalWaterNormal.offset.x=(clock.elapsed*.16)%1;crystalWaterNormal.offset.y=(clock.elapsed*.12)%1;const lakeShader=innerWaterMaterial.userData.lakeShader;if(lakeShader){lakeShader.uniforms.uLakeTime.value=clock.elapsed;const gh=clock.gameHour;const night=THREE.MathUtils.clamp(1-THREE.MathUtils.smoothstep(gh,5,8)+THREE.MathUtils.smoothstep(gh,17,20),0,1);lakeShader.uniforms.uLakeNight.value=night;}
-for(const material of flowerWindMaterials){const flowerShader=material.userData.flowerShader;if(flowerShader)flowerShader.uniforms.uFlowerTime.value=clock.elapsed;}const grassShader=grassMaterial.userData.grassShader;if(grassShader){grassShader.uniforms.uGrassTime.value=clock.elapsed;grassShader.uniforms.uGrassPlayerXZ.value.set(astronaut.position.x,astronaut.position.z);}
+function animate(){requestAnimationFrame(animate);const frameNow=performance.now();tuneRenderResolution(frameNow);if(worldPerfDebug&&frameNow-lastWorldPerfLog>=5000){lastWorldPerfLog=frameNow;const info=renderer.info;console.info('[STORM WORLD performance]',{drawCalls:info.render.calls,triangles:info.render.triangles,geometries:info.memory.geometries,textures:info.memory.textures,loadedModelCache:worldModelCache.size,requestedModelLoads:worldModelLoadStats.requested,successfulModelLoads:worldModelLoadStats.loaded,failedModelLoads:worldModelLoadStats.failed,floraSpatialCells:floraSpatialGrid.size,floraIndexed:floraSpatialGrid.size?Array.from(floraSpatialGrid.values()).reduce((total,bucket)=>total+bucket.size,0):0,nearbyVisibleFlora:visibleFlora.size,environmentSpatialCells:environmentSpatialGrid.size,nearbyVisibleEnvironment:visibleEnvironmentObjects.size,averageModelLoadMs:worldModelLoadStats.loaded+worldModelLoadStats.failed?Math.round(worldModelLoadStats.totalLoadMs/(worldModelLoadStats.loaded+worldModelLoadStats.failed)):0,pendingModelLoads:worldModelQueue.length,activeModelLoads:activeWorldModelLoads,renderScale:resolutionState.scale});}const dt=Math.min(timer.getDelta(),.05),state=clock.update(dt);
+ const cycleSeconds=((clock.elapsed%(20*60))+(20*60))%(20*60);
+ if(cycleSeconds<360)state.hour=12+6*(cycleSeconds/360);
+ else if(cycleSeconds<840)state.hour=18+12*((cycleSeconds-360)/480);
+ else state.hour=6+6*((cycleSeconds-840)/360);
+ state.daySecondsElapsed=cycleSeconds<300?cycleSeconds:cycleSeconds<420?900+(cycleSeconds-300):1020+(cycleSeconds-420);
+ state.dayProgress=cycleSeconds/(20*60);
+ state.daylight=THREE.MathUtils.smoothstep(state.hour,5.5,7.0)*(1-THREE.MathUtils.smoothstep(state.hour,17.0,18.5));
+ state.isDay=state.hour>=6&&state.hour<18;
+ const storm=weather.update(dt,state);skyStats?.updateStarAnimation?.(clock.elapsed);for(const wm of waterMaterials){wm.uniforms.uTime.value=clock.elapsed;if(wm.uniforms.uCamera)wm.uniforms.uCamera.value.copy(camera.position);if(wm.uniforms.uCamPos)wm.uniforms.uCamPos.value.copy(camera.position);}crystalWaterNormal.offset.x=(clock.elapsed*.16)%1;crystalWaterNormal.offset.y=(clock.elapsed*.12)%1;const lakeShader=innerWaterMaterial.userData.lakeShader;if(lakeShader){lakeShader.uniforms.uLakeTime.value=clock.elapsed;const gh=clock.gameHour;const night=THREE.MathUtils.clamp(1-THREE.MathUtils.smoothstep(gh,5,8)+THREE.MathUtils.smoothstep(gh,17,20),0,1);lakeShader.uniforms.uLakeNight.value=night;}
+for(const material of flowerWindMaterials){const flowerShader=material.userData.flowerShader;if(flowerShader)flowerShader.uniforms.uFlowerTime.value=clock.elapsed;}for(const material of underwaterGrassMaterials){const seaShader=material.userData.seagrassShader;if(seaShader)seaShader.uniforms.uSeaGrassTime.value=clock.elapsed;}const grassShader=grassMaterial.userData.grassShader;if(grassShader){grassShader.uniforms.uGrassTime.value=clock.elapsed;grassShader.uniforms.uGrassPlayerXZ.value.set(astronaut.position.x,astronaut.position.z);}
 if(Math.hypot(astronaut.position.x-grassCenterX,astronaut.position.z-grassCenterZ)>240)refreshGrassField(astronaut.position.x,astronaut.position.z);
 if(Math.hypot(astronaut.position.x-clutterCenterX,astronaut.position.z-clutterCenterZ)>320)refreshGroundClutter(astronaut.position.x,astronaut.position.z);// Keep the close-up grass field stable; the world-wide grass layer covers distant terrain.
 updateFloraVisibility(clock.elapsed);
@@ -1728,6 +1803,7 @@ if(!gameOver){
  if(playerVelocity.lengthSq()>.5){const desiredFacing=Math.atan2(playerVelocity.x,playerVelocity.z);let turn=THREE.MathUtils.euclideanModulo(desiredFacing-astronaut.rotation.y+Math.PI,Math.PI*2)-Math.PI;astronaut.rotation.y+=turn*(1-Math.exp(-12*dt));}
 }else{playerVelocity.set(0,0,0);vy=0;}
 astronaut.position.x=THREE.MathUtils.clamp(astronaut.position.x,-HALF_X+30,HALF_X-30);astronaut.position.z=THREE.MathUtils.clamp(astronaut.position.z,-HALF_Z+30,HALF_Z-30);
+resolveSolidCollisions();
 playerRadius=Math.hypot(astronaut.position.x,astronaut.position.z);swimming=isWaterAt(astronaut.position.x,astronaut.position.z);lakeSwimming=swimming&&playerRadius<habitatRadius&&innerTerrainMeshHeightAt(astronaut.position.x,astronaut.position.z)<INNER_WATER_LEVEL-2.6;oceanSwimming=swimming&&playerRadius>=habitatRadius&&surfaceHeightAt(astronaut.position.x,astronaut.position.z)<OCEAN_WATER_LEVEL-2.6;inWater=lakeSwimming||oceanSwimming;
 const floor=worldFloorAt(astronaut.position.x,astronaut.position.z)+.05;
 if(inWater){
@@ -1747,19 +1823,22 @@ if(inWater){
 
 if(launchState){launchState.elapsed+=dt;const t=launchState.elapsed;launchVehicle.position.y=launchState.startY+34*t+42*t*t;launchVehicle.rotation.y+=dt*.22;launchFlame.scale.setScalar(.9+Math.random()*.35);scene.fog.density=Math.min(.0011,launchState.baseFog+t*.00022);const chase=new THREE.Vector3(launchVehicle.position.x,launchVehicle.position.y-55,launchVehicle.position.z+125);camera.position.lerp(chase,1-Math.exp(-dt*2.8));camera.lookAt(launchVehicle.position.x,launchVehicle.position.y+8,launchVehicle.position.z);if(t>=5){try{localStorage.setItem(KEY,JSON.stringify({elapsed:clock.elapsed,savedAt:Date.now()}));localStorage.setItem('storm-world-launch-v1',JSON.stringify({elapsed:clock.elapsed,player:{x:astronaut.position.x,z:astronaut.position.z,yaw}}));}catch(e){}location.href='./tempestas-4.html?launch=1';launchState=null;}}
 // Match the actual orbital scene: the planet spins once per gameplay day and its moon follows the same tilted lunarOrbit.
-const daySeconds=TEMPESTAS_4_CONFIG.timeModel.gameplayDayMinutes*60,monthSeconds=TEMPESTAS_4_CONFIG.timeModel.lunarMonthDays*daySeconds,planetSpin=clock.elapsed*(Math.PI*2/daySeconds),lunarAngle=clock.elapsed*(Math.PI*2/monthSeconds);
+const daySeconds=20*60,monthSeconds=TEMPESTAS_4_CONFIG.timeModel.lunarMonthDays*daySeconds,planetSpin=clock.elapsed*(Math.PI*2/daySeconds),lunarAngle=clock.elapsed*(Math.PI*2/monthSeconds);
 // Drive surface lighting from the planetary clock: 12:00 is full daylight.
 // The former orbital-vector remap could show darkness while the clock displayed daytime.
 const solarPhase=(state.hour-6)*(Math.PI/12);
 sunDir.set(Math.cos(solarPhase),Math.sin(solarPhase),0).normalize();for(const wm of waterMaterials){if(wm.uniforms.uSunDir)wm.uniforms.uSunDir.value.copy(sunDir);}
-const daylight=THREE.MathUtils.smoothstep(state.hour,5.5,7.0)*(1-THREE.MathUtils.smoothstep(state.hour,17.0,18.5)),nightMix=1-daylight;
+const daylight=state.daylight,nightMix=1-daylight;
+ const dawnGlow=THREE.MathUtils.smoothstep(state.hour,4.8,6.1)*(1-THREE.MathUtils.smoothstep(state.hour,7.5,9.1));
+ const duskGlow=THREE.MathUtils.smoothstep(state.hour,15.0,16.7)*(1-THREE.MathUtils.smoothstep(state.hour,18.1,19.5));
+ const warmHorizon=Math.max(dawnGlow,duskGlow);
 
-scene.background.copy(atmosphereColors.nightSky).lerp(atmosphereColors.daySky,daylight);
-scene.fog.color.copy(atmosphereColors.nightFog).lerp(atmosphereColors.dayFog,daylight);
-ambient.color.copy(atmosphereColors.nightAmbient).lerp(atmosphereColors.dayAmbient,daylight);
+scene.background.copy(atmosphereColors.nightSky).lerp(atmosphereColors.daySky,daylight).lerp(new THREE.Color(0xf19a78),warmHorizon*.30);
+scene.fog.color.copy(atmosphereColors.nightFog).lerp(atmosphereColors.dayFog,daylight).lerp(new THREE.Color(0xe99a7d),warmHorizon*.24);
+ambient.color.copy(atmosphereColors.nightAmbient).lerp(atmosphereColors.dayAmbient,daylight).lerp(new THREE.Color(0xffc09a),warmHorizon*.18);
 ambient.groundColor.copy(atmosphereColors.nightGround).lerp(atmosphereColors.dayGround,daylight);
 ambient.intensity=THREE.MathUtils.lerp(.72,1.48,daylight);
-sunLight.color.copy(atmosphereColors.nightSun).lerp(atmosphereColors.daySun,daylight);
+sunLight.color.copy(atmosphereColors.nightSun).lerp(atmosphereColors.daySun,daylight).lerp(new THREE.Color(0xffa36f),warmHorizon*.48);
 sunLight.intensity=THREE.MathUtils.lerp(.035,2.75,daylight);
 dustMaterial.color.copy(atmosphereColors.nightDust).lerp(atmosphereColors.dayDust,daylight);
 lightning.color.copy(atmosphereColors.nightBolt).lerp(atmosphereColors.dayBolt,daylight);
@@ -1783,6 +1862,7 @@ if(!gameOver&&outsideShield&&stormPower>.02){windVelocity.addScaledVector(windDi
 if(playerHealth<=0&&!gameOver){lifeBank=Math.max(0,lifeBank-1);windVelocity.set(0,0,0);if(lifeBank===0){gameOver=true;keys.clear();buildMode=false;buildGhost.visible=false;if(document.pointerLockElement===renderer.domElement)document.exitPointerLock();$('rocket').disabled=true;$('gameOver').style.display='grid';}else{playerHealth=100;placePlayerAtSpawn();$('hint').textContent='أُعيد إحياؤك في القاعدة · بقي '+lifeBank+' من مخزون الحياة';}}
 $('healthReadout').textContent=Math.round(playerHealth)+'%';$('lifeReadout').textContent=String(lifeBank);
 const windStepX=windVelocity.x*dt,windStepY=windVelocity.y*dt,windStepZ=windVelocity.z*dt;astronaut.position.x+=windStepX;astronaut.position.y+=windStepY;astronaut.position.z+=windStepZ;astronaut.position.x=THREE.MathUtils.clamp(astronaut.position.x,-HALF_X+30,HALF_X-30);astronaut.position.z=THREE.MathUtils.clamp(astronaut.position.z,-HALF_Z+30,HALF_Z-30);
+resolveSolidCollisions();
 outsideShield=Math.hypot(astronaut.position.x,astronaut.position.z)>shieldRadius-8;protectedByShield=!outsideShield;
  playerRadius=Math.hypot(astronaut.position.x,astronaut.position.z);swimming=isWaterAt(astronaut.position.x,astronaut.position.z);lakeSwimming=swimming&&playerRadius<habitatRadius&&innerTerrainMeshHeightAt(astronaut.position.x,astronaut.position.z)<INNER_WATER_LEVEL-2.6;oceanSwimming=swimming&&playerRadius>=habitatRadius&&surfaceHeightAt(astronaut.position.x,astronaut.position.z)<OCEAN_WATER_LEVEL-2.6;inWater=lakeSwimming||oceanSwimming;
  const postWindFloor=(windStepX*windStepX+windStepZ*windStepZ>.0001?worldFloorAt(astronaut.position.x,astronaut.position.z)+.05:floor);
