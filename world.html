@@ -1775,5 +1775,9 @@ const hh=String(Math.floor(state.hour)).padStart(2,'0'),mm=String(Math.floor((st
 }
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
 updateLoadingLabel('النباتات والمجسمات والتضاريس');
+// Start queued GLB loads after scene setup has registered every build task.
+// The loading screen remains visible while required models and terrain finish preparing.
+worldModelsBackgroundEnabled=true;
+pumpWorldModelQueue();
 Promise.allSettled(worldBuildTasks).then(()=>{updateLoadingLabel('اكتمل تجهيز العالم');requestAnimationFrame(()=>requestAnimationFrame(()=>{$('loading').style.display='none';worldModelsBackgroundEnabled=true;pumpWorldModelQueue();animate();}));});
 </script></body></html>
