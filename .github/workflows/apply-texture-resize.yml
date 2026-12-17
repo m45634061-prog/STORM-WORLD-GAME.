@@ -1,4 +1,5 @@
 name: Apply validated 1024px GLB texture resize
+# Uses the reviewed 51-model batch; each resized GLB is validated before replacement.
 
 on:
   workflow_dispatch:
