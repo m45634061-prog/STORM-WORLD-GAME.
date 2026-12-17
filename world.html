@@ -737,7 +737,7 @@ const placeFloraChunk=()=>{
   }
  }
  plant.add(model);plant.position.set(x,innerTerrainMeshHeightAt(x,z),z);plant.rotation.y=floraRandom()*Math.PI*2;
-  if(!file.includes('tumbleweed'))registerSolidCollider(x,z,file.includes('cactus')?1.8:2.15);
+  if(!file.includes('tumbleweed'))registerSolidCollider(x,z,file.includes('baobab')?3.5:file.includes('palm')?2.8:file.includes('cactus')?1.8:2.45);
  // One woodland tree gets a small hanging wooden swing as a quiet environmental detail.
  if(!forestSwingPlaced&&forestBlend>.62&&(file==='oak-tree.glb'||file==='birch-tree.glb')&&targetHeight>11){
   forestSwingPlaced=true;
@@ -902,7 +902,7 @@ trackWorldBuild((async()=>{
    model.traverse(node=>{if(node.isMesh){node.castShadow=false;node.receiveShadow=false;}});
    const prop=new THREE.Group();prop.add(model);
    prop.position.set(x,innerTerrainMeshHeightAt(x,z)+.035,z);
-    if(isCave||isRock)registerSolidCollider(x,z,Math.max(2.8,Math.min(9,targetSize*.34)));
+    if(isCave||isRock)registerSolidCollider(x,z,Math.max(2.8,Math.min(9,targetSize*.34)));else if(file.includes('tree')||file.includes('grove'))registerSolidCollider(x,z,file.includes('grove')?4.2:3.0);
    // Align the model's up-axis to the sampled terrain normal so it rests on slopes.
    const terrainNormal=new THREE.Vector3(-slopeX,1,-slopeZ).normalize();
    const alignQuaternion=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),terrainNormal);
