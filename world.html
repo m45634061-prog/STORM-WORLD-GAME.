@@ -1388,13 +1388,13 @@ const grassBladeGeometry=new THREE.BufferGeometry();
  // Narrow, softly rounded leaf with a gentle S-curve and a subtly cupped surface.
  const p=[],indices=[];
  const rows=[0,.18,.40,.64,.84,1];
- const widths=[.075,.105,.090,.065,.035,.008];
+ const widths=[.052,.078,.070,.048,.024,.003];
  for(let r=0;r<rows.length;r++){
   const t=rows[r],w=widths[r];
-  const bend=.10*t+.13*t*t+.018*Math.sin(t*Math.PI*1.35);
+  const bend=.055*t+.115*t*t+.028*Math.sin(t*Math.PI*1.35);
   for(let c=0;c<3;c++){
    const u=c-1;
-   const cup=(1-u*u)*.010;
+   const cup=(1-u*u)*.016;
    p.push(u*w,t,bend+cup);
   }
  }
@@ -1405,7 +1405,7 @@ const grassBladeGeometry=new THREE.BufferGeometry();
  grassBladeGeometry.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
  grassBladeGeometry.setIndex(indices);
  // Vertical foliage gradient: dark base, terrain-matched middle, sunlit tips.
- const baseColor=new THREE.Color(0x426f2e),midColor=new THREE.Color(0x54883a),tipColor=new THREE.Color(0x68a34e),bladeColors=[],bladeNormals=[];
+ const baseColor=new THREE.Color(0x294d25),midColor=new THREE.Color(0x477333),tipColor=new THREE.Color(0x83a94c),bladeColors=[],bladeNormals=[];
  for(let i=0;i<p.length;i+=3){
   const t=THREE.MathUtils.clamp(p[i+1],0,1);
   const c=t<.56?baseColor.clone().lerp(midColor,t/.56):midColor.clone().lerp(tipColor,(t-.56)/.44);
@@ -1443,7 +1443,7 @@ habitatRoot.add(grassField);
 const grassDummy=new THREE.Object3D(),grassColor=new THREE.Color();
 let grassCenterX=Infinity,grassCenterZ=Infinity,grassSeed=73821,grassRefreshToken=0;
 const grassRandom=()=>{grassSeed=(grassSeed*1664525+1013904223)>>>0;return grassSeed/4294967296;};
-const grassPalette=[0xffffff];
+const grassPalette=[0x91a66a,0xa7b878,0x718d4d,0xb5ad70,0x668044,0x879b55];
 
 // World-wide meadow layer: this is generated once across the complete habitat,
 // not streamed around the astronaut. The local field below adds close-up detail.
@@ -1452,7 +1452,7 @@ const worldGrassMaterial=new THREE.MeshLambertMaterial({color:0xffffff,vertexCol
 const distantGrassGeometry=new THREE.BufferGeometry();
 {
  const positions=[],colors=[],indices=[];
- const base=new THREE.Color(0x426f2e),tip=new THREE.Color(0x68a34e);
+ const base=new THREE.Color(0x34552a),tip=new THREE.Color(0x8cae55);
  for(let blade=0;blade<3;blade++){
   const angle=blade*Math.PI*2/3,dx=Math.cos(angle),dz=Math.sin(angle),px=-dz*.15,pz=dx*.15;
   const start=positions.length/3;
@@ -1494,8 +1494,8 @@ function buildWorldGrass(){
     const patchDensity=THREE.MathUtils.lerp(.55,1.45,THREE.MathUtils.smoothstep(patchNoise,.22,.78));
     const density=THREE.MathUtils.clamp(climateDensity*shoreDensity*mountainDensity*patchDensity*1.08,0,1);
     if(worldGrassRandom()>density)continue;
-    const h=(.62+Math.pow(worldGrassRandom(),.72)*.82)*.68;
-    const w=1.75+worldGrassRandom()*1.65;
+    const h=(.52+Math.pow(worldGrassRandom(),.78)*.58)*.62;
+    const w=1.25+worldGrassRandom()*1.25;
     const yaw=worldGrassRandom()*Math.PI*2;
     grassDummy.position.set(x,innerTerrainMeshHeightAt(x,z)+.045,z);
     grassDummy.rotation.set((worldGrassRandom()-.5)*.30,yaw,(worldGrassRandom()-.5)*.34);
@@ -1503,7 +1503,7 @@ function buildWorldGrass(){
     grassDummy.updateMatrix();
     worldGrassField.setMatrixAt(placed,grassDummy.matrix);
     grassColor.setHex(grassPalette[Math.floor(worldGrassRandom()*grassPalette.length)]);
-    grassColor.multiplyScalar(.92+worldGrassRandom()*.15);
+    grassColor.multiplyScalar(.88+worldGrassRandom()*.20);
     worldGrassField.setColorAt(placed,grassColor);
     placed++;
    }
@@ -1556,16 +1556,16 @@ function refreshGrassField(cx,cz){
     const distanceFromExplorer=Math.hypot(x-cx,z-cz);
     const distanceFade=1-THREE.MathUtils.smoothstep(distanceFromExplorer,220,410);
     if(distanceFade<.035||grassRandom()>THREE.MathUtils.lerp(.12,1,distanceFade))continue;
-    const naturalScale=1.05+grassRandom()*.62;
-    const height=naturalScale*THREE.MathUtils.lerp(.38,1,distanceFade)*.68;
-    const width=(1.50+grassRandom()*.75)*naturalScale*THREE.MathUtils.lerp(.62,1,distanceFade);
+    const naturalScale=.88+grassRandom()*.42;
+    const height=naturalScale*THREE.MathUtils.lerp(.34,.82,distanceFade)*.58;
+    const width=(1.08+grassRandom()*.58)*naturalScale*THREE.MathUtils.lerp(.68,1,distanceFade);
     const rotation=grassRandom()*Math.PI*2;
     grassDummy.position.set(x,innerTerrainMeshHeightAt(x,z)+.045,z);
     grassDummy.rotation.set((grassRandom()-.5)*.34,rotation,(grassRandom()-.5)*.38);
     grassDummy.scale.set(width*(.78+grassRandom()*.42),height,width*(.78+grassRandom()*.42));
     grassDummy.updateMatrix();
     nextGrassField.setMatrixAt(placed,grassDummy.matrix);
-    grassColor.setHex(0xffffff);grassColor.multiplyScalar(.96+grassRandom()*.08);
+    grassColor.setHSL(.205+grassRandom()*.055,.30+grassRandom()*.22,.30+grassRandom()*.14);
     nextGrassField.setColorAt(placed,grassColor);
     placed++;
    }
