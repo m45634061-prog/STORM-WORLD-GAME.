@@ -1,0 +1,67 @@
+name: Texture resize pilot - palm tree (non-destructive)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/test-texture-resize-pilot.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  resize-pilot:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install glTF Transform
+        run: npm install --no-save @gltf-transform/cli@4.5.1
+
+      - name: Resize one sample only
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p texture-resize-pilot
+          input="models/palm-tree.glb"
+          output="texture-resize-pilot/palm-tree-1024.glb"
+
+          test -f "$input"
+          before=$(stat -c%s "$input")
+          npx --no-install gltf-transform inspect "$input" --format md > texture-resize-pilot/before.md
+
+          npx --no-install gltf-transform resize "$input" "$output" --width 1024 --height 1024 --filter lanczos3
+          npx --no-install gltf-transform validate "$output"
+          npx --no-install gltf-transform inspect "$output" --format md > texture-resize-pilot/after.md
+
+          after=$(stat -c%s "$output")
+          {
+            echo "# Texture resize pilot: palm-tree.glb"
+            echo
+            echo "- Original: $before bytes"
+            echo "- Resized output: $after bytes"
+            echo "- File size change: $((after - before)) bytes"
+            echo "- Original model untouched: yes"
+            echo "- Maximum texture dimensions: 1024x1024"
+            echo "- Geometry and model placement were not edited."
+            echo "- Output passed glTF Transform validation."
+          } > texture-resize-pilot/REPORT.md
+          cat texture-resize-pilot/REPORT.md
+
+      - name: Upload resize pilot for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: palm-tree-texture-resize-pilot
+          path: |
+            texture-resize-pilot/palm-tree-1024.glb
+            texture-resize-pilot/REPORT.md
+            texture-resize-pilot/before.md
+            texture-resize-pilot/after.md
+          if-no-files-found: error
+          retention-days: 14
