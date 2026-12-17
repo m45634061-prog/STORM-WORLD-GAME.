@@ -11,6 +11,7 @@ permissions:
 
 jobs:
   optimize-models:
+    # Geometry optimization pass: Meshopt only; preserve textures and source quality.
     # Prevent the optimizer's own commit from triggering another optimization run.
     if: github.actor != 'github-actions[bot]'
     runs-on: ubuntu-latest
