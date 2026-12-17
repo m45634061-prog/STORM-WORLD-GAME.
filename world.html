@@ -417,6 +417,7 @@ const INNER_COLORS={
  rock:new THREE.Color(0x6e6a66)
 };
 function pseudoNoise(x,z){return (Math.sin(x*.015)*Math.cos(z*.015)+Math.sin((x+z)*.008))*.5;}
+function isGreenGrassGround(soil){return soil.color.g>soil.color.r*1.12&&soil.color.g>soil.color.b*1.12;}
 function sampleInnerTerrain(x,z){
  const n=pseudoNoise(x,z),mountainFactor=THREE.MathUtils.clamp((z+200)/1600,0,1);
  const baseHeight=n*12+Math.pow(mountainFactor,2)*35;
@@ -1482,7 +1483,7 @@ function buildWorldGrass(){
     const radius=Math.sqrt(worldGrassRandom())*(habitatRadius-28);
     const x=Math.cos(angle)*radius,z=Math.sin(angle)*radius;
     const soil=sampleInnerTerrain(x,z);
-    if(soil.height<INNER_WATER_LEVEL+1.65||soil.height>34||soil.moisture<.17)continue;
+    if(!isGreenGrassGround(soil)||soil.height<INNER_WATER_LEVEL+1.65||soil.height>34||soil.moisture<.17)continue;
     const shorelineWarp=Math.sin(x*.012+Math.sin(z*.009)*1.4)*1.05+Math.sin(z*.021-x*.008)*.48+Math.sin(x*.043+z*.037)*.16;
     const shoreDistance=Math.max(0,soil.height-INNER_WATER_LEVEL+shorelineWarp);
     if(soil.height<INNER_WATER_LEVEL+14.5&&shoreDistance<2.35)continue;
@@ -1542,6 +1543,7 @@ function refreshGrassField(cx,cz){
     const x=clusterX+ox,z=clusterZ+oz;
     if(Math.hypot(x,z)>habitatRadius-22)continue;
     const soil=sampleInnerTerrain(x,z);
+    if(!isGreenGrassGround(soil))continue;
     const shorelineWarp=Math.sin(x*.012+Math.sin(z*.009)*1.4)*1.05+Math.sin(z*.021-x*.008)*.48+Math.sin(x*.043+z*.037)*.16;
     const shoreDistance=Math.max(0,soil.height-INNER_WATER_LEVEL+shorelineWarp);
     if(soil.height<INNER_WATER_LEVEL+1.65||soil.height>36||soil.moisture<.285)continue;
