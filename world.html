@@ -733,7 +733,7 @@ function forestSpeciesAt(x,z,moisture){
  if(patch<.82)return 'autumn-tree.glb';
  return 'oak-tree.glb';
 }
-let floraAttempt=0,floraPlaced=0;const floraTarget=1800,floraMaxAttempts=30000,floraAttemptsPerFrame=30;
+let floraAttempt=0,floraPlaced=0;const floraTarget=1800,floraMaxAttempts=30000,floraAttemptsPerFrame=90;
 const placeFloraChunk=()=>{
  const stop=Math.min(floraMaxAttempts,floraAttempt+floraAttemptsPerFrame);
  for(;floraAttempt<stop&&floraPlaced<floraTarget;floraAttempt++){
