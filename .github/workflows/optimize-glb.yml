@@ -2,12 +2,17 @@ name: Optimize GLB models with Meshopt
 
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/optimize-glb.yml'
 
 permissions:
   contents: write
 
 jobs:
   optimize-models:
+    # Prevent the optimizer's own commit from triggering another optimization run.
+    if: github.actor != 'github-actions[bot]'
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
@@ -31,6 +36,7 @@ jobs:
             tmp="${file%.glb}.meshopt.tmp.glb"
             before=$(stat -c%s "$file")
             npx --yes @gltf-transform/cli@4.5.1 meshopt "$file" "$tmp" --level high
+            npx --no-install gltf-transform validate "$tmp"
             after=$(stat -c%s "$tmp")
             if [ "$after" -lt "$before" ]; then
               mv "$tmp" "$file"
