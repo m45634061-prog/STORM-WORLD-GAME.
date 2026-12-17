@@ -1299,12 +1299,12 @@ trackWorldBuild((async()=>{const assets=await Promise.all(underwaterFiles.map(([
 let lastWindUpdate=-1,lastFloraVisibilityUpdate=-1;
 function updateFloraVisibility(time){
  // Keep nearby GLTF vegetation detailed, but query only spatial cells around the explorer.
- if(time-lastFloraVisibilityUpdate<.25)return;
+ if(time-lastFloraVisibilityUpdate<.35)return;
  lastFloraVisibilityUpdate=time;
- const px=astronaut.position.x,pz=astronaut.position.z,rangeSq=540*540;
+ const px=astronaut.position.x,pz=astronaut.position.z,rangeSq=440*440;
  for(const plant of visibleFlora)plant.visible=false;
  visibleFlora.clear();
- for(const plant of getNearbyFlora(px,pz,540)){
+ for(const plant of getNearbyFlora(px,pz,440)){
   const dx=plant.position.x-px,dz=plant.position.z-pz;
   if(dx*dx+dz*dz<rangeSq){plant.visible=true;visibleFlora.add(plant);}
  }
@@ -1312,7 +1312,7 @@ function updateFloraVisibility(time){
 function updateEnvironmentVisibility(time){
  if(time-lastEnvironmentVisibilityUpdate<.30)return;
  lastEnvironmentVisibilityUpdate=time;
- const px=astronaut.position.x,pz=astronaut.position.z,range=720,rangeSq=range*range;
+ const px=astronaut.position.x,pz=astronaut.position.z,range=580,rangeSq=range*range;
  for(const object of visibleEnvironmentObjects)object.visible=false;
  visibleEnvironmentObjects.clear();
  for(const object of getNearbyEnvironmentObjects(px,pz,range)){
@@ -1322,10 +1322,10 @@ function updateEnvironmentVisibility(time){
 }
 function updateWindAnimation(time){
  // Animate only nearby vegetation at roughly 8 Hz; distant trees remain static.
- if(time-lastWindUpdate<.125)return;
+ if(time-lastWindUpdate<.18)return;
  const dt=lastWindUpdate<0?0:Math.min(time-lastWindUpdate,.15);lastWindUpdate=time;
- const px=astronaut.position.x,pz=astronaut.position.z,rangeSq=250*250;
- for(const plant of getNearbyFlora(px,pz,250)){
+ const px=astronaut.position.x,pz=astronaut.position.z,rangeSq=190*190;
+ for(const plant of getNearbyFlora(px,pz,190)){
   const dx=plant.position.x-px,dz=plant.position.z-pz;
   if(dx*dx+dz*dz>rangeSq)continue;
   const offset=plant.userData.windOffset,strength=plant.userData.windStiffness;
@@ -1449,7 +1449,7 @@ function placePlayerAtSpawn(){astronaut.position.set(0,worldFloorAt(0,0)+.05,0);
 placePlayerAtSpawn();
 // Procedural 3D meadow grass: clustered curved blades, streamed around the explorer.
 // One instanced draw call keeps the dense close-up meadow affordable.
-const grassCapacity=96000; // Preserve the full close-up grass population.
+const grassCapacity=72000; // Keep close-up coverage while reducing GPU vertex work.
 const grassBladeGeometry=new THREE.BufferGeometry();
 {
  // Narrow, softly rounded leaf with a gentle S-curve and a subtly cupped surface.
@@ -1514,7 +1514,7 @@ const grassPalette=[0x91a66a,0xa7b878,0x718d4d,0xb5ad70,0x668044,0x879b55];
 
 // World-wide meadow layer: this is generated once across the complete habitat,
 // not streamed around the astronaut. The local field below adds close-up detail.
-const worldGrassCapacity=270000;
+const worldGrassCapacity=210000; // Lower distant instance count to protect frame rate.
 const worldGrassMaterial=new THREE.MeshLambertMaterial({color:0xffffff,vertexColors:true,side:THREE.DoubleSide});
 const distantGrassGeometry=new THREE.BufferGeometry();
 {
@@ -1598,7 +1598,7 @@ function refreshGrassField(cx,cz){
   grassCenterX=cx;grassCenterZ=cz;
   const buildChunk=()=>{
    if(token!==grassRefreshToken)return;
-   const stop=Math.min(4350,cluster+40);
+   const stop=Math.min(4350,cluster+24);
    for(;cluster<stop&&placed<grassCapacity;cluster++){
    const a=grassRandom()*Math.PI*2,r=Math.sqrt(grassRandom())*330;
    const clusterX=cx+Math.cos(a)*r,clusterZ=cz+Math.sin(a)*r;
@@ -1786,8 +1786,8 @@ function animate(){requestAnimationFrame(animate);const frameNow=performance.now
  state.isDay=state.hour>=6&&state.hour<18;
  const storm=weather.update(dt,state);skyStats?.updateStarAnimation?.(clock.elapsed);for(const wm of waterMaterials){wm.uniforms.uTime.value=clock.elapsed;if(wm.uniforms.uCamera)wm.uniforms.uCamera.value.copy(camera.position);if(wm.uniforms.uCamPos)wm.uniforms.uCamPos.value.copy(camera.position);}crystalWaterNormal.offset.x=(clock.elapsed*.16)%1;crystalWaterNormal.offset.y=(clock.elapsed*.12)%1;const lakeShader=innerWaterMaterial.userData.lakeShader;if(lakeShader){lakeShader.uniforms.uLakeTime.value=clock.elapsed;const gh=state.hour;const night=THREE.MathUtils.clamp(1-THREE.MathUtils.smoothstep(gh,5,8)+THREE.MathUtils.smoothstep(gh,17,20),0,1);lakeShader.uniforms.uLakeNight.value=night;}
 for(const material of flowerWindMaterials){const flowerShader=material.userData.flowerShader;if(flowerShader)flowerShader.uniforms.uFlowerTime.value=clock.elapsed;}for(const material of underwaterGrassMaterials){const seaShader=material.userData.seagrassShader;if(seaShader)seaShader.uniforms.uSeaGrassTime.value=clock.elapsed;}const grassShader=grassMaterial.userData.grassShader;if(grassShader){grassShader.uniforms.uGrassTime.value=clock.elapsed;grassShader.uniforms.uGrassPlayerXZ.value.set(astronaut.position.x,astronaut.position.z);}
-if(Math.hypot(astronaut.position.x-grassCenterX,astronaut.position.z-grassCenterZ)>240)refreshGrassField(astronaut.position.x,astronaut.position.z);
-if(Math.hypot(astronaut.position.x-clutterCenterX,astronaut.position.z-clutterCenterZ)>320)refreshGroundClutter(astronaut.position.x,astronaut.position.z);// Keep the close-up grass field stable; the world-wide grass layer covers distant terrain.
+if(Math.hypot(astronaut.position.x-grassCenterX,astronaut.position.z-grassCenterZ)>360)refreshGrassField(astronaut.position.x,astronaut.position.z);
+if(Math.hypot(astronaut.position.x-clutterCenterX,astronaut.position.z-clutterCenterZ)>480)refreshGroundClutter(astronaut.position.x,astronaut.position.z);// Keep the close-up grass field stable; the world-wide grass layer covers distant terrain.
 updateFloraVisibility(clock.elapsed);
 updateEnvironmentVisibility(clock.elapsed);
 updateWindAnimation(clock.elapsed);
