@@ -1103,7 +1103,7 @@ trackWorldBuild((async()=>{const assets=await Promise.all(underwaterFiles.map(([
   seagrassMaterial.onBeforeCompile=shader=>{
    shader.uniforms.uSeaGrassTime={value:0};
    seagrassMaterial.userData.seagrassShader=shader;
-   shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\\nuniform float uSeaGrassTime;');
+   shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nuniform float uSeaGrassTime;');
    shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
     float seaTip=pow(clamp(transformed.y/3.5,0.0,1.0),1.7);
     float seaPhase=uSeaGrassTime*.52+instanceMatrix[3].x*.013+instanceMatrix[3].z*.017;
@@ -1546,7 +1546,7 @@ function buildWorldGrass(){
    const stop=Math.min(maxAttempts,attempt+attemptsPerFrame);
    for(;attempt<stop&&placed<worldGrassCapacity;attempt++){
     const angle=worldGrassRandom()*Math.PI*2;
-    const radius=Math.sqrt(worldGrassRandom())*(habitatRadius-28);
+    const radius=Math.sqrt(worldGrassRandom())*(habitatRadius-80);
     const x=Math.cos(angle)*radius,z=Math.sin(angle)*radius;
     const soil=sampleInnerTerrain(x,z);
     if(!isGreenGrassGround(soil)||soil.height<INNER_WATER_LEVEL+1.65||soil.height>34||soil.moisture<.17)continue;
@@ -1607,7 +1607,7 @@ function refreshGrassField(cx,cz){
     const ox=((grassRandom()+grassRandom()+grassRandom()+grassRandom())-2)*5.2;
     const oz=((grassRandom()+grassRandom()+grassRandom()+grassRandom())-2)*5.8;
     const x=clusterX+ox,z=clusterZ+oz;
-    if(Math.hypot(x,z)>habitatRadius-22)continue;
+    if(Math.hypot(x,z)>habitatRadius-80)continue;
     const soil=sampleInnerTerrain(x,z);
     if(!isGreenGrassGround(soil))continue;
     const shorelineWarp=Math.sin(x*.012+Math.sin(z*.009)*1.4)*1.05+Math.sin(z*.021-x*.008)*.48+Math.sin(x*.043+z*.037)*.16;
@@ -1784,7 +1784,7 @@ function animate(){requestAnimationFrame(animate);const frameNow=performance.now
  state.dayProgress=cycleSeconds/(20*60);
  state.daylight=THREE.MathUtils.smoothstep(state.hour,5.5,7.0)*(1-THREE.MathUtils.smoothstep(state.hour,17.0,18.5));
  state.isDay=state.hour>=6&&state.hour<18;
- const storm=weather.update(dt,state);skyStats?.updateStarAnimation?.(clock.elapsed);for(const wm of waterMaterials){wm.uniforms.uTime.value=clock.elapsed;if(wm.uniforms.uCamera)wm.uniforms.uCamera.value.copy(camera.position);if(wm.uniforms.uCamPos)wm.uniforms.uCamPos.value.copy(camera.position);}crystalWaterNormal.offset.x=(clock.elapsed*.16)%1;crystalWaterNormal.offset.y=(clock.elapsed*.12)%1;const lakeShader=innerWaterMaterial.userData.lakeShader;if(lakeShader){lakeShader.uniforms.uLakeTime.value=clock.elapsed;const gh=clock.gameHour;const night=THREE.MathUtils.clamp(1-THREE.MathUtils.smoothstep(gh,5,8)+THREE.MathUtils.smoothstep(gh,17,20),0,1);lakeShader.uniforms.uLakeNight.value=night;}
+ const storm=weather.update(dt,state);skyStats?.updateStarAnimation?.(clock.elapsed);for(const wm of waterMaterials){wm.uniforms.uTime.value=clock.elapsed;if(wm.uniforms.uCamera)wm.uniforms.uCamera.value.copy(camera.position);if(wm.uniforms.uCamPos)wm.uniforms.uCamPos.value.copy(camera.position);}crystalWaterNormal.offset.x=(clock.elapsed*.16)%1;crystalWaterNormal.offset.y=(clock.elapsed*.12)%1;const lakeShader=innerWaterMaterial.userData.lakeShader;if(lakeShader){lakeShader.uniforms.uLakeTime.value=clock.elapsed;const gh=state.hour;const night=THREE.MathUtils.clamp(1-THREE.MathUtils.smoothstep(gh,5,8)+THREE.MathUtils.smoothstep(gh,17,20),0,1);lakeShader.uniforms.uLakeNight.value=night;}
 for(const material of flowerWindMaterials){const flowerShader=material.userData.flowerShader;if(flowerShader)flowerShader.uniforms.uFlowerTime.value=clock.elapsed;}for(const material of underwaterGrassMaterials){const seaShader=material.userData.seagrassShader;if(seaShader)seaShader.uniforms.uSeaGrassTime.value=clock.elapsed;}const grassShader=grassMaterial.userData.grassShader;if(grassShader){grassShader.uniforms.uGrassTime.value=clock.elapsed;grassShader.uniforms.uGrassPlayerXZ.value.set(astronaut.position.x,astronaut.position.z);}
 if(Math.hypot(astronaut.position.x-grassCenterX,astronaut.position.z-grassCenterZ)>240)refreshGrassField(astronaut.position.x,astronaut.position.z);
 if(Math.hypot(astronaut.position.x-clutterCenterX,astronaut.position.z-clutterCenterZ)>320)refreshGroundClutter(astronaut.position.x,astronaut.position.z);// Keep the close-up grass field stable; the world-wide grass layer covers distant terrain.
@@ -1847,7 +1847,7 @@ const planetMoon=new THREE.Vector3(1.65+.18*Math.cos(state.lunarPhase*Math.PI*2)
 moonDir.set(planetMoon.z,planetMoon.x,planetMoon.y).normalize();moonDisc.position.copy(camera.position).addScaledVector(moonDir,52000);moonLight.position.copy(camera.position).addScaledVector(moonDir,6800);moonLight.target.position.copy(camera.position);const moonAbove=THREE.MathUtils.smoothstep(moonDir.y,-.10,.28);moonLight.intensity=.82*nightMix*moonAbove;moonLight.color.set(0xb9c9ff);sky.position.copy(camera.position);
 const insideHabitat=Math.hypot(astronaut.position.x,astronaut.position.z)<habitatRadius-12;
 helmet.visible=!insideHabitat;visor.visible=!insideHabitat;suit.color.set(insideHabitat?0x82947c:0xd8ddd9);
-if(insideHabitat){scene.background.copy(atmosphereColors.nightSky).lerp(habitatDaySky,daylight);scene.fog.color.copy(atmosphereColors.nightFog).lerp(atmosphereColors.dayFog,daylight);scene.fog.density=.0000007;ambient.color.copy(atmosphereColors.nightAmbient).lerp(atmosphereColors.dayAmbient,daylight);ambient.groundColor.copy(atmosphereColors.nightGround).lerp(atmosphereColors.dayGround,daylight);ambient.intensity=THREE.MathUtils.lerp(.72,1.98,daylight);sunLight.color.copy(atmosphereColors.nightSun).lerp(atmosphereColors.daySun,daylight);sunLight.intensity=THREE.MathUtils.lerp(.035,2.68,daylight);habitatSun.intensity=THREE.MathUtils.lerp(.025,1.25,daylight);habitatSun.color.set(0xffffff).lerp(atmosphereColors.nightAmbient,nightMix);dustMaterial.opacity=0;lightning.intensity=0;}
+if(insideHabitat){scene.background.copy(atmosphereColors.nightSky).lerp(habitatDaySky,daylight).lerp(new THREE.Color(0xf19a78),warmHorizon*.30);scene.fog.color.copy(atmosphereColors.nightFog).lerp(atmosphereColors.dayFog,daylight).lerp(new THREE.Color(0xe99a7d),warmHorizon*.24);scene.fog.density=.0000007;ambient.color.copy(atmosphereColors.nightAmbient).lerp(atmosphereColors.dayAmbient,daylight).lerp(new THREE.Color(0xffc09a),warmHorizon*.18);ambient.groundColor.copy(atmosphereColors.nightGround).lerp(atmosphereColors.dayGround,daylight);ambient.intensity=THREE.MathUtils.lerp(.72,1.98,daylight);sunLight.color.copy(atmosphereColors.nightSun).lerp(atmosphereColors.daySun,daylight).lerp(new THREE.Color(0xffa36f),warmHorizon*.48);sunLight.intensity=THREE.MathUtils.lerp(.035,2.68,daylight);habitatSun.intensity=THREE.MathUtils.lerp(.025,1.25,daylight);habitatSun.color.set(0xffffff).lerp(atmosphereColors.nightAmbient,nightMix).lerp(new THREE.Color(0xffb078),warmHorizon*.45);dustMaterial.opacity=0;lightning.intensity=0;}
 const stormPower=THREE.MathUtils.clamp(storm.stormIntensity||0,0,1),activeWaterSurface=lakeSwimming?baseLevel+.16+INNER_WATER_LEVEL:OCEAN_WATER_LEVEL+.045,underwaterView=inWater&&astronaut.position.y<activeWaterSurface-.25;
 scene.fog.density=underwaterView ? 0.0010 : (insideHabitat ? 0.0000007 : THREE.MathUtils.lerp(.00062,.00044,daylight)+stormPower*.00010);
 if(underwaterView){scene.fog.color.set(0x174f70);ambient.color.set(0x8acfe2);ambient.groundColor.set(0x174052);ambient.intensity=.78;}let outsideShield=Math.hypot(astronaut.position.x,astronaut.position.z)>shieldRadius-8,protectedByShield=!outsideShield;
