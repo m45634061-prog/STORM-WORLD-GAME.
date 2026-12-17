@@ -1677,7 +1677,7 @@ for(let materialIndex=0;materialIndex<flowerWindMaterials.length;materialIndex++
   shader.uniforms.uFlowerTime={value:0};
   shader.uniforms.uFlowerBaseHeight={value:materialIndex===0?0:materialIndex===1?.28:.56};
   material.userData.flowerShader=shader;
-  shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\\nuniform float uFlowerTime;\\nuniform float uFlowerBaseHeight;');
+  shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nuniform float uFlowerTime;\nuniform float uFlowerBaseHeight;');
   shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
   float flowerHeight=max(transformed.y+uFlowerBaseHeight,0.0);
   float flowerPhase=uFlowerTime*.82+instanceMatrix[3][0]*.021+instanceMatrix[3][2]*.019;
