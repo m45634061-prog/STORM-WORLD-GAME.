@@ -607,10 +607,10 @@ const worldModelQueue=[],worldModelCache=new Map(),worldModelLoadStats={requeste
  // Background GLBs must not compete with terrain, water, and the first playable frame.
  // Requests may be registered during setup, but the loader stays paused until startup is ready.
  const MAX_WORLD_MODEL_LOADS=2;
-// Assets currently load from the public GitHub Pages folder at ./models/.
-// Set an external base only after its public URL and CORS have been verified.
-// Expected external layout: <asset-base>/models/<filename>.glb
-const WORLD_ASSET_BASE_URL='';
+// Private GitLab GLB assets are delivered through the authenticated Cloudflare Worker.
+// The Worker keeps the GitLab token secret and caches model responses at the edge.
+// Expected layout: <worker-base>/models/<filename>.glb
+const WORLD_ASSET_BASE_URL='https://dry-dawn-9b6astorm-world-assets.m45634061.workers.dev';
 function worldModelAssetUrl(file){const base=WORLD_ASSET_BASE_URL.trim().replace(/\\/+$/,'');return base?base+'/models/'+encodeURIComponent(file):'./models/'+file;}
 function loadWorldModel(file,label){
  if(worldModelCache.has(file))return worldModelCache.get(file);
