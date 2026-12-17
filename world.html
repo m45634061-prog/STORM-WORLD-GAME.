@@ -700,7 +700,7 @@ forestLoader.setMeshoptDecoder(MeshoptDecoder);
 const worldModelQueue=[],worldModelCache=new Map(),worldModelLoadStats={requested:0,loaded:0,failed:0,totalLoadMs:0};let activeWorldModelLoads=0,worldModelsBackgroundEnabled=false;
  // Background GLBs must not compete with terrain, water, and the first playable frame.
  // Requests may be registered during setup, but the loader stays paused until startup is ready.
- const MAX_WORLD_MODEL_LOADS=2;
+ const MAX_WORLD_MODEL_LOADS=4;
 // Private GitLab GLB assets are delivered through the authenticated Cloudflare Worker.
 // The Worker keeps the GitLab token secret and caches model responses at the edge.
 // Expected layout: <worker-base>/models/<filename>.glb
