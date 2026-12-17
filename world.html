@@ -1531,17 +1531,15 @@ const distantGrassGeometry=new THREE.BufferGeometry();
  distantGrassGeometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
  distantGrassGeometry.setIndex(indices);distantGrassGeometry.computeVertexNormals();
 }
-const worldGrassField=new THREE.InstancedMesh(distantGrassGeometry,worldGrassMaterial,worldGrassCapacity);
-worldGrassField.name='World-wide grass excluding desert biomes';
-worldGrassField.frustumCulled=true;worldGrassField.castShadow=false;worldGrassField.receiveShadow=false;
-habitatRoot.add(worldGrassField);
+// Spatial chunks let Three.js cull distant meadow regions independently.
+const worldGrassChunkGrid=8,worldGrassChunks=new Map(),worldGrassFields=[];
 let worldGrassSeed=912731;
 const worldGrassRandom=()=>{worldGrassSeed=(worldGrassSeed*1664525+1013904223)>>>0;return worldGrassSeed/4294967296;};
 function buildWorldGrass(){
  return new Promise(resolve=>{
   let placed=0,attempt=0;
   const maxAttempts=780000,attemptsPerFrame=1800;
-  worldGrassField.count=0;
+  worldGrassChunks.clear();
   const buildChunk=()=>{
    const stop=Math.min(maxAttempts,attempt+attemptsPerFrame);
    for(;attempt<stop&&placed<worldGrassCapacity;attempt++){
@@ -1568,19 +1566,32 @@ function buildWorldGrass(){
     grassDummy.rotation.set((worldGrassRandom()-.5)*.30,yaw,(worldGrassRandom()-.5)*.34);
     grassDummy.scale.set(w*(.82+worldGrassRandom()*.34),h,w*(.82+worldGrassRandom()*.34));
     grassDummy.updateMatrix();
-    worldGrassField.setMatrixAt(placed,grassDummy.matrix);
+    const gx=THREE.MathUtils.clamp(Math.floor((x+habitatRadius)/(habitatRadius*2)*worldGrassChunkGrid),0,worldGrassChunkGrid-1);
+    const gz=THREE.MathUtils.clamp(Math.floor((z+habitatRadius)/(habitatRadius*2)*worldGrassChunkGrid),0,worldGrassChunkGrid-1);
+    const key=gz*worldGrassChunkGrid+gx;
+    let bucket=worldGrassChunks.get(key);
+    if(!bucket){bucket=[];worldGrassChunks.set(key,bucket);}
     grassColor.setHex(grassPalette[Math.floor(worldGrassRandom()*grassPalette.length)]);
     grassColor.multiplyScalar(.88+worldGrassRandom()*.20);
-    worldGrassField.setColorAt(placed,grassColor);
+    bucket.push({matrix:grassDummy.matrix.clone(),color:grassColor.clone()});
     placed++;
    }
-   worldGrassField.count=placed;
    if(attempt<maxAttempts&&placed<worldGrassCapacity)requestAnimationFrame(buildChunk);
    else{
-    worldGrassField.instanceMatrix.needsUpdate=true;
-    if(worldGrassField.instanceColor)worldGrassField.instanceColor.needsUpdate=true;
-    worldGrassField.computeBoundingSphere();
-    console.info('World grass generation complete:',placed,'instances after',attempt,'attempts');
+    for(const field of worldGrassFields)habitatRoot.remove(field);
+    worldGrassFields.length=0;
+    for(const [key,items] of worldGrassChunks){
+     const field=new THREE.InstancedMesh(distantGrassGeometry,worldGrassMaterial,items.length);
+     field.name='World-wide grass chunk '+key;
+     field.frustumCulled=true;field.castShadow=false;field.receiveShadow=false;
+     for(let i=0;i<items.length;i++){field.setMatrixAt(i,items[i].matrix);field.setColorAt(i,items[i].color);}
+     field.instanceMatrix.needsUpdate=true;
+     if(field.instanceColor)field.instanceColor.needsUpdate=true;
+     field.computeBoundingSphere();
+     habitatRoot.add(field);worldGrassFields.push(field);
+    }
+    worldGrassChunks.clear();
+    console.info('World grass generation complete:',placed,'instances in',worldGrassFields.length,'spatial chunks after',attempt,'attempts');
     resolve(placed);
    }
   };
