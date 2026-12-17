@@ -27,7 +27,7 @@ const worldBuildTasks=[];function trackWorldBuild(task,label,blocking=true){cons
 function updateLoadingLabel(label){$('loading').textContent='جاري تجهيز العالم: '+label+'...';}
 addEventListener('error',e=>{$('error').style.display='block';$('error').textContent='خطأ في عالم السطح: '+e.message;});
 addEventListener('unhandledrejection',e=>{$('error').style.display='block';$('error').textContent='تعذّر تحميل مكوّن: '+(e.reason?.message||e.reason);});
-const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance',logarithmicDepthBuffer:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.0));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.06;renderer.shadowMap.enabled=false;document.body.appendChild(renderer.domElement);
+const renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance',logarithmicDepthBuffer:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.0));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.06;renderer.shadowMap.enabled=false;document.body.appendChild(renderer.domElement);
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x302538);scene.fog=new THREE.FogExp2(0x49303e,.000009);
 const camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,1,4000000);
 
@@ -2102,9 +2102,9 @@ document.addEventListener('keydown',e=>{if(['KeyW','KeyA','KeyS','KeyD','KeyB','
 document.addEventListener('keyup',e=>keys.delete(e.code));
 window.addEventListener('blur',()=>keys.clear());document.addEventListener('visibilitychange',()=>{if(document.hidden)keys.clear();});
 $('rocket').addEventListener('click',()=>{if(launchState||gameOver)return;$('rocket').disabled=true;$('rocket').textContent='🚀 الصاروخ يغادر الغلاف الجوي...';launchVehicle.visible=true;launchFlame.visible=true;launchState={elapsed:0,startY:launchVehicle.position.y,baseFog:scene.fog.density};if(document.pointerLockElement===renderer.domElement)document.exitPointerLock();});
-const nativePixelRatio=Math.min(devicePixelRatio,1.0),resolutionState={scale:.92,started:performance.now(),frames:0};
+const nativePixelRatio=Math.min(devicePixelRatio,1.0),resolutionState={scale:.78,started:performance.now(),frames:0};
 renderer.setPixelRatio(nativePixelRatio*resolutionState.scale);renderer.setSize(innerWidth,innerHeight,false);
-function tuneRenderResolution(now){resolutionState.frames++;const elapsed=now-resolutionState.started;if(elapsed<700)return;const averageFrameMs=elapsed/resolutionState.frames;let next=resolutionState.scale;if(averageFrameMs>17.5)next=Math.max(.58,next-.12);else if(averageFrameMs<14.5)next=Math.min(1,next+.035);if(next!==resolutionState.scale){resolutionState.scale=next;renderer.setPixelRatio(nativePixelRatio*next);renderer.setSize(innerWidth,innerHeight,false);console.info('Adaptive render scale:',next.toFixed(2),'average frame ms:',averageFrameMs.toFixed(1));}resolutionState.started=now;resolutionState.frames=0;}
+function tuneRenderResolution(now){resolutionState.frames++;const elapsed=now-resolutionState.started;if(elapsed<700)return;const averageFrameMs=elapsed/resolutionState.frames;let next=resolutionState.scale;if(averageFrameMs>20)next=Math.max(.52,next-.10);else if(averageFrameMs<15)next=Math.min(.90,next+.025);if(next!==resolutionState.scale){resolutionState.scale=next;renderer.setPixelRatio(nativePixelRatio*next);renderer.setSize(innerWidth,innerHeight,false);console.info('Adaptive render scale:',next.toFixed(2),'average frame ms:',averageFrameMs.toFixed(1));}resolutionState.started=now;resolutionState.frames=0;}
 let lastConstellationCull=0;
 // Optional diagnostics: open world.html?debugPerformance=1 to inspect renderer and GLB pressure.
 const worldPerfDebug=new URLSearchParams(location.search).has('debugPerformance');const worldFrameStats={last:0,frames:0,intervalStart:performance.now(),frameGapTotal:0,frameGapMax:0};
