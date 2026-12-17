@@ -816,6 +816,86 @@ const placeFloraChunk=()=>{
  if(floraAttempt<floraMaxAttempts&&floraPlaced<floraTarget)requestAnimationFrame(placeFloraChunk);
 };
 placeFloraChunk();
+
+// Native, scientifically grounded ground flora: low-poly hand-shaped silhouettes,
+// instanced per species to keep draw calls low. These are real-world plant forms,
+// distributed by the same soil moisture, elevation and shoreline data as the biomes.
+const nativeFloraSpecies=[
+ {id:'alfa-grass',count:2100,minMoisture:.16,maxMoisture:.48,minHeight:0,maxHeight:30,height:.95,spread:.72,patch:.018,color:0x9caa63},
+ {id:'white-wormwood',count:1650,minMoisture:.10,maxMoisture:.39,minHeight:0,maxHeight:32,height:.58,spread:.64,patch:.014,color:0x87916b},
+ {id:'wild-thyme',count:1450,minMoisture:.24,maxMoisture:.57,minHeight:1,maxHeight:29,height:.34,spread:.48,patch:.022,color:0x66834a},
+ {id:'lavender',count:1150,minMoisture:.27,maxMoisture:.61,minHeight:1,maxHeight:25,height:.68,spread:.48,patch:.020,color:0x71834b},
+ {id:'reed-bed',count:900,minMoisture:.62,maxMoisture:1,minHeight:0,maxHeight:18,height:1.25,spread:.62,patch:.026,color:0x718d43},
+ {id:'wild-daisy',count:1250,minMoisture:.40,maxMoisture:.82,minHeight:0,maxHeight:25,height:.52,spread:.52,patch:.024,color:0x8d9d4c}
+];
+function makeNativePlantGeometry(kind){
+ const positions=[],indices=[];
+ const tri=(a,b,c)=>{const n=positions.length/3;positions.push(...a,...b,...c);indices.push(n,n+1,n+2);};
+ const blade=(x,z,angle,length,width,bend=0)=>{
+  const dx=Math.cos(angle),dz=Math.sin(angle),px=-dz*width,pz=dx*width;
+  const base=[x,0,z],tip=[x+dx*bend,length,z+dz*bend];
+  tri([x+px,0,z+pz],tip,[x-px,0,z-pz]);
+ };
+ const leafCluster=(x,z,y,angle,length,width)=>{
+  const dx=Math.cos(angle),dz=Math.sin(angle),px=-dz*width,pz=dx*width;
+  tri([x+px,y,z+pz],[x+dx*length,y+length*.18,z+dz*length],[x-px,y,z-pz]);
+ };
+ if(kind==='alfa-grass'){
+  for(let i=0;i<11;i++){const a=i*Math.PI*2/11,l=.62+(i%4)*.13;blade(Math.cos(a)*.10,Math.sin(a)*.10,a,l,.045,.10);}
+ }else if(kind==='white-wormwood'){
+  for(let i=0;i<18;i++){const a=i*2.399,r=.08+(i%3)*.045,y=.12+(i%4)*.095;leafCluster(Math.cos(a)*r,Math.sin(a)*r,y,a,.28+(i%3)*.035,.075);}
+ }else if(kind==='wild-thyme'){
+  for(let i=0;i<20;i++){const a=i*2.399,r=.10+(i%4)*.045,y=.12+(i%3)*.045;leafCluster(Math.cos(a)*r,Math.sin(a)*r,y,a,.16,.052);}
+ }else if(kind==='lavender'){
+  for(let stem=0;stem<7;stem++){const a=stem*Math.PI*2/7,x=Math.cos(a)*.10,z=Math.sin(a)*.10;blade(x,z,a,.66,.018,.025);for(let k=0;k<5;k++){const y=.35+k*.055;leafCluster(x,y*.08+z,y,a+(k%2?1:-1)*.55,.095,.035);}}
+ }else if(kind==='reed-bed'){
+  for(let i=0;i<7;i++){const a=i*Math.PI*2/7;blade(Math.cos(a)*.09,Math.sin(a)*.09,a,.85+(i%3)*.18,.025,.06);}
+ }else{
+  for(let stem=0;stem<3;stem++){const a=stem*Math.PI*2/3,x=Math.cos(a)*.10,z=Math.sin(a)*.10;blade(x,z,a,.38,.012,.015);for(let p=0;p<7;p++){const q=p*Math.PI*2/7;leafCluster(x+Math.cos(q)*.035,.36,z+Math.sin(q)*.035,q,.13,.035);}}
+ }
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.setIndex(indices);g.computeVertexNormals();return g;
+}
+function buildNativeGroundFlora(){
+ let seed=672931;const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
+ const dummy=new THREE.Object3D(),tint=new THREE.Color();
+ const meshes=nativeFloraSpecies.map(spec=>{
+  const geometry=makeNativePlantGeometry(spec.id);
+  const material=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.96,metalness:0,side:THREE.DoubleSide,flatShading:true});
+  const mesh=new THREE.InstancedMesh(geometry,material,spec.count);mesh.name='Native flora: '+spec.id;mesh.count=0;mesh.castShadow=false;mesh.receiveShadow=false;mesh.frustumCulled=true;habitatRoot.add(mesh);return mesh;
+ });
+ let speciesIndex=0,attempt=0,placed=nativeFloraSpecies.map(()=>0);
+ const maxAttempts=76000,attemptsPerFrame=1400;
+ const buildChunk=()=>{
+  const stop=Math.min(maxAttempts,attempt+attemptsPerFrame);
+  for(;attempt<stop&&speciesIndex<nativeFloraSpecies.length;attempt++){
+   const spec=nativeFloraSpecies[speciesIndex];
+   if(placed[speciesIndex]>=spec.count){speciesIndex++;continue;}
+   const angle=rand()*Math.PI*2,radius=180+Math.sqrt(rand())*(habitatRadius-245);
+   const x=Math.cos(angle)*radius,z=Math.sin(angle)*radius;
+   const soil=sampleInnerTerrain(x,z);
+   if(soil.height<spec.minHeight||soil.height>spec.maxHeight||soil.moisture<spec.minMoisture||soil.moisture>spec.maxMoisture)continue;
+   const shorelineWarp=Math.sin(x*.012+Math.sin(z*.009)*1.4)*1.05+Math.sin(z*.021-x*.008)*.48+Math.sin(x*.043+z*.037)*.16;
+   const shoreDistance=Math.max(0,soil.height-INNER_WATER_LEVEL+shorelineWarp);
+   if(soil.height<INNER_WATER_LEVEL+1.8||shoreDistance< (spec.id==='reed-bed'?0.2:2.8))continue;
+   const patch=noise(x*spec.patch+31,z*spec.patch-57);
+   if(patch<.22||rand()>.48+THREE.MathUtils.smoothstep(patch,.22,.82)*.48)continue;
+   if(spec.id==='reed-bed'&&shoreDistance>18)continue;
+   if(spec.id!=='reed-bed'&&shoreDistance<5&&soil.moisture<.5)continue;
+   const scale=spec.height*(.72+rand()*.58),yaw=rand()*Math.PI*2;
+   dummy.position.set(x,innerTerrainMeshHeightAt(x,z)+.035,z);dummy.rotation.set((rand()-.5)*.12,yaw,(rand()-.5)*.12);dummy.scale.setScalar(scale);dummy.updateMatrix();
+   const index=placed[speciesIndex];meshes[speciesIndex].setMatrixAt(index,dummy.matrix);
+   tint.setHex(spec.color);tint.offsetHSL((rand()-.5)*.035,(rand()-.5)*.10,(rand()-.5)*.10);meshes[speciesIndex].setColorAt(index,tint);
+   placed[speciesIndex]++;
+  }
+  if(speciesIndex<nativeFloraSpecies.length&&attempt<maxAttempts)requestAnimationFrame(buildChunk);
+  else{
+   for(let i=0;i<meshes.length;i++){meshes[i].count=placed[i];meshes[i].instanceMatrix.needsUpdate=true;if(meshes[i].instanceColor)meshes[i].instanceColor.needsUpdate=true;meshes[i].computeBoundingSphere();}
+   console.info('Native ground flora ready:',nativeFloraSpecies.map((v,i)=>({species:v.id,instances:placed[i]})));
+  }
+ };
+ requestAnimationFrame(buildChunk);
+}
+buildNativeGroundFlora();
 })(), 'النباتات والأشجار', false);
 
 // Fine ground details: small authored GLB props add scale and close-up life without
