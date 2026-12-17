@@ -611,7 +611,7 @@ const worldModelQueue=[],worldModelCache=new Map(),worldModelLoadStats={requeste
 // The Worker keeps the GitLab token secret and caches model responses at the edge.
 // Expected layout: <worker-base>/models/<filename>.glb
 const WORLD_ASSET_BASE_URL='https://dry-dawn-9b6astorm-world-assets.m45634061.workers.dev';
-function worldModelAssetUrl(file){const base=WORLD_ASSET_BASE_URL.trim().replace(/\\/+$/,'');return base?base+'/models/'+encodeURIComponent(file):'./models/'+file;}
+function worldModelAssetUrl(file){const base=WORLD_ASSET_BASE_URL.trim().replace(/\/+$/,'');return base?base+'/models/'+encodeURIComponent(file):'./models/'+file;}
 function loadWorldModel(file,label){
  if(worldModelCache.has(file))return worldModelCache.get(file);
  worldModelLoadStats.requested++;
