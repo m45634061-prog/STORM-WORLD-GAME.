@@ -1440,12 +1440,11 @@ function ecoBuildModel(kind){
   for(let n=0;n<a.count;n++){o.p.push(a.getX(n),a.getY(n),a.getZ(n));o.c.push(col.r,col.g,col.b);}
   if(idx)for(let n=0;n<idx.length;n++)o.i.push(off+idx[n]);else for(let n=0;n<a.count;n+=3)o.i.push(off+n,off+n+1,off+n+2);
  };
- const trunk=new THREE.CylinderGeometry(.16,.26,5.4,7,2),blob=new THREE.IcosahedronGeometry(1,1),cone=new THREE.ConeGeometry(1,1,7,2),leaf=new THREE.ConeGeometry(.17,1.15,5,1),stem=new THREE.CylinderGeometry(.018,.035,.7,5),petal=new THREE.SphereGeometry(.18,7,5),rock=new THREE.IcosahedronGeometry(1,1);
+ const trunk=new THREE.CylinderGeometry(.16,.26,5.4,12,3),blob=new THREE.SphereGeometry(1,14,10),cone=new THREE.ConeGeometry(1,1,12,3),leaf=new THREE.ConeGeometry(.17,1.15,9,2),stem=new THREE.CylinderGeometry(.018,.035,.7,8,2),petal=new THREE.SphereGeometry(.18,10,8),rock=new THREE.SphereGeometry(1,12,9),branch=new THREE.CylinderGeometry(.045,.12,2.05,9,2);
  const blade=(()=>{const p=[],ix=[];for(let j=0;j<=6;j++){const t=j/6,w=.105*Math.pow(1-t,.82)+.001,bend=Math.sin(t*Math.PI)*.105; p.push(bend-w,t*1.25,0,bend+w,t*1.25,0);if(j<6){const k=j*2;ix.push(k,k+1,k+2,k+1,k+3,k+2);}}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setIndex(ix);g.computeVertexNormals();return g;})();
  if(kind==='broadleaf'||kind==='willow'||kind==='fruit'){
   add(trunk,0x765039,0,2.7,0,1,1,1);
-  const branch=new THREE.CylinderGeometry(.045,.12,2.05,5,1);
-  for(let n=0;n<6;n++){
+    for(let n=0;n<6;n++){
    const a=n*Math.PI/3,dx=Math.cos(a),dz=Math.sin(a);
    add(branch,0x765039,dx*.62,3.65,dz*.62,.82,1,.82,0,0,-dx*.48);
    const crown=kind==='willow'?0x66894c:(n%2?0x527b40:0x668a49);
@@ -1471,24 +1470,24 @@ function ecoBuildModel(kind){
   const bark=kind==='birch'?0xd8d1b9:(kind==='baobab'?0x8a7657:0x765039);
   const crown=kind==='cedar'||kind==='cypress'||kind==='redwood'?0x315b43:(kind==='eucalyptus'?0x78917a:(kind==='cherry'?0x668b4d:(kind==='acacia'?0x71884b:0x527a43)));
   if(kind==='baobab'){
-   add(new THREE.CylinderGeometry(.72,.98,5.5,9,2),bark,0,2.75,0,1,1,1);
+   add(new THREE.CylinderGeometry(.72,.98,5.5,14,4),bark,0,2.75,0,1,1,1);
    for(let n=0;n<7;n++){const a=n*Math.PI*2/7;add(branch,bark,Math.cos(a)*.85,5.15,Math.sin(a)*.85,.9,1.2,.9,0,0,-Math.cos(a)*.5);add(blob,crown,Math.cos(a)*1.15,6.1,Math.sin(a)*1.15,.82,.72,.82);}
   }else if(kind==='redwood'){
-   add(new THREE.CylinderGeometry(.42,.82,10.5,8,3),bark,0,5.25,0,1,1,1);
+   add(new THREE.CylinderGeometry(.42,.82,10.5,14,4),bark,0,5.25,0,1,1,1);
    for(let n=0;n<5;n++){const h=5.8+n*.85;add(cone,crown,0,h,0,1.75-n*.19,2.5,1.55-n*.17);}
   }else if(kind==='cypress'||kind==='cedar'){
-   add(new THREE.CylinderGeometry(.19,.42,7.2,7,2),bark,0,3.6,0,1,1,1);
+   add(new THREE.CylinderGeometry(.19,.42,7.2,12,4),bark,0,3.6,0,1,1,1);
    for(let n=0;n<7;n++){const h=1.55+n*.78,w=(kind==='cypress'?1.12:1.8)-n*(kind==='cypress'?.105:.16);add(cone,n%2?crown:0x426d4b,0,h,0,w,2.25,w*.88);}
   }else if(kind==='acacia'){
    add(trunk,bark,0,2.9,0,.82,1.08,.82);
    for(let n=0;n<5;n++){const a=n*Math.PI*2/5,dx=Math.cos(a),dz=Math.sin(a);add(branch,bark,dx*.75,4.15,dz*.75,.8,1,.8,0,0,-dx*.38);}
    for(let n=0;n<9;n++){const a=n*2.4,r=.7+(n%3)*.55;add(blob,crown,Math.cos(a)*r,5.0+(n%2)*.12,Math.sin(a)*r,.95,.42,.82);}
   }else if(kind==='eucalyptus'){
-   add(new THREE.CylinderGeometry(.24,.43,7.8,7,2),0x9b8b72,0,3.9,0,1,1,1);
+   add(new THREE.CylinderGeometry(.24,.43,7.8,12,4),0x9b8b72,0,3.9,0,1,1,1);
    for(let n=0;n<8;n++){const a=n*2.4,h=4.1+(n%4)*.72;add(branch,bark,Math.cos(a)*.65,h,Math.sin(a)*.65,.7,.9,.7,0,0,-Math.cos(a)*.4);add(blob,crown,Math.cos(a)*1.0,h+.45,Math.sin(a)*1.0,.52,.95,.58);}
   }else{
    const height=kind==='birch'?6.8:5.5,width=kind==='oak'?1.12:.78;
-   add(new THREE.CylinderGeometry(.17,.34,height,7,2),bark,0,height/2,0,1,1,1);
+   add(new THREE.CylinderGeometry(.17,.34,height,12,4),bark,0,height/2,0,1,1,1);
    if(kind==='birch')for(let n=0;n<5;n++)add(new THREE.CylinderGeometry(.025,.035,.18,5),0x514b40,0,.8+n*1.05,.19,1,1,1);
    for(let n=0;n<7;n++){const a=n*Math.PI*2/7,dx=Math.cos(a),dz=Math.sin(a),h=kind==='cherry'?4.6:4.15;add(branch,bark,dx*.55,h,dz*.55,.75,1,.75,0,0,-dx*.43);add(blob,crown,dx*width,h+.95+(n%3)*.2,dz*width,kind==='oak'?1.0:.76,kind==='cherry'?1.0:.86,.82);}
    add(blob,crown,0,kind==='cherry'?5.75:5.35,0,kind==='oak'?1.18:.9,kind==='cherry'?1.05:.9,1);
@@ -1538,7 +1537,7 @@ const ecoSpecies=[
 ];
 const ecoMeshes=[],ecoCounts=ecoSpecies.map(()=>0),ecoDummy=new THREE.Object3D(),ecoTint=new THREE.Color();
 for(const [kind,capacity] of ecoSpecies){
- const mat=new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.9,flatShading:true,side:THREE.DoubleSide});
+ const mat=new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.9,flatShading:false,side:THREE.DoubleSide});
  mat.onBeforeCompile=shader=>{shader.uniforms.uEcoTime={value:0};shader.uniforms.uEcoWind={value:['rock','cliff','cave','coral'].includes(kind)?0:1};ecoWindShaders.push(shader);shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nuniform float uEcoTime;\nuniform float uEcoWind;');shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nfloat ecoFlex=clamp(transformed.y/7.0,0.0,1.0);float ecoPhase=uEcoTime*.72+instanceMatrix[3].x*.017+instanceMatrix[3].z*.019;transformed.x+=ecoFlex*(sin(ecoPhase)+.3*sin(ecoPhase*.43))*.075*uEcoWind;transformed.z+=ecoFlex*cos(ecoPhase*.81)*.052*uEcoWind;');};
  const mesh=new THREE.InstancedMesh(ecoBuildModel(kind),mat,capacity);mesh.name='STORM rebuilt ecosystem / '+kind;mesh.count=0;mesh.frustumCulled=true;mesh.castShadow=false;mesh.receiveShadow=false;habitatRoot.add(mesh);ecoMeshes.push(mesh);
 }
