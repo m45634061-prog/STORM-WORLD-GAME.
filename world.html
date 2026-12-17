@@ -591,6 +591,13 @@ const alonFrame=new THREE.Mesh(new THREE.SphereGeometry(habitatRadius*1.002,6,24
 const forestLoader=new GLTFLoader(),innerTreeModels={},animatedPlants=[],floraModelInfo={};
 // Spatial buckets let visibility and wind updates visit nearby vegetation instead of scanning every plant.
 const FLORA_CELL_SIZE=240,floraSpatialGrid=new Map(),visibleFlora=new Set();
+// Static ecosystem props use their own spatial grid: visibility culling must not feed the wind simulation.
+const ENV_CELL_SIZE=240,environmentSpatialGrid=new Map(),visibleEnvironmentObjects=new Set();
+let lastEnvironmentVisibilityUpdate=-1;
+function environmentCellKey(x,z){return Math.floor(x/ENV_CELL_SIZE)+','+Math.floor(z/ENV_CELL_SIZE);}
+function registerEnvironmentObject(object){const key=environmentCellKey(object.position.x,object.position.z);let bucket=environmentSpatialGrid.get(key);if(!bucket){bucket=new Set();environmentSpatialGrid.set(key,bucket);}bucket.add(object);object.userData.environmentCellKey=key;object.visible=false;}
+function getNearbyEnvironmentObjects(x,z,radius){const found=[];const minX=Math.floor((x-radius)/ENV_CELL_SIZE),maxX=Math.floor((x+radius)/ENV_CELL_SIZE),minZ=Math.floor((z-radius)/ENV_CELL_SIZE),maxZ=Math.floor((z+radius)/ENV_CELL_SIZE);for(let cz=minZ;cz<=maxZ;cz++)for(let cx=minX;cx<=maxX;cx++){const bucket=environmentSpatialGrid.get(cx+','+cz);if(bucket)for(const object of bucket)found.push(object);}return found;}
+
 function floraCellKey(x,z){return Math.floor(x/FLORA_CELL_SIZE)+','+Math.floor(z/FLORA_CELL_SIZE);}
 function registerFloraSpatial(plant){const key=floraCellKey(plant.position.x,plant.position.z);let bucket=floraSpatialGrid.get(key);if(!bucket){bucket=new Set();floraSpatialGrid.set(key,bucket);}bucket.add(plant);plant.userData.floraCellKey=key;}
 function updateFloraSpatialCell(plant){const nextKey=floraCellKey(plant.position.x,plant.position.z);if(nextKey===plant.userData.floraCellKey)return;const previous=floraSpatialGrid.get(plant.userData.floraCellKey);if(previous){previous.delete(plant);if(!previous.size)floraSpatialGrid.delete(plant.userData.floraCellKey);}let next=floraSpatialGrid.get(nextKey);if(!next){next=new Set();floraSpatialGrid.set(nextKey,next);}next.add(plant);plant.userData.floraCellKey=nextKey;}
@@ -760,7 +767,7 @@ trackWorldBuild((async()=>{const assets=await Promise.all(groundDetailFiles.map(
    model.rotation.y=detailRandom()*Math.PI*2;
    model.traverse(node=>{if(node.isMesh){node.castShadow=false;node.receiveShadow=true;}});
    const prop=new THREE.Group();prop.add(model);prop.position.set(x,innerTerrainMeshHeightAt(x,z)+.025,z);
-   prop.rotation.y=detailRandom()*Math.PI*2;habitatRoot.add(prop);placed++;
+   prop.rotation.y=detailRandom()*Math.PI*2;habitatRoot.add(prop);registerEnvironmentObject(prop);placed++;
   }
   await new Promise(resolve=>requestAnimationFrame(resolve));
  }
@@ -864,7 +871,7 @@ trackWorldBuild((async()=>{
    prop.position.set(x,innerTerrainMeshHeightAt(x,z)+.035,z);
    // Point entrances and rock faces toward the downhill side of the local terrain.
    prop.rotation.y=(isCave||isRock)?Math.atan2(-slopeX,-slopeZ):rand()*Math.PI*2;
-   habitatRoot.add(prop);placed++;
+   habitatRoot.add(prop);registerEnvironmentObject(prop);placed++;
    if(isCave)caveSites.push({x,z});
    if(placed%6===0)await new Promise(resolve=>requestAnimationFrame(resolve));
   }
@@ -907,7 +914,7 @@ trackWorldBuild((async()=>{
    model.traverse(node=>{if(node.isMesh){node.castShadow=false;node.receiveShadow=false;}});
    const prop=new THREE.Group();prop.add(model);
    const y=file==='lily-pad.glb'?INNER_WATER_LEVEL+.10:innerTerrainMeshHeightAt(x,z)+.04;
-   prop.position.set(x,y,z);habitatRoot.add(prop);placed++;
+   prop.position.set(x,y,z);habitatRoot.add(prop);registerEnvironmentObject(prop);placed++;
    if(placed===1||placed%7===0)aquaticClusters.push({x,z});
    if(placed%6===0)await new Promise(resolve=>requestAnimationFrame(resolve));
   }
@@ -939,7 +946,7 @@ trackWorldBuild((async()=>{
    model.traverse(node=>{if(node.isMesh){node.castShadow=false;node.receiveShadow=false;}});
    const patch=new THREE.Group();patch.add(model);
    patch.position.set(x,innerTerrainMeshHeightAt(x,z)+.045,z);
-   patch.rotation.y=rand()*Math.PI*2;habitatRoot.add(patch);
+   patch.rotation.y=rand()*Math.PI*2;habitatRoot.add(patch);registerEnvironmentObject(patch);
    wetPatches.push({x,z});wetPlaced++;
    if(wetPlaced%6===0)await new Promise(resolve=>requestAnimationFrame(resolve));
   }
@@ -1151,7 +1158,7 @@ trackWorldBuild((async()=>{const assets=await Promise.all(underwaterFiles.map(([
    group.add(model);
    group.position.set(x,innerTerrainMeshHeightAt(x,z)+.035,z);
    group.rotation.y=rand()*Math.PI*2;
-   habitatRoot.add(group);
+   habitatRoot.add(group);registerEnvironmentObject(group);
    occupied.push({x,z,spacing});
    placed++;
    // Seed anchors from the first brain-coral placements; later coral species fill these gardens.
@@ -1216,6 +1223,17 @@ function updateFloraVisibility(time){
  for(const plant of getNearbyFlora(px,pz,540)){
   const dx=plant.position.x-px,dz=plant.position.z-pz;
   if(dx*dx+dz*dz<rangeSq){plant.visible=true;visibleFlora.add(plant);}
+ }
+}
+function updateEnvironmentVisibility(time){
+ if(time-lastEnvironmentVisibilityUpdate<.30)return;
+ lastEnvironmentVisibilityUpdate=time;
+ const px=astronaut.position.x,pz=astronaut.position.z,range=720,rangeSq=range*range;
+ for(const object of visibleEnvironmentObjects)object.visible=false;
+ visibleEnvironmentObjects.clear();
+ for(const object of getNearbyEnvironmentObjects(px,pz,range)){
+  const dx=object.position.x-px,dz=object.position.z-pz;
+  if(dx*dx+dz*dz<rangeSq){object.visible=true;visibleEnvironmentObjects.add(object);}
  }
 }
 function updateWindAnimation(time){
@@ -1663,11 +1681,12 @@ function tuneRenderResolution(now){resolutionState.frames++;const elapsed=now-re
 let lastConstellationCull=0;
 // Optional diagnostics: open world.html?debugPerformance=1 to inspect renderer and GLB pressure.
 const worldPerfDebug=new URLSearchParams(location.search).has('debugPerformance');let lastWorldPerfLog=0;
-function animate(){requestAnimationFrame(animate);const frameNow=performance.now();tuneRenderResolution(frameNow);if(worldPerfDebug&&frameNow-lastWorldPerfLog>=5000){lastWorldPerfLog=frameNow;const info=renderer.info;console.info('[STORM WORLD performance]',{drawCalls:info.render.calls,triangles:info.render.triangles,geometries:info.memory.geometries,textures:info.memory.textures,loadedModelCache:worldModelCache.size,requestedModelLoads:worldModelLoadStats.requested,successfulModelLoads:worldModelLoadStats.loaded,failedModelLoads:worldModelLoadStats.failed,floraSpatialCells:floraSpatialGrid.size,floraIndexed:floraSpatialGrid.size?Array.from(floraSpatialGrid.values()).reduce((total,bucket)=>total+bucket.size,0):0,nearbyVisibleFlora:visibleFlora.size,averageModelLoadMs:worldModelLoadStats.loaded+worldModelLoadStats.failed?Math.round(worldModelLoadStats.totalLoadMs/(worldModelLoadStats.loaded+worldModelLoadStats.failed)):0,pendingModelLoads:worldModelQueue.length,activeModelLoads:activeWorldModelLoads,renderScale:resolutionState.scale});}const dt=Math.min(timer.getDelta(),.05),state=clock.update(dt);const storm=weather.update(dt,state);skyStats?.updateStarAnimation?.(clock.elapsed);for(const wm of waterMaterials){wm.uniforms.uTime.value=clock.elapsed;if(wm.uniforms.uCamera)wm.uniforms.uCamera.value.copy(camera.position);if(wm.uniforms.uCamPos)wm.uniforms.uCamPos.value.copy(camera.position);}crystalWaterNormal.offset.x=(clock.elapsed*.16)%1;crystalWaterNormal.offset.y=(clock.elapsed*.12)%1;const lakeShader=innerWaterMaterial.userData.lakeShader;if(lakeShader){lakeShader.uniforms.uLakeTime.value=clock.elapsed;const gh=clock.gameHour;const night=THREE.MathUtils.clamp(1-THREE.MathUtils.smoothstep(gh,5,8)+THREE.MathUtils.smoothstep(gh,17,20),0,1);lakeShader.uniforms.uLakeNight.value=night;}
+function animate(){requestAnimationFrame(animate);const frameNow=performance.now();tuneRenderResolution(frameNow);if(worldPerfDebug&&frameNow-lastWorldPerfLog>=5000){lastWorldPerfLog=frameNow;const info=renderer.info;console.info('[STORM WORLD performance]',{drawCalls:info.render.calls,triangles:info.render.triangles,geometries:info.memory.geometries,textures:info.memory.textures,loadedModelCache:worldModelCache.size,requestedModelLoads:worldModelLoadStats.requested,successfulModelLoads:worldModelLoadStats.loaded,failedModelLoads:worldModelLoadStats.failed,floraSpatialCells:floraSpatialGrid.size,floraIndexed:floraSpatialGrid.size?Array.from(floraSpatialGrid.values()).reduce((total,bucket)=>total+bucket.size,0):0,nearbyVisibleFlora:visibleFlora.size,environmentSpatialCells:environmentSpatialGrid.size,nearbyVisibleEnvironment:visibleEnvironmentObjects.size,averageModelLoadMs:worldModelLoadStats.loaded+worldModelLoadStats.failed?Math.round(worldModelLoadStats.totalLoadMs/(worldModelLoadStats.loaded+worldModelLoadStats.failed)):0,pendingModelLoads:worldModelQueue.length,activeModelLoads:activeWorldModelLoads,renderScale:resolutionState.scale});}const dt=Math.min(timer.getDelta(),.05),state=clock.update(dt);const storm=weather.update(dt,state);skyStats?.updateStarAnimation?.(clock.elapsed);for(const wm of waterMaterials){wm.uniforms.uTime.value=clock.elapsed;if(wm.uniforms.uCamera)wm.uniforms.uCamera.value.copy(camera.position);if(wm.uniforms.uCamPos)wm.uniforms.uCamPos.value.copy(camera.position);}crystalWaterNormal.offset.x=(clock.elapsed*.16)%1;crystalWaterNormal.offset.y=(clock.elapsed*.12)%1;const lakeShader=innerWaterMaterial.userData.lakeShader;if(lakeShader){lakeShader.uniforms.uLakeTime.value=clock.elapsed;const gh=clock.gameHour;const night=THREE.MathUtils.clamp(1-THREE.MathUtils.smoothstep(gh,5,8)+THREE.MathUtils.smoothstep(gh,17,20),0,1);lakeShader.uniforms.uLakeNight.value=night;}
 for(const material of flowerWindMaterials){const flowerShader=material.userData.flowerShader;if(flowerShader)flowerShader.uniforms.uFlowerTime.value=clock.elapsed;}const grassShader=grassMaterial.userData.grassShader;if(grassShader){grassShader.uniforms.uGrassTime.value=clock.elapsed;grassShader.uniforms.uGrassPlayerXZ.value.set(astronaut.position.x,astronaut.position.z);}
 if(Math.hypot(astronaut.position.x-grassCenterX,astronaut.position.z-grassCenterZ)>240)refreshGrassField(astronaut.position.x,astronaut.position.z);
 if(Math.hypot(astronaut.position.x-clutterCenterX,astronaut.position.z-clutterCenterZ)>320)refreshGroundClutter(astronaut.position.x,astronaut.position.z);// Keep the close-up grass field stable; the world-wide grass layer covers distant terrain.
 updateFloraVisibility(clock.elapsed);
+updateEnvironmentVisibility(clock.elapsed);
 updateWindAnimation(clock.elapsed);
 if(Math.floor(clock.elapsed/10)!==Math.floor((clock.elapsed-dt)/10)){try{localStorage.setItem(KEY,JSON.stringify({elapsed:clock.elapsed,savedAt:Date.now()}));}catch(e){}}
 if(buildMode){buildRaycaster.setFromCamera(buildCenter,camera);const buildingOnHabitat=Math.hypot(astronaut.position.x,astronaut.position.z)<habitatRadius-12;const buildSurface=buildingOnHabitat?habitatGround:ground;const hit=buildRaycaster.intersectObject(buildSurface,false)[0];if(hit){const gx=Math.round(hit.point.x/12)*12,gz=Math.round(hit.point.z/12)*12;const offsets=[.5,3,6];const terrainY=buildingOnHabitat?baseLevel+.16+innerTerrainMeshHeightAt(gx,gz):surfaceHeightAt(gx,gz);buildGhost.position.set(gx,terrainY+offsets[buildType-1],gz);buildGhost.visible=true;}else buildGhost.visible=false;}
