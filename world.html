@@ -757,7 +757,7 @@ const placeFloraChunk=()=>{
   swing.traverse(node=>{if(node.isMesh){node.castShadow=false;node.receiveShadow=false;}});
   plant.add(swing);
  }
- plant.userData.windOffset=floraRandom()*10;plant.userData.windStiffness=file.includes('tumbleweed')?.12:file.includes('dead-tree')||file.includes('palm')?.018:.045;plant.userData.isTumbleweed=file.includes('tumbleweed');
+ plant.userData.windOffset=floraRandom()*Math.PI*2;plant.userData.windStiffness=file.includes('tumbleweed')?.12:file.includes('dead-tree')?.012:file.includes('palm')?.014:.028;plant.userData.baseRotationX=plant.rotation.x;plant.userData.baseRotationZ=plant.rotation.z;plant.userData.windPhase=floraRandom()*Math.PI*2;plant.userData.isTumbleweed=file.includes('tumbleweed');
  if(plant.userData.isTumbleweed){const direction=floraRandom()*Math.PI*2;plant.userData.rollDirection=new THREE.Vector3(Math.sin(direction),0,Math.cos(direction));plant.userData.rollSpeed=2.2+floraRandom()*2.4;plant.userData.rollModel=model;plant.userData.rollRadius=Math.max(targetHeight*.42,1.5);plant.rotation.y=direction;}
  habitatRoot.add(plant);animatedPlants.push(plant);registerFloraSpatial(plant);placed++;floraPlaced=placed;
  }
@@ -1321,8 +1321,7 @@ function updateEnvironmentVisibility(time){
  }
 }
 function updateWindAnimation(time){
- // Animate only nearby vegetation at roughly 8 Hz; distant trees remain static.
- if(time-lastWindUpdate<.18)return;
+ // Evaluate wind continuously with the render loop to avoid visible robotic stepping.
  const dt=lastWindUpdate<0?0:Math.min(time-lastWindUpdate,.15);lastWindUpdate=time;
  const px=astronaut.position.x,pz=astronaut.position.z,rangeSq=250*250;
  for(const plant of getNearbyFlora(px,pz,250)){
@@ -1347,14 +1346,16 @@ function updateWindAnimation(time){
    const windTilt=new THREE.Quaternion().setFromEuler(new THREE.Euler(swayX,0,swayZ,'XYZ'));
    plant.quaternion.copy(plant.userData.baseQuaternion).multiply(windTilt);
   }else{
-   // Layer a slow planetary breeze over faster, softer gusts; each plant keeps its own phase.
-   const gustWave=.5+.5*Math.sin(time*.43+offset*.37);
-   const gustEnvelope=.68+.32*gustWave;
-   const fastSway=Math.sin(time*1.55+offset);
-   const slowSway=Math.sin(time*.58+offset*1.71);
-   const windLean=windDirection.x*.32;
-   plant.rotation.z=(fastSway*.68+slowSway*.32+windLean)*strength*gustEnvelope;
-   plant.rotation.x=(Math.cos(time*1.19+offset*.83)*.72+Math.sin(time*.49+offset)*.28)*strength*.58*gustEnvelope;
+   // Slow layered breeze with independent phases; no sharp, synchronized oscillation.
+   const phase=plant.userData.windPhase||offset;
+   const broadGust=.5+.5*Math.sin(time*.24+phase*.31);
+   const softPulse=Math.sin(time*.67+phase)*.22+Math.sin(time*.39+phase*1.73)*.13;
+   const gustEnvelope=.72+.28*broadGust;
+   const mainSway=Math.sin(time*.34+phase*.83);
+   const secondarySway=Math.sin(time*.82+phase*1.37);
+   const windLean=windDirection.x*.12;
+   plant.rotation.z=plant.userData.baseRotationZ+(mainSway*.72+secondarySway*.12+softPulse*.16+windLean)*strength*gustEnvelope;
+   plant.rotation.x=plant.userData.baseRotationX+(Math.cos(time*.29+phase*.67)*.72+Math.sin(time*.71+phase*1.11)*.10)*strength*.34*gustEnvelope;
   }
  }
 }
