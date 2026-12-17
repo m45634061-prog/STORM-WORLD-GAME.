@@ -12,6 +12,8 @@ permissions:
 
 jobs:
   optimize-textures:
+    # Prevent the optimizer's own commit from triggering an endless optimization loop.
+    if: github.actor != 'github-actions[bot]'
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
