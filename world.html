@@ -421,8 +421,8 @@ const shellCrown=new THREE.Mesh(new THREE.SphereGeometry(10,20,12),new THREE.Mes
 // THE YELLOW SHELL: continuous procedural terrain and climate-based flora.
 const habitatRoot=new THREE.Group();habitatRoot.position.set(0,baseLevel+.16,0);scene.add(habitatRoot);
 const INNER_COLORS={
- grass:new THREE.Color(0x477333),
- savanna:new THREE.Color(0x568d3d),desert:new THREE.Color(0x806044),
+ grass:new THREE.Color(0x416b32),
+ savanna:new THREE.Color(0x667b42),desert:new THREE.Color(0x806044),
  rock:new THREE.Color(0x6e6a66)
 };
 function pseudoNoise(x,z){return (Math.sin(x*.015)*Math.cos(z*.015)+Math.sin((x+z)*.008))*.5;}
@@ -457,8 +457,11 @@ function sampleInnerTerrain(x,z){
  // A continuous deep-green meadow base prevents sandy pinholes between grass blades.
  if(height>INNER_WATER_LEVEL+10&&moisture>.48&&height<18){
   const lush=THREE.MathUtils.smoothstep(moisture,.48,.82);
-  color.lerp(new THREE.Color(0x527d38),.78+.18*lush);
+  color.lerp(new THREE.Color(0x456d32),.46+.20*lush);
  }
+ // Shader-inspired natural ground variation: subtle moss, darker soil flecks and sunlit patches.
+ const groundMottle=(noise(x*.034+113,z*.034-57)-.5)*.105+(noise(x*.010-29,z*.010+83)-.5)*.12+(Math.sin(x*.021+Math.sin(z*.017)*1.7)*Math.cos(z*.026-x*.013)-.5)*.035;
+ color.multiplyScalar(THREE.MathUtils.clamp(1+groundMottle,.84,1.14));
  // Organic lake-bank transition: layered low-frequency noise breaks up any geometric-looking color edge.
  if(height>INNER_WATER_LEVEL-1.8){
   const shorelineWarp=
@@ -505,11 +508,14 @@ for(let iz=0;iz<innerSegments;iz++)for(let ix=0;ix<innerSegments;ix++){
  // removed valid edge triangles and left walkable-looking holes in the ground mesh.
  if(Math.hypot(cx,cz)<habitatRadius)innerIndices.push(a,c,b,b,c,d);
 }
-const innerGeometry=new THREE.BufferGeometry();
+const innerGeometry=new THREE.BufferGeometry(),innerGroundUV=[];
+for(let i=0;i<innerPositions.length;i+=3)innerGroundUV.push(innerPositions[i]/48,innerPositions[i+2]/48);
 innerGeometry.setAttribute('position',new THREE.Float32BufferAttribute(innerPositions,3));
 innerGeometry.setAttribute('color',new THREE.Float32BufferAttribute(innerColors,3));
+innerGeometry.setAttribute('uv',new THREE.Float32BufferAttribute(innerGroundUV,2));
 innerGeometry.setIndex(innerIndices);innerGeometry.computeVertexNormals();
-const habitatGround=new THREE.Mesh(innerGeometry,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,metalness:0,emissive:0x211d12,emissiveIntensity:.22}));
+const habitatGroundMaterial=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.91,metalness:0,bumpMap:soilBump,bumpScale:.58,emissive:0x090d06,emissiveIntensity:.10});
+const habitatGround=new THREE.Mesh(innerGeometry,habitatGroundMaterial);
 habitatGround.receiveShadow=true;habitatRoot.add(habitatGround);
 // Sample the exact triangulated ground mesh, not the higher-resolution procedural height function.
 // Grass placed from the raw height sampler could end up underneath the rendered terrain between grid vertices.
