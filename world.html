@@ -27,7 +27,7 @@ const worldBuildTasks=[];function trackWorldBuild(task,label,blocking=true){cons
 function updateLoadingLabel(label){$('loading').textContent='جاري تجهيز العالم: '+label+'...';}
 addEventListener('error',e=>{$('error').style.display='block';$('error').textContent='خطأ في عالم السطح: '+e.message;});
 addEventListener('unhandledrejection',e=>{$('error').style.display='block';$('error').textContent='تعذّر تحميل مكوّن: '+(e.reason?.message||e.reason);});
-const renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance',logarithmicDepthBuffer:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.0));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.06;renderer.shadowMap.enabled=false;document.body.appendChild(renderer.domElement);
+const renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance',logarithmicDepthBuffer:true});renderer.setPixelRatio(Math.min(devicePixelRatio,0.85));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.06;renderer.shadowMap.enabled=false;document.body.appendChild(renderer.domElement);
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x302538);scene.fog=new THREE.FogExp2(0x49303e,.000009);
 const camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,1,4000000);
 
@@ -1441,7 +1441,7 @@ function ecoBuildModel(kind){
   if(idx)for(let n=0;n<idx.length;n++)o.i.push(off+idx[n]);else for(let n=0;n<a.count;n+=3)o.i.push(off+n,off+n+1,off+n+2);
  };
  const trunk=new THREE.CylinderGeometry(.16,.26,5.4,12,3),blob=new THREE.SphereGeometry(1,14,10),cone=new THREE.ConeGeometry(1,1,12,3),leaf=new THREE.ConeGeometry(.17,1.15,9,2),stem=new THREE.CylinderGeometry(.018,.035,.7,8,2),petal=new THREE.SphereGeometry(.18,10,8),rock=new THREE.SphereGeometry(1,12,9),branch=new THREE.CylinderGeometry(.045,.12,2.05,9,2);
- const blade=(()=>{const p=[],ix=[];for(let j=0;j<=6;j++){const t=j/6,w=.105*Math.pow(1-t,.82)+.001,bend=Math.sin(t*Math.PI)*.105; p.push(bend-w,t*1.25,0,bend+w,t*1.25,0);if(j<6){const k=j*2;ix.push(k,k+1,k+2,k+1,k+3,k+2);}}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setIndex(ix);g.computeVertexNormals();return g;})();
+ const blade=(()=>{const p=[],ix=[];for(let j=0;j<=4;j++){const t=j/4,w=.105*Math.pow(1-t,.82)+.001,bend=Math.sin(t*Math.PI)*.105; p.push(bend-w,t*1.25,0,bend+w,t*1.25,0);if(j<6){const k=j*2;ix.push(k,k+1,k+2,k+1,k+3,k+2);}}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setIndex(ix);g.computeVertexNormals();return g;})();
  if(kind==='broadleaf'||kind==='willow'||kind==='fruit'){
   add(trunk,0x765039,0,2.7,0,1,1,1);
     for(let n=0;n<6;n++){
@@ -2079,8 +2079,8 @@ document.addEventListener('keydown',e=>{if(['KeyW','KeyA','KeyS','KeyD','KeyB','
 document.addEventListener('keyup',e=>keys.delete(e.code));
 window.addEventListener('blur',()=>keys.clear());document.addEventListener('visibilitychange',()=>{if(document.hidden)keys.clear();});
 $('rocket').addEventListener('click',()=>{if(launchState||gameOver)return;$('rocket').disabled=true;$('rocket').textContent='🚀 الصاروخ يغادر الغلاف الجوي...';launchVehicle.visible=true;launchFlame.visible=true;launchState={elapsed:0,startY:launchVehicle.position.y,baseFog:scene.fog.density};if(document.pointerLockElement===renderer.domElement)document.exitPointerLock();});
-const nativePixelRatio=Math.min(devicePixelRatio,1),resolutionState={scale:1,started:performance.now(),frames:0};
-function tuneRenderResolution(now){resolutionState.frames++;const elapsed=now-resolutionState.started;if(elapsed<1800)return;const averageFrameMs=elapsed/resolutionState.frames;let next=resolutionState.scale;if(averageFrameMs>20.5)next=Math.max(.68,next-.08);else if(averageFrameMs<16.2)next=Math.min(1,next+.04);if(next!==resolutionState.scale){resolutionState.scale=next;renderer.setPixelRatio(nativePixelRatio*next);renderer.setSize(innerWidth,innerHeight,false);console.info('Adaptive render scale:',next.toFixed(2),'average frame ms:',averageFrameMs.toFixed(1));}resolutionState.started=now;resolutionState.frames=0;}
+const nativePixelRatio=Math.min(devicePixelRatio,0.85),resolutionState={scale:1,started:performance.now(),frames:0};
+function tuneRenderResolution(now){resolutionState.frames++;const elapsed=now-resolutionState.started;if(elapsed<900)return;const averageFrameMs=elapsed/resolutionState.frames;let next=resolutionState.scale;if(averageFrameMs>19)next=Math.max(.55,next-.10);else if(averageFrameMs<15)next=Math.min(1,next+.025);if(next!==resolutionState.scale){resolutionState.scale=next;renderer.setPixelRatio(nativePixelRatio*next);renderer.setSize(innerWidth,innerHeight,false);console.info('Adaptive render scale:',next.toFixed(2),'average frame ms:',averageFrameMs.toFixed(1));}resolutionState.started=now;resolutionState.frames=0;}
 let lastConstellationCull=0;
 // Optional diagnostics: open world.html?debugPerformance=1 to inspect renderer and GLB pressure.
 const worldPerfDebug=new URLSearchParams(location.search).has('debugPerformance');const worldFrameStats={last:0,frames:0,intervalStart:performance.now(),frameGapTotal:0,frameGapMax:0};
