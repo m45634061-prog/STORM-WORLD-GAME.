@@ -1752,7 +1752,7 @@ const suit=new THREE.MeshStandardMaterial({color:0xd8ddd9,roughness:.48,metalnes
 const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.42,.72,5,10),suit);torso.position.y=1.22;astronaut.add(torso);
 const helmet=new THREE.Mesh(new THREE.SphereGeometry(.36,20,16),dark);helmet.position.y=1.98;astronaut.add(helmet);
 const visor=new THREE.Mesh(new THREE.SphereGeometry(.27,16,12),new THREE.MeshStandardMaterial({color:0x397b91,metalness:.6,roughness:.16,emissive:0x08212b}));visor.scale.set(1,.78,.55);visor.position.set(0,2,-.22);astronaut.add(visor);
-for(const side of [-1,1]){const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.14,.55,4,8),suit);leg.position.set(side*.19,.43,0);astronaut.add(leg);const boot=new THREE.Mesh(new THREE.BoxGeometry(.3,.16,.42),dark);boot.position.set(side*.19,.12,-.06);astronaut.add(boot);const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.12,.54,4,8),suit);arm.position.set(side*.49,1.25,0);arm.rotation.z=side*.12;astronaut.add(arm);const shoulder=new THREE.Mesh(new THREE.SphereGeometry(.15,10,8),gold);shoulder.position.set(side*.48,1.58,0);astronaut.add(shoulder);}
+const astronautLegs=[],astronautArms=[];for(const side of [-1,1]){const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.14,.55,4,8),suit);leg.position.set(side*.19,.43,0);astronaut.add(leg);astronautLegs.push({mesh:leg,side});const boot=new THREE.Mesh(new THREE.BoxGeometry(.3,.16,.42),dark);boot.position.set(side*.19,.12,-.06);astronaut.add(boot);const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.12,.54,4,8),suit);arm.position.set(side*.49,1.25,0);arm.rotation.z=side*.12;astronaut.add(arm);astronautArms.push({mesh:arm,side,rest:arm.rotation.x});const shoulder=new THREE.Mesh(new THREE.SphereGeometry(.15,10,8),gold);shoulder.position.set(side*.48,1.58,0);astronaut.add(shoulder);}
 const keys=new Set();let yaw=0,pitch=.12,vy=0,onGround=true;const playerVelocity=new THREE.Vector3();const windVelocity=new THREE.Vector3(),windDirection=new THREE.Vector3(.72,0,.69).normalize();let playerHealth=100,lifeBank=3,damageAccumulator=0,gameOver=false;
 function placePlayerAtSpawn(){astronaut.position.set(0,worldFloorAt(0,0)+.05,0);vy=0;onGround=true;playerVelocity.set(0,0,0);windVelocity.set(0,0,0);}
 placePlayerAtSpawn();
@@ -2130,9 +2130,11 @@ camera.getWorldDirection(forward);forward.y=0;forward.normalize();right.crossVec
 if(keys.has('KeyW')||keys.has('ArrowUp'))move.add(forward);if(keys.has('KeyS')||keys.has('ArrowDown'))move.sub(forward);if(keys.has('KeyD')||keys.has('ArrowRight'))move.add(right);if(keys.has('KeyA')||keys.has('ArrowLeft'))move.sub(right);
 if(move.lengthSq()>0)move.normalize();
 if(!gameOver){
- playerVelocity.x+=(move.x*maxMoveSpeed-playerVelocity.x)*(1-Math.exp(-14*dt));playerVelocity.z+=(move.z*maxMoveSpeed-playerVelocity.z)*(1-Math.exp(-14*dt));
+ const hasMoveInput=move.lengthSq()>0,acceleration=hasMoveInput?20:17;
+ const response=1-Math.exp(-acceleration*dt);
+ playerVelocity.x+=(move.x*maxMoveSpeed-playerVelocity.x)*response;playerVelocity.z+=(move.z*maxMoveSpeed-playerVelocity.z)*response;
  astronaut.position.x+=playerVelocity.x*dt;astronaut.position.z+=playerVelocity.z*dt;
- if(playerVelocity.lengthSq()>.5){const desiredFacing=Math.atan2(playerVelocity.x,playerVelocity.z);let turn=THREE.MathUtils.euclideanModulo(desiredFacing-astronaut.rotation.y+Math.PI,Math.PI*2)-Math.PI;astronaut.rotation.y+=turn*(1-Math.exp(-12*dt));}
+ if(playerVelocity.lengthSq()>.20){const desiredFacing=Math.atan2(playerVelocity.x,playerVelocity.z);let turn=THREE.MathUtils.euclideanModulo(desiredFacing-astronaut.rotation.y+Math.PI,Math.PI*2)-Math.PI;astronaut.rotation.y+=turn*(1-Math.exp(-17*dt));}
 }else{playerVelocity.set(0,0,0);vy=0;}
 astronaut.position.x=THREE.MathUtils.clamp(astronaut.position.x,-HALF_X+30,HALF_X-30);astronaut.position.z=THREE.MathUtils.clamp(astronaut.position.z,-HALF_Z+30,HALF_Z-30);
 resolveSolidCollisions();
@@ -2148,11 +2150,18 @@ if(inWater){
  if(astronaut.position.y>swimCeiling){astronaut.position.y=swimCeiling;vy=Math.min(0,vy);}
  onGround=false;
 }else{
- if(!gameOver&&keys.has('Space')&&onGround){vy=13;onGround=false;}
- vy-=24*dt;astronaut.position.y+=vy*dt;
+ if(!gameOver&&keys.has('Space')&&onGround){vy=15.2;onGround=false;}
+ vy-=25.5*dt;astronaut.position.y+=vy*dt;
  if(vy<=0&&astronaut.position.y<=floor+.08){astronaut.position.y=floor;vy=0;onGround=true;}
 }
 
+const horizontalSpeed=Math.hypot(playerVelocity.x,playerVelocity.z),moveBlend=THREE.MathUtils.clamp(horizontalSpeed/22,0,1),walkPhase=clock.elapsed*(5.8+moveBlend*3.2),airBlend=inWater?0:THREE.MathUtils.clamp(Math.abs(vy)/15,0,1);
+const legSwing=Math.sin(walkPhase)*.48*moveBlend,armSwing=Math.sin(walkPhase+Math.PI)*.30*moveBlend;
+for(const part of astronautLegs)part.mesh.rotation.x=legSwing*part.side;
+for(const part of astronautArms)part.mesh.rotation.x=armSwing*part.side;
+torso.position.y=1.22+(onGround?Math.abs(Math.sin(walkPhase*2))*.045*moveBlend:0);
+torso.rotation.z=THREE.MathUtils.clamp(-playerVelocity.x*.003,-.12,.12);
+helmet.position.y=1.98+(onGround?Math.abs(Math.sin(walkPhase*2))*.035*moveBlend:0);
 if(launchState){launchState.elapsed+=dt;const t=launchState.elapsed;launchVehicle.position.y=launchState.startY+34*t+42*t*t;launchVehicle.rotation.y+=dt*.22;launchFlame.scale.setScalar(.9+Math.random()*.35);scene.fog.density=Math.min(.0011,launchState.baseFog+t*.00022);const chase=new THREE.Vector3(launchVehicle.position.x,launchVehicle.position.y-55,launchVehicle.position.z+125);camera.position.lerp(chase,1-Math.exp(-dt*2.8));camera.lookAt(launchVehicle.position.x,launchVehicle.position.y+8,launchVehicle.position.z);if(t>=5){try{localStorage.setItem(KEY,JSON.stringify({elapsed:clock.elapsed,savedAt:Date.now()}));localStorage.setItem('storm-world-launch-v1',JSON.stringify({elapsed:clock.elapsed,player:{x:astronaut.position.x,z:astronaut.position.z,yaw}}));}catch(e){}location.href='./tempestas-4.html?launch=1';launchState=null;}}
 // Match the actual orbital scene: the planet spins once per gameplay day and its moon follows the same tilted lunarOrbit.
 const daySeconds=20*60,monthSeconds=TEMPESTAS_4_CONFIG.timeModel.lunarMonthDays*daySeconds,planetSpin=clock.elapsed*(Math.PI*2/daySeconds),lunarAngle=clock.elapsed*(Math.PI*2/monthSeconds);
