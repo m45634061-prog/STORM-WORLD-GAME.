@@ -1467,6 +1467,33 @@ function ecoBuildModel(kind){
   }
  }else if(kind==='palm'){
   add(trunk,0x9a7048,0,3.3,0,.6,1.25,.6,.04,0,.08);for(let n=0;n<9;n++){const a=n*Math.PI*2/9;add(leaf,0x4b8248,Math.cos(a)*1.1,6.4,Math.sin(a)*1.1,1,1,1,0,-a,Math.cos(a)*.5);}
+ }else if(['oak','birch','cedar','cypress','acacia','cherry','baobab','eucalyptus','redwood','magnolia'].includes(kind)){
+  const bark=kind==='birch'?0xd8d1b9:(kind==='baobab'?0x8a7657:0x765039);
+  const crown=kind==='cedar'||kind==='cypress'||kind==='redwood'?0x315b43:(kind==='eucalyptus'?0x78917a:(kind==='cherry'?0x668b4d:(kind==='acacia'?0x71884b:0x527a43)));
+  if(kind==='baobab'){
+   add(new THREE.CylinderGeometry(.72,.98,5.5,9,2),bark,0,2.75,0,1,1,1);
+   for(let n=0;n<7;n++){const a=n*Math.PI*2/7;add(branch,bark,Math.cos(a)*.85,5.15,Math.sin(a)*.85,.9,1.2,.9,0,0,-Math.cos(a)*.5);add(blob,crown,Math.cos(a)*1.15,6.1,Math.sin(a)*1.15,.82,.72,.82);}
+  }else if(kind==='redwood'){
+   add(new THREE.CylinderGeometry(.42,.82,10.5,8,3),bark,0,5.25,0,1,1,1);
+   for(let n=0;n<5;n++){const h=5.8+n*.85;add(cone,crown,0,h,0,1.75-n*.19,2.5,1.55-n*.17);}
+  }else if(kind==='cypress'||kind==='cedar'){
+   add(new THREE.CylinderGeometry(.19,.42,7.2,7,2),bark,0,3.6,0,1,1,1);
+   for(let n=0;n<7;n++){const h=1.55+n*.78,w=(kind==='cypress'?1.12:1.8)-n*(kind==='cypress'?.105:.16);add(cone,n%2?crown:0x426d4b,0,h,0,w,2.25,w*.88);}
+  }else if(kind==='acacia'){
+   add(trunk,bark,0,2.9,0,.82,1.08,.82);
+   for(let n=0;n<5;n++){const a=n*Math.PI*2/5,dx=Math.cos(a),dz=Math.sin(a);add(branch,bark,dx*.75,4.15,dz*.75,.8,1,.8,0,0,-dx*.38);}
+   for(let n=0;n<9;n++){const a=n*2.4,r=.7+(n%3)*.55;add(blob,crown,Math.cos(a)*r,5.0+(n%2)*.12,Math.sin(a)*r,.95,.42,.82);}
+  }else if(kind==='eucalyptus'){
+   add(new THREE.CylinderGeometry(.24,.43,7.8,7,2),0x9b8b72,0,3.9,0,1,1,1);
+   for(let n=0;n<8;n++){const a=n*2.4,h=4.1+(n%4)*.72;add(branch,bark,Math.cos(a)*.65,h,Math.sin(a)*.65,.7,.9,.7,0,0,-Math.cos(a)*.4);add(blob,crown,Math.cos(a)*1.0,h+.45,Math.sin(a)*1.0,.52,.95,.58);}
+  }else{
+   const height=kind==='birch'?6.8:5.5,width=kind==='oak'?1.12:.78;
+   add(new THREE.CylinderGeometry(.17,.34,height,7,2),bark,0,height/2,0,1,1,1);
+   if(kind==='birch')for(let n=0;n<5;n++)add(new THREE.CylinderGeometry(.025,.035,.18,5),0x514b40,0,.8+n*1.05,.19,1,1,1);
+   for(let n=0;n<7;n++){const a=n*Math.PI*2/7,dx=Math.cos(a),dz=Math.sin(a),h=kind==='cherry'?4.6:4.15;add(branch,bark,dx*.55,h,dz*.55,.75,1,.75,0,0,-dx*.43);add(blob,crown,dx*width,h+.95+(n%3)*.2,dz*width,kind==='oak'?1.0:.76,kind==='cherry'?1.0:.86,.82);}
+   add(blob,crown,0,kind==='cherry'?5.75:5.35,0,kind==='oak'?1.18:.9,kind==='cherry'?1.05:.9,1);
+   if(kind==='cherry'||kind==='magnolia')for(let n=0;n<18;n++){const a=n*2.4,r=.65+(n%4)*.22;add(petal,kind==='cherry'?0xe8a9b8:0xf0dfc7,Math.cos(a)*r,5.0+(n%4)*.28,Math.sin(a)*r,.12,.13,.12);}
+  }
  }else if(kind==='shrub'||kind==='fern'){
   for(let n=0;n<(kind==='fern'?15:13);n++){
    const a=n*2.399,r=.25+(n%4)*.22;
@@ -1505,6 +1532,7 @@ function ecoBuildModel(kind){
 }
 const ecoSpecies=[
  ['broadleaf',420,1.5],['willow',150,1.55],['fruit',120,1.35],['conifer',280,1.55],['palm',95,1.8],
+ ['oak',260,1.7],['birch',210,1.45],['cedar',190,1.6],['cypress',180,1.55],['acacia',145,1.65],['cherry',150,1.45],['baobab',55,2.1],['eucalyptus',170,1.6],['redwood',90,2.0],['magnolia',130,1.5],
  ['shrub',1700,1.1],['alfa',4200,.82],['wormwood',1200,.86],['thyme',1400,.72],['lavender',900,.88],['bamboo',260,1.5],['grass',11500,1],['reed',1250,1],['fern',1900,1],['flower',3200,.9],
  ['mushroom',520,.9],['rock',1650,1.3],['cliff',130,2.4],['cave',26,2.6],['aquatic',1050,1],['coral',480,1.25]
 ];
@@ -1522,7 +1550,9 @@ function ecoAccept(kind,soil,shore){
  if(kind==='palm')return soil.moisture>.58&&soil.height<INNER_WATER_LEVEL+13&&shore>3;
  if(kind==='willow')return soil.moisture>.66&&shore>5;
  if(kind==='fern'||kind==='mushroom')return soil.moisture>.61&&shore>5;
- if(kind==='broadleaf'||kind==='fruit')return soil.moisture>.43&&shore>8;
+ if(kind==='broadleaf'||kind==='fruit'||kind==='oak'||kind==='birch'||kind==='cherry'||kind==='magnolia'||kind==='eucalyptus'||kind==='redwood')return soil.moisture>.43&&shore>8;
+ if(kind==='cedar'||kind==='cypress')return soil.height>INNER_WATER_LEVEL+12&&soil.moisture>.20&&soil.moisture<.72&&shore>7;
+ if(kind==='acacia'||kind==='baobab')return soil.moisture>.08&&soil.moisture<.48&&shore>5;
  if(kind==='conifer')return soil.height>INNER_WATER_LEVEL+15&&soil.moisture>.24&&soil.moisture<.72&&shore>7;
  if(kind==='shrub')return soil.moisture>.14&&soil.moisture<.63&&shore>2;
  if(kind==='alfa')return soil.moisture>.12&&soil.moisture<.58&&shore>1.7;
@@ -1548,7 +1578,7 @@ function buildReconstructedEcosystem(){
    const patch=noise(x*.007+(idx+1)*17,z*.007-(idx+1)*23);if((kind==='flower'||kind==='mushroom'||kind==='fern')&&patch<.18)continue;
    if(kind==='rock'||kind==='cliff'||kind==='cave'){const q=8,sx=(sampleInnerTerrain(x+q,z).height-sampleInnerTerrain(x-q,z).height)/(2*q),sz=(sampleInnerTerrain(x,z+q).height-sampleInnerTerrain(x,z-q).height)/(2*q);if(Math.hypot(sx,sz)<.035&&ecoRand()<.78)continue;}
    const mesh=ecoMeshes[idx],slot=ecoCounts[idx],yaw=ecoRand()*Math.PI*2;
-   ecoDummy.position.set(x,innerTerrainMeshHeightAt(x,z)+.035,z);ecoDummy.rotation.set((ecoRand()-.5)*.09,yaw,(ecoRand()-.5)*.09);const modelScale=baseScale*(.72+ecoRand()*.62);ecoDummy.scale.setScalar(modelScale);ecoDummy.updateMatrix();mesh.setMatrixAt(slot,ecoDummy.matrix);if(['broadleaf','willow','fruit','conifer','palm','rock','cliff','cave','bamboo'].includes(kind))registerSolidCollider(x,z,modelScale*(kind==='cliff'?2.0:kind==='cave'?1.55:kind==='rock'?1.25:.78));
+   ecoDummy.position.set(x,innerTerrainMeshHeightAt(x,z)+.035,z);ecoDummy.rotation.set((ecoRand()-.5)*.09,yaw,(ecoRand()-.5)*.09);const modelScale=baseScale*(.72+ecoRand()*.62);ecoDummy.scale.setScalar(modelScale);ecoDummy.updateMatrix();mesh.setMatrixAt(slot,ecoDummy.matrix);if(['broadleaf','willow','fruit','conifer','palm','oak','birch','cedar','cypress','acacia','cherry','baobab','eucalyptus','redwood','magnolia','rock','cliff','cave','bamboo'].includes(kind))registerSolidCollider(x,z,modelScale*(kind==='cliff'?2.0:kind==='cave'?1.55:kind==='rock'?1.25:.78));
    if(kind==='aquatic')ecoTint.setHSL(.40+ecoRand()*.08,.3+ecoRand()*.25,.28+ecoRand()*.18);else if(kind==='coral')ecoTint.setHSL(.015+ecoRand()*.09,.38+ecoRand()*.28,.42+ecoRand()*.17);else if(kind==='rock'||kind==='cliff'||kind==='cave')ecoTint.setHSL(.12+ecoRand()*.06,.04+ecoRand()*.08,.42+ecoRand()*.18);else if(kind==='flower'||kind==='lavender')ecoTint.setHSL(.73+ecoRand()*.25,.36+ecoRand()*.36,.58+ecoRand()*.2);else if(kind==='mushroom')ecoTint.setHSL(.045,.28,.47);else if(kind==='wormwood')ecoTint.setHSL(.16,.13,.52);else if(kind==='thyme')ecoTint.setHSL(.22,.24,.38);else if(kind==='bamboo')ecoTint.setHSL(.25,.28,.4);else ecoTint.setHSL(.20+ecoRand()*.1,.24+ecoRand()*.28,.28+ecoRand()*.23);
    mesh.setColorAt(slot,ecoTint);ecoCounts[idx]++;mesh.count=ecoCounts[idx];total++;
   }
