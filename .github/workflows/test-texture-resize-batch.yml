@@ -1,0 +1,91 @@
+name: Texture resize batch audit - 1024px (non-destructive)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/test-texture-resize-batch.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  resize-batch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install glTF Transform
+        run: npm install --no-save @gltf-transform/cli@4.5.1
+
+      - name: Resize and validate all models without changing source files
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p texture-resize-batch/models
+          : > texture-resize-batch/rows.tsv
+          count=0
+          changed=0
+          before_total=0
+          after_total=0
+
+          while IFS= read -r -d '' file; do
+            relative="${file#models/}"
+            output="texture-resize-batch/models/$relative"
+            mkdir -p "$(dirname "$output")"
+            before=$(stat -c%s "$file")
+
+            npx --no-install gltf-transform resize "$file" "$output" --width 1024 --height 1024 --filter lanczos3
+            npx --no-install gltf-transform validate "$output"
+
+            after=$(stat -c%s "$output")
+            delta=$((before - after))
+            before_total=$((before_total + before))
+            after_total=$((after_total + after))
+            if [ "$delta" -gt 0 ]; then changed=$((changed + 1)); fi
+            printf '%s\t%s\t%s\t%s\n' "$relative" "$before" "$after" "$delta" >> texture-resize-batch/rows.tsv
+            count=$((count + 1))
+            echo "Processed $relative: $before -> $after bytes"
+          done < <(find models -type f -iname '*.glb' -print0)
+
+          if [ "$count" -eq 0 ]; then
+            echo "No GLB files found." >&2
+            exit 1
+          fi
+
+          saved=$((before_total - after_total))
+          {
+            echo "# 1024px texture resize batch audit"
+            echo
+            echo "- Models processed: $count"
+            echo "- Models with smaller output: $changed"
+            echo "- Original total: $before_total bytes"
+            echo "- Resized total: $after_total bytes"
+            echo "- Total size saved: $saved bytes"
+            echo "- Source models modified: no"
+            echo "- Geometry and model placement were not edited."
+            echo "- Every output passed glTF Transform validation."
+            echo
+            echo "| Model | Original bytes | Resized bytes | Saved bytes |"
+            echo "|---|---:|---:|---:|"
+            while IFS=$'\t' read -r name before after delta; do
+              printf '| %s | %s | %s | %s |\n' "$name" "$before" "$after" "$delta"
+            done < texture-resize-batch/rows.tsv
+          } > texture-resize-batch/REPORT.md
+          cat texture-resize-batch/REPORT.md
+
+      - name: Upload batch for review (original models remain untouched)
+        uses: actions/upload-artifact@v4
+        with:
+          name: all-models-texture-resize-1024-review
+          path: |
+            texture-resize-batch/models/
+            texture-resize-batch/REPORT.md
+          if-no-files-found: error
+          retention-days: 14
