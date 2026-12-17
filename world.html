@@ -1741,6 +1741,13 @@ for(const side of [-1,1]){const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.14
 const keys=new Set();let yaw=0,pitch=.12,vy=0,onGround=true;const playerVelocity=new THREE.Vector3();const windVelocity=new THREE.Vector3(),windDirection=new THREE.Vector3(.72,0,.69).normalize();let playerHealth=100,lifeBank=3,damageAccumulator=0,gameOver=false;
 function placePlayerAtSpawn(){astronaut.position.set(0,worldFloorAt(0,0)+.05,0);vy=0;onGround=true;playerVelocity.set(0,0,0);windVelocity.set(0,0,0);}
 placePlayerAtSpawn();
+// Snap the third-person camera to its correct spawn transform before the first rendered frame.
+// This avoids the camera rising from the world origin while its follow interpolation catches up.
+{
+ const spawnTarget=new THREE.Vector3(astronaut.position.x,astronaut.position.y+1.55,astronaut.position.z);
+ camera.position.copy(spawnTarget).add(new THREE.Vector3(-Math.sin(yaw)*11,4.4,-Math.cos(yaw)*11));
+ camera.lookAt(spawnTarget.x,spawnTarget.y+pitch*18,spawnTarget.z);
+}
 // Procedural 3D meadow grass: clustered curved blades, streamed around the explorer.
 // One instanced draw call keeps the dense close-up meadow affordable.
 const grassCapacity=0; // Temporary test: remove all terrestrial grass blades.
@@ -2197,5 +2204,5 @@ updateLoadingLabel('النباتات والمجسمات والتضاريس');
 // The loading screen remains visible while required models and terrain finish preparing.
 worldModelsBackgroundEnabled=true;
 pumpWorldModelQueue();
-Promise.allSettled(worldBuildTasks).then(()=>{updateLoadingLabel('اكتمل تجهيز العالم');requestAnimationFrame(()=>requestAnimationFrame(()=>{$('loading').style.display='none';worldModelsBackgroundEnabled=true;pumpWorldModelQueue();animate();}));});
+Promise.allSettled(worldBuildTasks).then(()=>{updateLoadingLabel('اكتمل تجهيز العالم');requestAnimationFrame(()=>requestAnimationFrame(()=>{$('loading').style.display='none';worldModelsBackgroundEnabled=true;pumpWorldModelQueue();timer.start();animate();}));});
 </script></body></html>
