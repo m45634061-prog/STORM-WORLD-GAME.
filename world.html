@@ -1443,15 +1443,39 @@ function ecoBuildModel(kind){
  const trunk=new THREE.CylinderGeometry(.16,.26,5.4,7,2),blob=new THREE.IcosahedronGeometry(1,1),cone=new THREE.ConeGeometry(1,1,7,2),leaf=new THREE.ConeGeometry(.17,1.15,5,1),stem=new THREE.CylinderGeometry(.018,.035,.7,5),petal=new THREE.SphereGeometry(.18,7,5),rock=new THREE.IcosahedronGeometry(1,1);
  if(kind==='broadleaf'||kind==='willow'||kind==='fruit'){
   add(trunk,0x765039,0,2.7,0,1,1,1);
-  for(let n=0;n<7;n++){const a=n*Math.PI*2/7,r=.72+(n%2)*.2;add(blob,kind==='willow'?0x66894c:0x527b40,Math.cos(a)*r,5+(n%3)*.32,Math.sin(a)*r,.96,.84,.92);}
-  add(blob,0x71934b,0,5.8,0,1,.9,1);
-  if(kind==='fruit')for(let n=0;n<9;n++){const a=n*2.4;add(petal,0xc85c3d,Math.cos(a)*1.18,5.2+(n%2)*.3,Math.sin(a)*1.18,.13,.13,.13);}
+  const branch=new THREE.CylinderGeometry(.045,.12,2.05,5,1);
+  for(let n=0;n<6;n++){
+   const a=n*Math.PI/3,dx=Math.cos(a),dz=Math.sin(a);
+   add(branch,0x765039,dx*.62,3.65,dz*.62,.82,1,.82,0,0,-dx*.48);
+   const crown=kind==='willow'?0x66894c:(n%2?0x527b40:0x668a49);
+   add(blob,crown,dx*1.02,5.05+(n%3)*.24,dz*1.02,.72,kind==='willow'?1.18:.82,.72);
+   if(kind==='willow'){
+    for(let k=0;k<4;k++){const t=k/3;add(leaf,0x769653,dx*(.72+t*.48),4.65-t*.72,dz*(.72+t*.48),.42,.88,.42,0,-a,.18);}
+   }else{
+    for(let k=0;k<3;k++){const t=k/2;add(blob,k===1?0x789650:crown,dx*(.68+t*.55),5.0+(k%2)*.36,dz*(.68+t*.55),.48,.42,.48);}
+   }
+  }
+  add(blob,0x71934b,0,5.72,0,.82,.76,.82);
+  if(kind==='fruit')for(let n=0;n<12;n++){const a=n*2.4,r=.78+(n%3)*.16;add(petal,n%3?0xc85c3d:0xd8a34d,Math.cos(a)*r,4.9+(n%4)*.3,Math.sin(a)*r,.15,.17,.15);}
  }else if(kind==='conifer'){
-  add(trunk,0x71503a,0,2.7,0,.7,1,.7);for(let n=0;n<5;n++)add(cone,n%2?0x315d43:0x46764b,0,2.5+n*.82,0,2.2-n*.29,2.9-n*.32,2.2-n*.29);
+  add(trunk,0x71503a,0,2.7,0,.7,1,.7);
+  for(let n=0;n<6;n++){
+   const h=2.15+n*.67,wide=2.28-n*.31;
+   add(cone,n%2?0x315d43:0x46764b,0,h,0,wide,2.65-n*.27,wide);
+   for(let k=0;k<5;k++){const a=k*Math.PI*2/5+n*.41;add(leaf,0x527b43,Math.cos(a)*wide*.48,h+.18,Math.sin(a)*wide*.48,.42,.92,.42,0,-a,.28);}
+  }
  }else if(kind==='palm'){
   add(trunk,0x9a7048,0,3.3,0,.6,1.25,.6,.04,0,.08);for(let n=0;n<9;n++){const a=n*Math.PI*2/9;add(leaf,0x4b8248,Math.cos(a)*1.1,6.4,Math.sin(a)*1.1,1,1,1,0,-a,Math.cos(a)*.5);}
  }else if(kind==='shrub'||kind==='fern'){
-  for(let n=0;n<(kind==='fern'?11:9);n++){const a=n*2.399,r=.35+(n%3)*.25;add(kind==='fern'?leaf:blob,kind==='fern'?0x6f9850:(n%2?0x55743c:0x82944d),Math.cos(a)*r,.5+(n%3)*.18,Math.sin(a)*r,.75,kind==='fern'?1:.65,.75,0,-a,kind==='fern'?.5:0);}
+  for(let n=0;n<(kind==='fern'?15:13);n++){
+   const a=n*2.399,r=.25+(n%4)*.22;
+   if(kind==='fern'){
+    add(stem,0x638344,Math.cos(a)*r,.32,Math.sin(a)*r,.7,1.1,.7,0,0,-Math.cos(a)*.28);
+    for(let k=0;k<4;k++)add(leaf,k%2?0x6f9850:0x89a75c,Math.cos(a)*(r+.13*k),.35+k*.16,Math.sin(a)*(r+.13*k),.52,.82,.52,0,-a,.25);
+   }else{
+    add(blob,n%2?0x55743c:0x82944d,Math.cos(a)*r,.42+(n%3)*.14,Math.sin(a)*r,.48,.46,.48);
+   }
+  }
  }else if(kind==='grass'||kind==='reed'||kind==='aquatic'){
   for(let n=0;n<(kind==='grass'?9:7);n++){const a=n*2.399;add(leaf,kind==='aquatic'?0x438d7b:(n%2?0x557e3d:0x809a4c),Math.cos(a)*.2,kind==='grass'?.48:1.1,Math.sin(a)*.2,.7,kind==='grass'?.6:1.15,.7,0,-a,.12);}
   if(kind==='reed')add(stem,0x75894a,0,.55,0,1,1.5,1);
