@@ -1449,7 +1449,7 @@ function placePlayerAtSpawn(){astronaut.position.set(0,worldFloorAt(0,0)+.05,0);
 placePlayerAtSpawn();
 // Procedural 3D meadow grass: clustered curved blades, streamed around the explorer.
 // One instanced draw call keeps the dense close-up meadow affordable.
-const grassCapacity=96000; // Preserve the full high-detail close-up meadow.
+const grassCapacity=0; // Temporary test: remove all terrestrial grass blades.
 const grassBladeGeometry=new THREE.BufferGeometry();
 {
  // Narrow, softly rounded leaf with a gentle S-curve and a subtly cupped surface.
@@ -1514,7 +1514,7 @@ const grassPalette=[0x91a66a,0xa7b878,0x718d4d,0xb5ad70,0x668044,0x879b55];
 
 // World-wide meadow layer: this is generated once across the complete habitat,
 // not streamed around the astronaut. The local field below adds close-up detail.
-const worldGrassCapacity=270000; // Preserve the full distant meadow coverage.
+const worldGrassCapacity=0; // Temporary test: remove all terrestrial distant grass.
 const worldGrassMaterial=new THREE.MeshLambertMaterial({color:0xffffff,vertexColors:true,side:THREE.DoubleSide});
 const distantGrassGeometry=new THREE.BufferGeometry();
 {
@@ -1598,8 +1598,10 @@ function buildWorldGrass(){
   requestAnimationFrame(buildChunk);
  });
 }
-trackWorldBuild(buildWorldGrass(),'العشب العالمي',false);
+// Temporarily disabled for the no-grass performance test; underwater seagrass remains.
 function refreshGrassField(cx,cz){
+  // Temporary no-terrestrial-grass test: keep the refresh center current without generating blades.
+  grassCenterX=cx;grassCenterZ=cz;return;
   // Build the next patch off-screen, then swap it in atomically so grass never vanishes while the player walks.
   const nextGrassField=new THREE.InstancedMesh(grassBladeGeometry,grassMaterial,grassCapacity);
   nextGrassField.count=0;nextGrassField.frustumCulled=false;nextGrassField.castShadow=false;nextGrassField.receiveShadow=false;
