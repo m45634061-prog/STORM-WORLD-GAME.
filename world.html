@@ -588,7 +588,8 @@ const alonFrame=new THREE.Mesh(new THREE.SphereGeometry(habitatRadius*1.002,6,24
   [shellCrown.material,1],[alonMaterial,.105],[alonFrame.material,.20]
  ];
 // All three previously added habitat buildings removed.
-// Existing uploaded tree assets are reused, but placement is now selected per local soil and moisture.
+// Full environment rebuild mode: legacy models are disabled; water/terrain remain intact.
+const WORLD_REBUILD_MODE=true;
 const forestLoader=new GLTFLoader(),innerTreeModels={},animatedPlants=[],floraModelInfo={};
 // Spatial buckets let visibility and wind updates visit nearby vegetation instead of scanning every plant.
 const FLORA_CELL_SIZE=240,floraSpatialGrid=new Map(),visibleFlora=new Set();
@@ -712,8 +713,8 @@ function pumpWorldModelQueue(){
  }
 }
 let forestSwingPlaced=false;
-const innerTreeFiles=['birch-tree.glb','oak-tree.glb','cherry-blossom-tree.glb','apple-tree.glb','baobab-tree.glb','dead-tree.glb','autumn-tree.glb','barrel-cactus.glb','prickly-pear.glb','palm-tree.glb','tumbleweed.glb','willow-tree.glb'];
-trackWorldBuild((async()=>{const treeAssets=await Promise.all(innerTreeFiles.map(file=>loadWorldModel(file,'flora')));innerTreeFiles.forEach((file,index)=>{if(treeAssets[index])innerTreeModels[file]=treeAssets[index].scene;});
+const innerTreeFiles=[];
+if(!WORLD_REBUILD_MODE)trackWorldBuild((async()=>{const treeAssets=await Promise.all(innerTreeFiles.map(file=>loadWorldModel(file,'flora')));innerTreeFiles.forEach((file,index)=>{if(treeAssets[index])innerTreeModels[file]=treeAssets[index].scene;});
 let floraSeed=91357;const floraRandom=()=>{floraSeed=(floraSeed*1664525+1013904223)>>>0;return floraSeed/4294967296;};
 // Broad climate bands create coherent ecological regions instead of mixing unrelated species.
 const floraChoices={
@@ -895,13 +896,13 @@ function buildNativeGroundFlora(){
  };
  requestAnimationFrame(buildChunk);
 }
-buildNativeGroundFlora();
+// Legacy native flora disabled; the replacement ecosystem is generated in the new model layer.
 })(), 'النباتات والأشجار', false);
 
 // Fine ground details: small authored GLB props add scale and close-up life without
 // replacing the procedural ground cover or creating a heavy per-blade simulation.
-const groundDetailFiles=['acorn.glb','pine-cone.glb','tree-stump.glb','bamboo-stalk.glb'];
-trackWorldBuild((async()=>{const assets=await Promise.all(groundDetailFiles.map(file=>loadWorldModel(file,'ground detail')));return groundDetailFiles.map((file,index)=>[file,assets[index]?.scene||null]);})().then(async entries=>{
+const groundDetailFiles=[];
+if(!WORLD_REBUILD_MODE)trackWorldBuild((async()=>{const assets=await Promise.all(groundDetailFiles.map(file=>loadWorldModel(file,'ground detail')));return groundDetailFiles.map((file,index)=>[file,assets[index]?.scene||null]);})().then(async entries=>{
  const sources=Object.fromEntries(entries.filter(entry=>entry[1]));
  const bounds={};
  for(const [file,source] of Object.entries(sources)){
@@ -975,7 +976,7 @@ trackWorldBuild((async()=>{const assets=await Promise.all(groundDetailFiles.map(
 }), 'تفاصيل التربة والخيزران', false);
 
 // Newly uploaded ecosystem assets: sparse, biome-aware placement keeps the world rich without flooding draw calls.
-trackWorldBuild((async()=>{
+if(!WORLD_REBUILD_MODE)trackWorldBuild((async()=>{
  const additions=[
   // Place cave anchors first so damp understory props can form coherent cave-side pockets.
   ['cave-entrance.glb',6,17,.30,8,38],
@@ -1151,7 +1152,7 @@ const underwaterFiles=[
  ['sunken-cargo-crates.glb',30,8.0,2.0],
  ['underwater-amphora-pile.glb',42,6.5,1.8]
 ];
-trackWorldBuild((async()=>{const assets=await Promise.all(underwaterFiles.map(([file])=>loadWorldModel(file,'underwater')));return underwaterFiles.map(([file],index)=>[file,assets[index]?.scene||null]);})().then(async loaded=>{
+if(!WORLD_REBUILD_MODE)trackWorldBuild((async()=>{const assets=await Promise.all(underwaterFiles.map(([file])=>loadWorldModel(file,'underwater')));return underwaterFiles.map(([file],index)=>[file,assets[index]?.scene||null]);})().then(async loaded=>{
  const models=Object.fromEntries(loaded.filter(entry=>entry[1]));
  const info={};
  for(const [file,source] of Object.entries(models)){
@@ -1797,7 +1798,7 @@ function refreshGrassField(cx,cz){
 }
 refreshGrassField(astronaut.position.x,astronaut.position.z);
 // Small procedural wildflowers: three instanced meshes, so thousands of flowers cost only three draw calls.
-const flowerCapacity=3600,flowerPetalGeometry=new THREE.BufferGeometry();
+const flowerCapacity=0,flowerPetalGeometry=new THREE.BufferGeometry();
 {
  const p=[],ix=[];
  for(let n=0;n<5;n++){
