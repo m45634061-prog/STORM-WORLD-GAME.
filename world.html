@@ -2130,7 +2130,7 @@ camera.getWorldDirection(forward);forward.y=0;forward.normalize();right.crossVec
 if(keys.has('KeyW')||keys.has('ArrowUp'))move.add(forward);if(keys.has('KeyS')||keys.has('ArrowDown'))move.sub(forward);if(keys.has('KeyD')||keys.has('ArrowRight'))move.add(right);if(keys.has('KeyA')||keys.has('ArrowLeft'))move.sub(right);
 if(move.lengthSq()>0)move.normalize();
 if(!gameOver){
- const hasMoveInput=move.lengthSq()>0,acceleration=hasMoveInput?20:17;
+ const hasMoveInput=move.lengthSq()>0,acceleration=hasMoveInput?26:13;
  const response=1-Math.exp(-acceleration*dt);
  playerVelocity.x+=(move.x*maxMoveSpeed-playerVelocity.x)*response;playerVelocity.z+=(move.z*maxMoveSpeed-playerVelocity.z)*response;
  astronaut.position.x+=playerVelocity.x*dt;astronaut.position.z+=playerVelocity.z*dt;
@@ -2150,18 +2150,19 @@ if(inWater){
  if(astronaut.position.y>swimCeiling){astronaut.position.y=swimCeiling;vy=Math.min(0,vy);}
  onGround=false;
 }else{
- if(!gameOver&&keys.has('Space')&&onGround){vy=15.2;onGround=false;}
- vy-=25.5*dt;astronaut.position.y+=vy*dt;
+ if(!gameOver&&keys.has('Space')&&onGround){vy=16.5;onGround=false;}
+ vy-=23*dt;astronaut.position.y+=vy*dt;
  if(vy<=0&&astronaut.position.y<=floor+.08){astronaut.position.y=floor;vy=0;onGround=true;}
 }
 
 const horizontalSpeed=Math.hypot(playerVelocity.x,playerVelocity.z),moveBlend=THREE.MathUtils.clamp(horizontalSpeed/22,0,1),walkPhase=clock.elapsed*(5.8+moveBlend*3.2),airBlend=inWater?0:THREE.MathUtils.clamp(Math.abs(vy)/15,0,1);
 const legSwing=Math.sin(walkPhase)*.48*moveBlend,armSwing=Math.sin(walkPhase+Math.PI)*.30*moveBlend;
-for(const part of astronautLegs)part.mesh.rotation.x=legSwing*part.side;
-for(const part of astronautArms)part.mesh.rotation.x=armSwing*part.side;
-torso.position.y=1.22+(onGround?Math.abs(Math.sin(walkPhase*2))*.045*moveBlend:0);
-torso.rotation.z=THREE.MathUtils.clamp(-playerVelocity.x*.003,-.12,.12);
-helmet.position.y=1.98+(onGround?Math.abs(Math.sin(walkPhase*2))*.035*moveBlend:0);
+const airbornePose=airBlend*(onGround?0:1);
+for(const part of astronautLegs)part.mesh.rotation.x=legSwing*part.side+airbornePose*(part.side>0?-.42:-.18);
+for(const part of astronautArms)part.mesh.rotation.x=armSwing*part.side-airbornePose*.42;
+torso.position.y=1.22+(onGround?Math.abs(Math.sin(walkPhase*2))*.045*moveBlend:0)+airbornePose*.035;
+torso.rotation.z=THREE.MathUtils.clamp(-playerVelocity.x*.0025,-.12,.12);
+helmet.position.y=1.98+(onGround?Math.abs(Math.sin(walkPhase*2))*.035*moveBlend:0)+airbornePose*.025;
 if(launchState){launchState.elapsed+=dt;const t=launchState.elapsed;launchVehicle.position.y=launchState.startY+34*t+42*t*t;launchVehicle.rotation.y+=dt*.22;launchFlame.scale.setScalar(.9+Math.random()*.35);scene.fog.density=Math.min(.0011,launchState.baseFog+t*.00022);const chase=new THREE.Vector3(launchVehicle.position.x,launchVehicle.position.y-55,launchVehicle.position.z+125);camera.position.lerp(chase,1-Math.exp(-dt*2.8));camera.lookAt(launchVehicle.position.x,launchVehicle.position.y+8,launchVehicle.position.z);if(t>=5){try{localStorage.setItem(KEY,JSON.stringify({elapsed:clock.elapsed,savedAt:Date.now()}));localStorage.setItem('storm-world-launch-v1',JSON.stringify({elapsed:clock.elapsed,player:{x:astronaut.position.x,z:astronaut.position.z,yaw}}));}catch(e){}location.href='./tempestas-4.html?launch=1';launchState=null;}}
 // Match the actual orbital scene: the planet spins once per gameplay day and its moon follows the same tilted lunarOrbit.
 const daySeconds=20*60,monthSeconds=TEMPESTAS_4_CONFIG.timeModel.lunarMonthDays*daySeconds,planetSpin=clock.elapsed*(Math.PI*2/daySeconds),lunarAngle=clock.elapsed*(Math.PI*2/monthSeconds);
@@ -2214,7 +2215,7 @@ if(inWater){
  if(astronaut.position.y>swimCeiling){astronaut.position.y=swimCeiling;vy=Math.min(0,vy);}
  onGround=false;
 }else if(onGround||astronaut.position.y<postWindFloor){astronaut.position.y=postWindFloor;vy=0;onGround=true;}
-if(!launchState){target.set(astronaut.position.x,astronaut.position.y+1.55,astronaut.position.z);const cameraUnderwater=inWater&&astronaut.position.y<(lakeSwimming?baseLevel+.16+INNER_WATER_LEVEL:OCEAN_WATER_LEVEL+.045)-.25,cameraBack=cameraUnderwater?7.5:11,cameraHeight=cameraUnderwater?1.15:4.4;desired.copy(target).add(new THREE.Vector3(-Math.sin(yaw)*cameraBack,cameraHeight,-Math.cos(yaw)*cameraBack));if(!cameraInitialized){camera.position.copy(desired);camera.lookAt(target.x,target.y+pitch*18,target.z);camera.updateMatrixWorld(true);cameraInitialized=true;}else{camera.position.lerp(desired,1-Math.exp(-dt*8));camera.lookAt(target.x,target.y+pitch*18,target.z);}if(constellationsVisible&&skyStats?.updateConstellationVisibility&&skyStats.constellationGroup&&frameNow-lastConstellationCull>220){lastConstellationCull=frameNow;skyStats.updateConstellationVisibility(camera,true);skyStats.constellationGroup.visible=true;}}
+if(!launchState){target.set(astronaut.position.x,astronaut.position.y+1.55,astronaut.position.z);const cameraUnderwater=inWater&&astronaut.position.y<(lakeSwimming?baseLevel+.16+INNER_WATER_LEVEL:OCEAN_WATER_LEVEL+.045)-.25,cameraBack=cameraUnderwater?7.5:11,cameraHeight=cameraUnderwater?1.15:4.4;desired.copy(target).add(new THREE.Vector3(-Math.sin(yaw)*cameraBack,cameraHeight,-Math.cos(yaw)*cameraBack));if(!cameraInitialized){camera.position.copy(desired);camera.lookAt(target.x,target.y+pitch*18,target.z);camera.updateMatrixWorld(true);cameraInitialized=true;}else{camera.position.lerp(desired,1-Math.exp(-dt*11));camera.lookAt(target.x,target.y+pitch*18,target.z);}if(constellationsVisible&&skyStats?.updateConstellationVisibility&&skyStats.constellationGroup&&frameNow-lastConstellationCull>220){lastConstellationCull=frameNow;skyStats.updateConstellationVisibility(camera,true);skyStats.constellationGroup.visible=true;}}
 const shadowFloor=worldFloorAt(astronaut.position.x,astronaut.position.z);playerShadow.position.set(astronaut.position.x,shadowFloor+.025,astronaut.position.z);playerShadow.visible=!inWater&&astronaut.position.y-shadowFloor<5;playerShadow.material.opacity=THREE.MathUtils.clamp(.72-(astronaut.position.y-shadowFloor)*.11,.18,.72);
  const finalInsideHabitat=Math.hypot(astronaut.position.x,astronaut.position.z)<habitatRadius-12;dustMaterial.opacity=finalInsideHabitat?0:stormPower*(protectedByShield?.10:.42);if(dustMaterial.opacity>.001)dust.position.copy(camera.position);if(!finalInsideHabitat&&stormPower>.015){dustUpdateAccumulator+=dt;if(dustUpdateAccumulator>=1/20){const dustDt=Math.min(dustUpdateAccumulator,.1);dustUpdateAccumulator=0;const dustAttr=dustGeometry.attributes.position;for(let i=0;i<dustCount;i++){let x=dustPositions[i*3],y=dustPositions[i*3+1],z=dustPositions[i*3+2];x-=windDirection.x*(18+stormPower*150)*dustDt;y+=Math.sin(clock.elapsed+i*.17)*stormPower*2*dustDt;z-=windDirection.z*(18+stormPower*150)*dustDt;if(x< -2100)x=2100;if(z< -2100)z=2100;if(x>2100)x=-2100;if(z>2100)z=-2100;dustPositions[i*3]=x;dustPositions[i*3+1]=y;dustPositions[i*3+2]=z;}dustAttr.needsUpdate=true;}}else{dustUpdateAccumulator=0;}
 lightningCooldown-=dt;if(stormPower>.28&&lightningCooldown<=0){lightningFlash=.12+Math.random()*.12;lightningCooldown=3+Math.random()*8;}if(lightningFlash>0){lightningFlash-=dt;lightning.position.copy(camera.position).add(new THREE.Vector3(120,380,-240));lightning.intensity=lightningFlash>0?Math.max(0,stormPower*18*(lightningFlash/.18)):0;}else lightning.intensity=0;
