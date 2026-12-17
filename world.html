@@ -589,7 +589,7 @@ const alonFrame=new THREE.Mesh(new THREE.SphereGeometry(habitatRadius*1.002,6,24
  ];
 // All three previously added habitat buildings removed.
 // Full environment rebuild mode: legacy models are disabled; water/terrain remain intact.
-const WORLD_REBUILD_MODE=true;
+const WORLD_REBUILD_MODE=false;
 const forestLoader=new GLTFLoader(),innerTreeModels={},animatedPlants=[],floraModelInfo={};
 // Spatial buckets let visibility and wind updates visit nearby vegetation instead of scanning every plant.
 const FLORA_CELL_SIZE=240,floraSpatialGrid=new Map(),visibleFlora=new Set();
@@ -713,7 +713,7 @@ function pumpWorldModelQueue(){
  }
 }
 let forestSwingPlaced=false;
-const innerTreeFiles=[];
+const innerTreeFiles=['birch-tree.glb','oak-tree.glb','cherry-blossom-tree.glb','apple-tree.glb','baobab-tree.glb','dead-tree.glb','autumn-tree.glb','barrel-cactus.glb','prickly-pear.glb','palm-tree.glb','tumbleweed.glb','willow-tree.glb'];
 if(!WORLD_REBUILD_MODE)trackWorldBuild((async()=>{const treeAssets=await Promise.all(innerTreeFiles.map(file=>loadWorldModel(file,'flora')));innerTreeFiles.forEach((file,index)=>{if(treeAssets[index])innerTreeModels[file]=treeAssets[index].scene;});
 let floraSeed=91357;const floraRandom=()=>{floraSeed=(floraSeed*1664525+1013904223)>>>0;return floraSeed/4294967296;};
 // Broad climate bands create coherent ecological regions instead of mixing unrelated species.
