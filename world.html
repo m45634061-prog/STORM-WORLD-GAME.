@@ -903,7 +903,6 @@ trackWorldBuild((async()=>{
   ['rocky-outcrop.glb',12,9.5,.20,9,44],
   ['berry-bush.glb',30,2.4,.48,1,24],
   ['birch-grove.glb',3,24,.62,2,30],
-  ['bracket-fungus.glb',24,.85,.58,1,28],
   ['clover-patch.glb',42,6.5,.52,1,20],
   ['dandelion.glb',36,1.35,.32,1,22],
   ['foxglove.glb',24,2.5,.60,1,24],
@@ -1816,6 +1815,7 @@ function refreshGroundClutter(cx,cz){
     field.frustumCulled=true;
     field.visible=true;
    }
+   flowerMeadowBuilt=true;
    resolve();
   }
  };
