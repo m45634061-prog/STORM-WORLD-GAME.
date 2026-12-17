@@ -1608,10 +1608,10 @@ function updateFloraVisibility(time){
  // Keep nearby GLTF vegetation detailed, but query only spatial cells around the explorer.
  if(time-lastFloraVisibilityUpdate<.35)return;
  lastFloraVisibilityUpdate=time;
- const px=astronaut.position.x,pz=astronaut.position.z,rangeSq=540*540;
+ const px=astronaut.position.x,pz=astronaut.position.z,rangeSq=440*440;
  for(const plant of visibleFlora)plant.visible=false;
  visibleFlora.clear();
- for(const plant of getNearbyFlora(px,pz,540)){
+ for(const plant of getNearbyFlora(px,pz,440)){
   const dx=plant.position.x-px,dz=plant.position.z-pz;
   if(dx*dx+dz*dz<rangeSq){plant.visible=true;visibleFlora.add(plant);}
  }
@@ -1619,7 +1619,7 @@ function updateFloraVisibility(time){
 function updateEnvironmentVisibility(time){
  if(time-lastEnvironmentVisibilityUpdate<.30)return;
  lastEnvironmentVisibilityUpdate=time;
- const px=astronaut.position.x,pz=astronaut.position.z,range=720,rangeSq=range*range;
+ const px=astronaut.position.x,pz=astronaut.position.z,range=600,rangeSq=range*range;
  for(const object of visibleEnvironmentObjects)object.visible=false;
  visibleEnvironmentObjects.clear();
  for(const object of getNearbyEnvironmentObjects(px,pz,range)){
@@ -1631,8 +1631,8 @@ function updateWindAnimation(time){
  for(const shader of ecoWindShaders)if(shader.uniforms.uEcoTime)shader.uniforms.uEcoTime.value=time;
  // Evaluate wind continuously with the render loop to avoid visible robotic stepping.
  const dt=lastWindUpdate<0?0:Math.min(time-lastWindUpdate,.15);lastWindUpdate=time;
- const px=astronaut.position.x,pz=astronaut.position.z,rangeSq=250*250;
- const nearbyPlants=getNearbyFlora(px,pz,250);updateFallingLeaves(dt,time,nearbyPlants);
+ const px=astronaut.position.x,pz=astronaut.position.z,rangeSq=190*190;
+ const nearbyPlants=getNearbyFlora(px,pz,190);updateFallingLeaves(dt,time,nearbyPlants);
  for(const plant of nearbyPlants){
   const dx=plant.position.x-px,dz=plant.position.z-pz;
   if(dx*dx+dz*dz>rangeSq)continue;
@@ -2102,8 +2102,9 @@ document.addEventListener('keydown',e=>{if(['KeyW','KeyA','KeyS','KeyD','KeyB','
 document.addEventListener('keyup',e=>keys.delete(e.code));
 window.addEventListener('blur',()=>keys.clear());document.addEventListener('visibilitychange',()=>{if(document.hidden)keys.clear();});
 $('rocket').addEventListener('click',()=>{if(launchState||gameOver)return;$('rocket').disabled=true;$('rocket').textContent='🚀 الصاروخ يغادر الغلاف الجوي...';launchVehicle.visible=true;launchFlame.visible=true;launchState={elapsed:0,startY:launchVehicle.position.y,baseFog:scene.fog.density};if(document.pointerLockElement===renderer.domElement)document.exitPointerLock();});
-const nativePixelRatio=Math.min(devicePixelRatio,1.0),resolutionState={scale:1,started:performance.now(),frames:0};
-function tuneRenderResolution(now){resolutionState.frames++;const elapsed=now-resolutionState.started;if(elapsed<900)return;const averageFrameMs=elapsed/resolutionState.frames;let next=resolutionState.scale;if(averageFrameMs>19)next=Math.max(.55,next-.10);else if(averageFrameMs<15)next=Math.min(1,next+.025);if(next!==resolutionState.scale){resolutionState.scale=next;renderer.setPixelRatio(nativePixelRatio*next);renderer.setSize(innerWidth,innerHeight,false);console.info('Adaptive render scale:',next.toFixed(2),'average frame ms:',averageFrameMs.toFixed(1));}resolutionState.started=now;resolutionState.frames=0;}
+const nativePixelRatio=Math.min(devicePixelRatio,1.0),resolutionState={scale:.92,started:performance.now(),frames:0};
+renderer.setPixelRatio(nativePixelRatio*resolutionState.scale);renderer.setSize(innerWidth,innerHeight,false);
+function tuneRenderResolution(now){resolutionState.frames++;const elapsed=now-resolutionState.started;if(elapsed<700)return;const averageFrameMs=elapsed/resolutionState.frames;let next=resolutionState.scale;if(averageFrameMs>17.5)next=Math.max(.58,next-.12);else if(averageFrameMs<14.5)next=Math.min(1,next+.035);if(next!==resolutionState.scale){resolutionState.scale=next;renderer.setPixelRatio(nativePixelRatio*next);renderer.setSize(innerWidth,innerHeight,false);console.info('Adaptive render scale:',next.toFixed(2),'average frame ms:',averageFrameMs.toFixed(1));}resolutionState.started=now;resolutionState.frames=0;}
 let lastConstellationCull=0;
 // Optional diagnostics: open world.html?debugPerformance=1 to inspect renderer and GLB pressure.
 const worldPerfDebug=new URLSearchParams(location.search).has('debugPerformance');const worldFrameStats={last:0,frames:0,intervalStart:performance.now(),frameGapTotal:0,frameGapMax:0};
