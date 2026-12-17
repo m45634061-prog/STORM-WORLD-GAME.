@@ -1,0 +1,76 @@
+name: Apply validated 1024px GLB texture resize
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/apply-texture-resize.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  resize-model-textures:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install glTF Transform
+        run: npm install --no-save @gltf-transform/cli@4.5.1
+
+      - name: Resize textures and validate before replacing originals
+        shell: bash
+        run: |
+          set -euo pipefail
+          count=0
+          changed=0
+          before_total=0
+          after_total=0
+          while IFS= read -r -d '' file; do
+            tmp="${file%.glb}.resize-1024.tmp.glb"
+            before=$(stat -c%s "$file")
+            npx --no-install gltf-transform resize "$file" "$tmp" --width 1024 --height 1024 --filter lanczos3
+            npx --no-install gltf-transform validate "$tmp"
+            after=$(stat -c%s "$tmp")
+            before_total=$((before_total + before))
+            if [ "$after" -lt "$before" ]; then
+              mv "$tmp" "$file"
+              after_total=$((after_total + after))
+              changed=$((changed + 1))
+              echo "Applied 1024px texture resize: $file ($before -> $after bytes)"
+            else
+              rm -f "$tmp"
+              after_total=$((after_total + before))
+              echo "Preserved original: $file (resized output was not smaller)"
+            fi
+            count=$((count + 1))
+          done < <(find models -type f -iname '*.glb' -print0)
+          if [ "$count" -eq 0 ]; then
+            echo "No GLB models found." >&2
+            exit 1
+          fi
+          echo "Validated $count models; updated $changed; total bytes $before_total -> $after_total."
+
+      - name: Commit resized models
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add models
+          if git diff --cached --quiet; then
+            echo "No smaller resized models; originals remain unchanged."
+            exit 0
+          fi
+          git commit -m "Resize oversized GLB textures to 1024px"
+          git push origin HEAD:main
