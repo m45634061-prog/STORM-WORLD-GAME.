@@ -803,7 +803,7 @@ trackWorldBuild((async()=>{const assets=await Promise.all(groundDetailFiles.map(
    group.userData.windOffset=detailRandom()*10;
    group.userData.windStiffness=.022;
    group.userData.isTumbleweed=false;
-   habitatRoot.add(group);animatedPlants.push(group);clusters++;
+   habitatRoot.add(group);registerEnvironmentObject(group);animatedPlants.push(group);clusters++;
    if(clusters%8===0)await new Promise(resolve=>requestAnimationFrame(resolve));
   }
   console.info('Bamboo grove placed',{clusters,center:[Math.round(groveX),Math.round(groveZ)]});
