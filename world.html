@@ -654,7 +654,7 @@ function forestSpeciesAt(x,z,moisture){
  if(patch<.82)return 'autumn-tree.glb';
  return 'oak-tree.glb';
 }
-let floraAttempt=0,floraPlaced=0;const floraTarget=1800,floraMaxAttempts=30000,floraAttemptsPerFrame=60;
+let floraAttempt=0,floraPlaced=0;const floraTarget=1800,floraMaxAttempts=30000,floraAttemptsPerFrame=30;
 const placeFloraChunk=()=>{
  const stop=Math.min(floraMaxAttempts,floraAttempt+floraAttemptsPerFrame);
  for(;floraAttempt<stop&&floraPlaced<floraTarget;floraAttempt++){
@@ -1513,7 +1513,7 @@ function refreshGrassField(cx,cz){
   grassField.frustumCulled=false;
   const buildChunk=()=>{
    if(token!==grassRefreshToken)return;
-   const stop=Math.min(4350,cluster+70);
+   const stop=Math.min(4350,cluster+28);
    for(;cluster<stop&&placed<grassCapacity;cluster++){
    const a=grassRandom()*Math.PI*2,r=Math.sqrt(grassRandom())*330;
    const clusterX=cx+Math.cos(a)*r,clusterZ=cz+Math.sin(a)*r;
@@ -1620,7 +1620,7 @@ function refreshGroundClutter(cx,cz){
  for(const field of [flowerPetals,flowerStems,flowerCenters]){field.visible=false;field.frustumCulled=false;}
  const buildChunk=()=>{
   if(token!==clutterRefreshToken){resolve();return;}
-  const stop=Math.min(flowerCapacity*4,attempts+180);
+  const stop=Math.min(flowerCapacity*4,attempts+90);
   for(;attempts<stop&&placed<flowerCapacity;attempts++){
    const angle=clutterRandom()*Math.PI*2,radius=Math.sqrt(clutterRandom())*72;
    const x=cx+Math.cos(angle)*radius,z=cz+Math.sin(angle)*radius;
