@@ -734,6 +734,7 @@ function forestSpeciesAt(x,z,moisture){
  return 'oak-tree.glb';
 }
 let floraAttempt=0,floraPlaced=0;const floraTarget=1800,floraMaxAttempts=30000,floraAttemptsPerFrame=90;
+let finishFloraPlacement;const floraPlacementDone=new Promise(resolve=>{finishFloraPlacement=resolve;});
 const placeFloraChunk=()=>{
  const stop=Math.min(floraMaxAttempts,floraAttempt+floraAttemptsPerFrame);
  for(;floraAttempt<stop&&floraPlaced<floraTarget;floraAttempt++){
@@ -815,8 +816,10 @@ const placeFloraChunk=()=>{
  habitatRoot.add(plant);animatedPlants.push(plant);registerFloraSpatial(plant);placed++;floraPlaced=placed;
  }
  if(floraAttempt<floraMaxAttempts&&floraPlaced<floraTarget)requestAnimationFrame(placeFloraChunk);
+ else finishFloraPlacement({placed:floraPlaced,attempts:floraAttempt});
 };
 placeFloraChunk();
+await floraPlacementDone;
 
 // Native, scientifically grounded ground flora: low-poly hand-shaped silhouettes,
 // instanced per species to keep draw calls low. These are real-world plant forms,
@@ -897,7 +900,7 @@ function buildNativeGroundFlora(){
  requestAnimationFrame(buildChunk);
 }
 // Legacy native flora disabled; the replacement ecosystem is generated in the new model layer.
-})(), 'النباتات والأشجار', false);
+})(), 'النباتات والأشجار');
 
 // Fine ground details: small authored GLB props add scale and close-up life without
 // replacing the procedural ground cover or creating a heavy per-blade simulation.
@@ -973,7 +976,7 @@ if(!WORLD_REBUILD_MODE)trackWorldBuild((async()=>{const assets=await Promise.all
   }
   console.info('Bamboo grove placed',{clusters,center:[Math.round(groveX),Math.round(groveZ)]});
  }
-}), 'تفاصيل التربة والخيزران', false);
+}), 'تفاصيل التربة والخيزران');
 
 // Newly uploaded ecosystem assets: sparse, biome-aware placement keeps the world rich without flooding draw calls.
 if(!WORLD_REBUILD_MODE)trackWorldBuild((async()=>{
@@ -1129,7 +1132,7 @@ if(!WORLD_REBUILD_MODE)trackWorldBuild((async()=>{
   console.info('Damp shoreline soil patches placed',wetPlaced);
  }catch(error){console.warn('Optional watered soil asset unavailable',error);}
 
-})(), 'النظام البيئي والبحيرات', false);
+})(), 'النظام البيئي والبحيرات');
 
 // Underwater lake life: models are normalized by their real GLB bounds, then models are normalized by their real GLB bounds, then
 // placed only on sufficiently deep lake-bed cells to keep every shoreline clear.
