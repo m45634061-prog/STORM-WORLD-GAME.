@@ -596,11 +596,11 @@ function innerTerrainHeightAt(x,z){
 // ALON roof and its fine structural lattice remain intact.
 const alonMaterial=new THREE.MeshPhysicalMaterial({color:0x9bdcff,transparent:true,opacity:.105,roughness:.12,metalness:.08,side:THREE.BackSide,depthWrite:false,clearcoat:1,clearcoatRoughness:.08});
 const alonDome=new THREE.Mesh(new THREE.SphereGeometry(habitatRadius,6,24,0,Math.PI*2,0,Math.PI/2),alonMaterial);alonDome.position.y=0;alonDome.renderOrder=1;habitatRoot.add(alonDome);
-const alonFrame=new THREE.Mesh(new THREE.SphereGeometry(habitatRadius*1.002,6,24,0,Math.PI*2,0,Math.PI/2),new THREE.MeshBasicMaterial({color:0xc6edff,wireframe:true,transparent:true,opacity:.20,depthWrite:false}));alonFrame.position.y=0;alonFrame.renderOrder=2;habitatRoot.add(alonFrame);
+const alonFrame=new THREE.Mesh(new THREE.SphereGeometry(habitatRadius*1.002,6,24,0,Math.PI*2,0,Math.PI/2),new THREE.MeshBasicMaterial({color:0xc6edff,wireframe:true,transparent:true,opacity:.075,depthWrite:false}));alonFrame.position.y=0;alonFrame.renderOrder=2;habitatRoot.add(alonFrame);
  // Night visibility: keep the shell invisible to distant observers, but reveal it as a nearby safety beacon.
  const shellVisibilityMaterials=[
-  [shieldMaterial,1],[shieldWire.material,1],[shellRimMat,1],[shellRibMat,.72],
-  [shellCrown.material,1],[alonMaterial,.105],[alonFrame.material,.20]
+  [shieldMaterial,1],[shieldWire.material,.72],[shellRimMat,1],[shellRibMat,.42],
+  [shellCrown.material,1],[alonMaterial,.105],[alonFrame.material,.075]
  ];
 // All three previously added habitat buildings removed.
 // Full environment rebuild mode: legacy models are disabled; water/terrain remain intact.
