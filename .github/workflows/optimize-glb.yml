@@ -36,7 +36,7 @@ jobs:
             tmp="${file%.glb}.meshopt.tmp.glb"
             before=$(stat -c%s "$file")
             npx --yes @gltf-transform/cli@4.5.1 meshopt "$file" "$tmp" --level high
-            npx --no-install gltf-transform validate "$tmp"
+            npx --yes @gltf-transform/cli@4.5.1 validate "$tmp"
             after=$(stat -c%s "$tmp")
             if [ "$after" -lt "$before" ]; then
               mv "$tmp" "$file"
