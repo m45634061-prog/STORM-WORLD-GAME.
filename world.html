@@ -826,16 +826,16 @@ trackWorldBuild((async()=>{
   ['berry-bush.glb',30,2.4,.48,1,24],
   ['birch-grove.glb',3,24,.62,2,30],
   ['bracket-fungus.glb',24,.85,.58,1,28],
-  ['clover-patch.glb',42,1.5,.52,1,20],
-  ['dandelion.glb',36,.75,.32,1,22],
-  ['foxglove.glb',24,1.7,.60,1,24],
+  ['clover-patch.glb',42,6.5,.52,1,20],
+  ['dandelion.glb',36,1.35,.32,1,22],
+  ['foxglove.glb',24,2.5,.60,1,24],
   ['glowing-mushroom-log.glb',9,5.5,.68,1,24],
   ['jungle-tree.glb',15,13,.76,3,28],
-  ['moss-patch.glb',36,2.0,.62,1,26],
+  ['moss-patch.glb',36,4.0,.62,1,26],
   ['pebble-scatter.glb',30,2.2,.25,1,26],
-  ['poppy.glb',36,.85,.36,1,22],
-  ['puddle.glb',15,3.8,.58,1,20],
-  ['rose.glb',18,1.6,.58,1,22]
+  ['poppy.glb',36,1.45,.36,1,22],
+  ['puddle.glb',15,9.0,.58,1,20],
+  ['rose.glb',18,2.25,.58,1,22]
  ];
  let seed=602113;const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
  const caveSites=[];
@@ -875,8 +875,19 @@ trackWorldBuild((async()=>{
    model.traverse(node=>{if(node.isMesh){node.castShadow=false;node.receiveShadow=false;}});
    const prop=new THREE.Group();prop.add(model);
    prop.position.set(x,innerTerrainMeshHeightAt(x,z)+.035,z);
-   // Point entrances and rock faces toward the downhill side of the local terrain.
-   prop.rotation.y=(isCave||isRock)?Math.atan2(-slopeX,-slopeZ):rand()*Math.PI*2;
+   // Align the model's up-axis to the sampled terrain normal so it rests on slopes.
+   const terrainNormal=new THREE.Vector3(-slopeX,1,-slopeZ).normalize();
+   const alignQuaternion=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),terrainNormal);
+   const yaw=(isCave||isRock)?Math.atan2(-slopeX,-slopeZ):rand()*Math.PI*2;
+   prop.quaternion.copy(alignQuaternion).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),yaw));
+   const softPlant=['clover-patch.glb','dandelion.glb','foxglove.glb','poppy.glb','rose.glb','berry-bush.glb'].includes(file);
+   if(softPlant){
+    prop.userData.groundPlant=true;
+    prop.userData.baseQuaternion=prop.quaternion.clone();
+    prop.userData.windOffset=rand()*Math.PI*2;
+    prop.userData.windStiffness=file==='clover-patch.glb'?.075:.055;
+    registerFloraSpatial(prop);animatedPlants.push(prop);
+   }
    habitatRoot.add(prop);registerEnvironmentObject(prop);placed++;
    if(isCave)caveSites.push({x,z});
    if(placed%6===0)await new Promise(resolve=>requestAnimationFrame(resolve));
@@ -1261,6 +1272,13 @@ function updateWindAnimation(time){
    plant.position.x=nx;plant.position.z=nz;plant.position.y=innerTerrainMeshHeightAt(nx,nz);updateFloraSpatialCell(plant);
    plant.userData.rollModel.rotation.x+=speed*dt/plant.userData.rollRadius;
    plant.rotation.z=Math.sin(time*1.8+offset)*.025;
+  }else if(plant.userData.groundPlant){
+   // Small ground plants sway around their terrain-aligned resting pose.
+   const gust=.65+.35*(.5+.5*Math.sin(time*.43+offset*.37));
+   const swayZ=Math.sin(time*1.7+offset)*strength*gust;
+   const swayX=Math.cos(time*1.25+offset*.8)*strength*.55*gust;
+   const windTilt=new THREE.Quaternion().setFromEuler(new THREE.Euler(swayX,0,swayZ,'XYZ'));
+   plant.quaternion.copy(plant.userData.baseQuaternion).multiply(windTilt);
   }else{
    // Layer a slow planetary breeze over faster, softer gusts; each plant keeps its own phase.
    const gustWave=.5+.5*Math.sin(time*.43+offset*.37);
