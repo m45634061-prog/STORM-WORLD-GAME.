@@ -1427,6 +1427,92 @@ if(!WORLD_REBUILD_MODE)trackWorldBuild((async()=>{const assets=await Promise.all
  }
 }), 'الشعاب والكائنات تحت الماء', false);
 
+
+/* STORM WORLD — new native ecosystem model library.
+   Former environmental GLB placements are disabled. Lake water, shoreline,
+   terrain, ALON shell and player systems are intentionally unchanged. */
+const ecoWindShaders=[];
+function ecoBuildModel(kind){
+ const o={p:[],c:[],i:[]};
+ const add=(g,color,x,y,z,sx,sy,sz,rx=0,ry=0,rz=0)=>{
+  const q=g.clone();q.scale(sx,sy,sz);q.rotateX(rx);q.rotateY(ry);q.rotateZ(rz);q.translate(x,y,z);
+  const a=q.getAttribute('position'),idx=q.index?q.index.array:null,off=o.p.length/3,col=new THREE.Color(color);
+  for(let n=0;n<a.count;n++){o.p.push(a.getX(n),a.getY(n),a.getZ(n));o.c.push(col.r,col.g,col.b);}
+  if(idx)for(let n=0;n<idx.length;n++)o.i.push(off+idx[n]);else for(let n=0;n<a.count;n+=3)o.i.push(off+n,off+n+1,off+n+2);
+ };
+ const trunk=new THREE.CylinderGeometry(.16,.26,5.4,7,2),blob=new THREE.IcosahedronGeometry(1,1),cone=new THREE.ConeGeometry(1,1,7,2),leaf=new THREE.ConeGeometry(.17,1.15,5,1),stem=new THREE.CylinderGeometry(.018,.035,.7,5),petal=new THREE.SphereGeometry(.18,7,5),rock=new THREE.IcosahedronGeometry(1,1);
+ if(kind==='broadleaf'||kind==='willow'||kind==='fruit'){
+  add(trunk,0x765039,0,2.7,0,1,1,1);
+  for(let n=0;n<7;n++){const a=n*Math.PI*2/7,r=.72+(n%2)*.2;add(blob,kind==='willow'?0x66894c:0x527b40,Math.cos(a)*r,5+(n%3)*.32,Math.sin(a)*r,.96,.84,.92);}
+  add(blob,0x71934b,0,5.8,0,1,.9,1);
+  if(kind==='fruit')for(let n=0;n<9;n++){const a=n*2.4;add(petal,0xc85c3d,Math.cos(a)*1.18,5.2+(n%2)*.3,Math.sin(a)*1.18,.13,.13,.13);}
+ }else if(kind==='conifer'){
+  add(trunk,0x71503a,0,2.7,0,.7,1,.7);for(let n=0;n<5;n++)add(cone,n%2?0x315d43:0x46764b,0,2.5+n*.82,0,2.2-n*.29,2.9-n*.32,2.2-n*.29);
+ }else if(kind==='palm'){
+  add(trunk,0x9a7048,0,3.3,0,.6,1.25,.6,.04,0,.08);for(let n=0;n<9;n++){const a=n*Math.PI*2/9;add(leaf,0x4b8248,Math.cos(a)*1.1,6.4,Math.sin(a)*1.1,1,1,1,0,-a,Math.cos(a)*.5);}
+ }else if(kind==='shrub'||kind==='fern'){
+  for(let n=0;n<(kind==='fern'?11:9);n++){const a=n*2.399,r=.35+(n%3)*.25;add(kind==='fern'?leaf:blob,kind==='fern'?0x6f9850:(n%2?0x55743c:0x82944d),Math.cos(a)*r,.5+(n%3)*.18,Math.sin(a)*r,.75,kind==='fern'?1:.65,.75,0,-a,kind==='fern'?.5:0);}
+ }else if(kind==='grass'||kind==='reed'||kind==='aquatic'){
+  for(let n=0;n<(kind==='grass'?9:7);n++){const a=n*2.399;add(leaf,kind==='aquatic'?0x438d7b:(n%2?0x557e3d:0x809a4c),Math.cos(a)*.2,kind==='grass'?.48:1.1,Math.sin(a)*.2,.7,kind==='grass'?.6:1.15,.7,0,-a,.12);}
+  if(kind==='reed')add(stem,0x75894a,0,.55,0,1,1.5,1);
+ }else if(kind==='flower'){
+  add(stem,0x638344,0,.38,0,.7,1,.7);for(let n=0;n<7;n++){const a=n*Math.PI*2/7;add(petal,0xe9d9b6,Math.cos(a)*.18,.75,Math.sin(a)*.18,.85,.55,.62,0,-a,0);}add(blob,0xe5b74c,0,.78,0,.2,.16,.2);
+ }else if(kind==='mushroom'){
+  add(new THREE.CylinderGeometry(.1,.15,.5,7),0xe1d6bd,0,.25,0,1,1,1);add(new THREE.SphereGeometry(.43,9,6),0xb65b43,0,.62,0,1,.48,1);
+ }else if(kind==='rock'){
+  add(rock,0x77796e,0,.42,0,1.1,.58,.9,.16,.2,-.1);add(rock,0x969488,.48,.25,.2,.6,.36,.55,-.1,.4,.12);
+ }else if(kind==='coral'){
+  add(new THREE.CylinderGeometry(.14,.22,1.7,6),0xb96c55,0,.85,0,1,1,1);for(let n=0;n<5;n++){const a=n*2.399;add(new THREE.CylinderGeometry(.04,.09,1.15,5),n%2?0xd58b68:0xc8755a,Math.cos(a)*.34,1.35,Math.sin(a)*.34,.8,1,.8,0,0,-Math.cos(a)*.48);}
+ }
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(o.p,3));g.setAttribute('color',new THREE.Float32BufferAttribute(o.c,3));g.setIndex(o.i);g.computeVertexNormals();g.computeBoundingSphere();return g;
+}
+const ecoSpecies=[
+ ['broadleaf',420,1.5],['willow',150,1.55],['fruit',120,1.35],['conifer',280,1.55],['palm',95,1.8],
+ ['shrub',1700,1.1],['grass',11500,1],['reed',1250,1],['fern',1900,1],['flower',3200,.9],
+ ['mushroom',520,.9],['rock',1650,1.3],['aquatic',1050,1],['coral',480,1.25]
+];
+const ecoMeshes=[],ecoCounts=ecoSpecies.map(()=>0),ecoDummy=new THREE.Object3D(),ecoTint=new THREE.Color();
+for(const [kind,capacity] of ecoSpecies){
+ const mat=new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.9,flatShading:true,side:THREE.DoubleSide});
+ mat.onBeforeCompile=shader=>{shader.uniforms.uEcoTime={value:0};ecoWindShaders.push(shader);shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nuniform float uEcoTime;');shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nfloat ecoFlex=clamp(transformed.y/7.0,0.0,1.0);float ecoPhase=uEcoTime*.72+instanceMatrix[3].x*.017+instanceMatrix[3].z*.019;transformed.x+=ecoFlex*(sin(ecoPhase)+.3*sin(ecoPhase*.43))*.075;transformed.z+=ecoFlex*cos(ecoPhase*.81)*.052;');};
+ const mesh=new THREE.InstancedMesh(ecoBuildModel(kind),mat,capacity);mesh.name='STORM rebuilt ecosystem / '+kind;mesh.count=0;mesh.frustumCulled=true;mesh.castShadow=false;mesh.receiveShadow=false;habitatRoot.add(mesh);ecoMeshes.push(mesh);
+}
+let ecoSeed=184729,ecoAttempt=0,ecoCursor=0;const ecoRand=()=>{ecoSeed=(ecoSeed*1664525+1013904223)>>>0;return ecoSeed/4294967296;};
+function ecoAccept(kind,soil,shore){
+ const depth=INNER_WATER_LEVEL-soil.height;
+ if(kind==='aquatic')return depth>1.35&&depth<6.2;if(kind==='coral')return depth>2&&depth<10.5;if(depth>.15)return false;
+ if(kind==='reed')return shore<8.5&&soil.moisture>.36;
+ if(kind==='palm')return soil.moisture>.58&&soil.height<INNER_WATER_LEVEL+13&&shore>3;
+ if(kind==='willow')return soil.moisture>.66&&shore>5;
+ if(kind==='fern'||kind==='mushroom')return soil.moisture>.61&&shore>5;
+ if(kind==='broadleaf'||kind==='fruit')return soil.moisture>.43&&shore>8;
+ if(kind==='conifer')return soil.height>INNER_WATER_LEVEL+15&&soil.moisture>.24&&soil.moisture<.72&&shore>7;
+ if(kind==='shrub')return soil.moisture>.14&&soil.moisture<.63&&shore>2;
+ if(kind==='flower')return soil.moisture>.34&&shore>8;
+ if(kind==='grass')return soil.moisture>.16&&shore>1.7&&soil.height<INNER_WATER_LEVEL+37;
+ if(kind==='rock')return soil.height>INNER_WATER_LEVEL+1.5&&shore>1.5;return false;
+}
+function buildReconstructedEcosystem(){
+ let total=0;const goal=ecoSpecies.reduce((n,s)=>n+s[1],0),maxAttempts=520000,perFrame=1250;
+ const chunk=()=>{const stop=Math.min(maxAttempts,ecoAttempt+perFrame);
+  for(;ecoAttempt<stop&&total<goal;ecoAttempt++){
+   let idx=ecoCursor,tries=0;while(tries<ecoSpecies.length&&ecoCounts[idx]>=ecoSpecies[idx][1]){idx=(idx+1)%ecoSpecies.length;tries++;}if(tries>=ecoSpecies.length)break;ecoCursor=(idx+1)%ecoSpecies.length;
+   const [kind,capacity,baseScale]=ecoSpecies[idx],a=ecoRand()*Math.PI*2,r=135+Math.sqrt(ecoRand())*(habitatRadius-180),x=Math.cos(a)*r,z=Math.sin(a)*r,soil=sampleInnerTerrain(x,z);
+   if(soil.height<-1||soil.height>48)continue;
+   const warp=Math.sin(x*.012+Math.sin(z*.009)*1.4)*1.05+Math.sin(z*.021-x*.008)*.48+Math.sin(x*.043+z*.037)*.16,shore=Math.max(0,soil.height-INNER_WATER_LEVEL+warp);
+   if(!ecoAccept(kind,soil,shore))continue;
+   const patch=noise(x*.007+(idx+1)*17,z*.007-(idx+1)*23);if((kind==='flower'||kind==='mushroom'||kind==='fern')&&patch<.18)continue;
+   if(kind==='rock'){const q=8,sx=(sampleInnerTerrain(x+q,z).height-sampleInnerTerrain(x-q,z).height)/(2*q),sz=(sampleInnerTerrain(x,z+q).height-sampleInnerTerrain(x,z-q).height)/(2*q);if(Math.hypot(sx,sz)<.035&&ecoRand()<.78)continue;}
+   const mesh=ecoMeshes[idx],slot=ecoCounts[idx],yaw=ecoRand()*Math.PI*2;
+   ecoDummy.position.set(x,innerTerrainMeshHeightAt(x,z)+.035,z);ecoDummy.rotation.set((ecoRand()-.5)*.09,yaw,(ecoRand()-.5)*.09);ecoDummy.scale.setScalar(baseScale*(.72+ecoRand()*.62));ecoDummy.updateMatrix();mesh.setMatrixAt(slot,ecoDummy.matrix);
+   if(kind==='aquatic')ecoTint.setHSL(.40+ecoRand()*.08,.3+ecoRand()*.25,.28+ecoRand()*.18);else if(kind==='coral')ecoTint.setHSL(.015+ecoRand()*.09,.38+ecoRand()*.28,.42+ecoRand()*.17);else if(kind==='rock')ecoTint.setHSL(.12+ecoRand()*.06,.04+ecoRand()*.08,.42+ecoRand()*.18);else if(kind==='flower')ecoTint.setHSL(.73+ecoRand()*.25,.36+ecoRand()*.36,.58+ecoRand()*.2);else ecoTint.setHSL(.20+ecoRand()*.1,.24+ecoRand()*.28,.28+ecoRand()*.23);
+   mesh.setColorAt(slot,ecoTint);ecoCounts[idx]++;mesh.count=ecoCounts[idx];total++;
+  }
+  if(ecoAttempt<maxAttempts&&total<goal)requestAnimationFrame(chunk);else{for(const m of ecoMeshes){m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;m.computeBoundingSphere();}console.info('STORM rebuilt ecosystem ready',ecoSpecies.map((s,i)=>({species:s[0],instances:ecoCounts[i]})),'total',total,'attempts',ecoAttempt);}
+ };requestAnimationFrame(chunk);
+}
+buildReconstructedEcosystem();
+
 let lastWindUpdate=-1,lastFloraVisibilityUpdate=-1;
 function updateFloraVisibility(time){
  // Keep nearby GLTF vegetation detailed, but query only spatial cells around the explorer.
@@ -1452,6 +1538,7 @@ function updateEnvironmentVisibility(time){
  }
 }
 function updateWindAnimation(time){
+ for(const shader of ecoWindShaders)if(shader.uniforms.uEcoTime)shader.uniforms.uEcoTime.value=time;
  // Evaluate wind continuously with the render loop to avoid visible robotic stepping.
  const dt=lastWindUpdate<0?0:Math.min(time-lastWindUpdate,.15);lastWindUpdate=time;
  const px=astronaut.position.x,pz=astronaut.position.z,rangeSq=250*250;
