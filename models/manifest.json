@@ -272,6 +272,13 @@
       "cacheControl": "public, max-age=31536000, immutable"
     },
     {
+      "file": "rock-ledge.glb",
+      "path": "models/rock-ledge.glb",
+      "format": "glb",
+      "contentType": "model/gltf-binary",
+      "cacheControl": "public, max-age=31536000, immutable"
+    },
+    {
       "file": "rocky-outcrop.glb",
       "path": "models/rocky-outcrop.glb",
       "format": "glb",
